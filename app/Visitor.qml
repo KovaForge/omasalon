@@ -65,6 +65,7 @@ Item {
             }
         }
         function onLookChanged() { person.looks++ }
+        function onRested() { person.looks++ } // when the finger lifts, the hair may still be swinging
     }
 
     function holds(clip: var): bool {

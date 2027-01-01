@@ -264,5 +264,6 @@ void Chair::tick() {
     else {
         clock_.invalidate();
         late_ = 0;
+        emit rested();
     }
 }

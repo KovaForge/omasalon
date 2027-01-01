@@ -66,6 +66,7 @@ signals:
     void used(const QString &tool, bool first, int strands, qreal moved);
     void stopped(const QString &tool, bool cancelled);
     void undone();
+    void rested(); // the hair has stopped moving: what hangs on it is looked at once more
 
 protected:
     void itemChange(ItemChange change, const ItemChangeData &data) override;

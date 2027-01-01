@@ -2,6 +2,7 @@
 #include <QJsonDocument>
 #include <QFile>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include "chair.h"
 
@@ -74,6 +75,20 @@ private slots:
         QVERIFY(!chair->busy());
         QCOMPARE(total(), before);
         QVERIFY(!chair->canUndo());
+    }
+    void theChairSaysWhenTheHairHasComeToRest() { // what hangs on the hair is looked at again then
+        QSignalSpy rested(chair, &Chair::rested);
+        QTest::qWait(300);
+        rested.clear();
+        QTest::touchEvent(&w, screen).press(1, QPoint(470, 320));
+        QTest::touchEvent(&w, screen).move(1, QPoint(600, 320));
+        QTest::touchEvent(&w, screen).release(1, QPoint(600, 320));
+        QTRY_VERIFY(!rested.isEmpty());
+        QVERIFY(!chair->core().moving());
+        rested.clear();
+        chair->undo();
+        QTRY_VERIFY(!rested.isEmpty());
+        QVERIFY(!chair->core().moving());
     }
     void oneStrokeOfPinkLooksPink() {
         const QColor pink("#e27d93");
