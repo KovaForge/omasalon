@@ -4,11 +4,13 @@
 #include <QJsonDocument>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include "chair.h"
 #include "door.h"
 #include "parts.h"
 #include "sounds.h"
+#include "wisher.h"
 
 class WindowTest : public QObject {
     Q_OBJECT
@@ -40,6 +42,26 @@ class WindowTest : public QObject {
         int n = 0;
         for (const salon_Piece &p : chair->core().state().piece) n += p.state != 0;
         return n;
+    }
+    Wisher *wisher() const { return w->property("wisher").value<Wisher *>(); }
+    // Taps all over the hair with the tool in hand, until the bubble shows `what` or there is nothing more to do.
+    bool tapsUntil(const QString &what) {
+        for (int round = 0; round < 60; round++)
+            for (int y = -170; y <= 250; y += 60)
+                for (int x = -200; x <= 200; x += 50) {
+                    chair->press(QPointF(x, y));
+                    chair->release(false);
+                    if (wisher()->showing() == what)
+                        return true;
+                }
+        return false;
+    }
+    void picture(const char *name) { // for a look at the bubbles: SALON_SHOTS=folder
+        const QString folder = qEnvironmentVariable("SALON_SHOTS");
+        if (folder.isEmpty())
+            return;
+        QTest::qWait(700);
+        QVERIFY(w->grabWindow().save(folder + "/" + name + ".png"));
     }
     static int megabytes() {
         QFile f("/proc/self/status");
@@ -283,6 +305,83 @@ private slots:
         QVERIFY(!chair->busy());
         chair->setSeated(true);
         QTest::touchEvent(w, screen).release(4, QPoint(470, 320));
+    }
+    void aWishIsShownAndMetInPictures() {
+        w->setProperty("pace", 0.5);
+        QSignalSpy met(wisher(), &Wisher::fulfilled);
+        QVERIFY(wisher()->ask("brush+#efcf6a"));
+        QTRY_COMPARE_WITH_TIMEOUT(wisher()->showing(), "wish", 30000);
+        QCOMPARE(wisher()->parts().size(), 2);
+        picture("1-wish");
+        w->setProperty("pace", 0.05);
+        chair->setProperty("tool", "brush");
+        chair->press(QPointF(0, -120));
+        QCOMPARE(wisher()->showing(), ""); // never in the way of a tool in use
+        chair->release(false);
+        tapsUntil("never"); // all brushed, but not yet yellow: one half of the wish
+        QCOMPARE(met.count(), 0);
+        chair->setProperty("tool", "colour");
+        chair->setProperty("colour", QColor("#efcf6a"));
+        // Colour until it is nearly there, and look at the reminder that comes in the next pause.
+        salon_Verdict v{};
+        const std::vector<salon_Want> yellow{{5, 0xefcf6a}};
+        for (int y = -170; y <= 250 && v.state < 1; y += 30)
+            for (int x = -200; x <= 200 && v.state < 1; x += 40) {
+                chair->press(QPointF(x, y));
+                QTest::qWait(20);
+                chair->release(false);
+                chair->core().judge(yellow, v);
+            }
+        QCOMPARE(v.state, 1u);
+        w->setProperty("pace", 0.5);
+        chair->press(QPointF(0, -120));
+        chair->release(false);
+        QTRY_COMPARE_WITH_TIMEOUT(wisher()->showing(), "nearly", 30000);
+        picture("2-nearly");
+        for (int round = 0; round < 20 && !met.count(); round++)
+            for (int y = -170; y <= 250 && !met.count(); y += 30)
+                for (int x = -200; x <= 200 && !met.count(); x += 40) {
+                    chair->press(QPointF(x, y));
+                    QTest::qWait(20);
+                    chair->release(false);
+                }
+        QCOMPARE(met.count(), 1);
+        QCOMPARE(wisher()->showing(), "done");
+        picture("3-done");
+        chair->press(QPointF(0, -120)); // met once is met: it is not said again
+        chair->release(false);
+        QCOMPARE(met.count(), 1);
+        tap("done"); // and Done works, wish or no wish
+        QCOMPARE(phase(), "goodbye");
+        QCOMPARE(wisher()->showing(), "");
+        w->setProperty("pace", 0.02);
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!wisher()->wish().isEmpty() && wisher()->wish() != "brush+#efcf6a", 30000);
+    }
+    void everyVisitorHasWishesThatMakeSense() {
+        QCOMPARE(wisher()->ask("a pony"), false);
+        QCOMPARE(wisher()->ask("brush+curly+shorter"), false);
+        QStringList jars;
+        for (const QVariant &v : stations)
+            if (v.toMap().contains("colour"))
+                jars << v.toMap().value("colour").toString();
+        QCOMPARE(jars.size(), 12);
+        for (const QString name : {"nell", "juno", "kofi", "ada", "sami", "ruth"}) {
+            const QString data = QStringLiteral(DATA "/visitors/");
+            QVariantMap who = read(data + name + ".json");
+            who["hair"] = read(data + name + "/hair.json");
+            Chair other;
+            other.setCharacter(who);
+            Wisher hopes;
+            hopes.setProperty("colours", jars);
+            hopes.setChair(&other);
+            const QStringList offers = hopes.offers();
+            QVERIFY(offers.contains("brush") && offers.contains("shorter"));
+            // Kofi's head is full of curls already. Nobody arrives curly enough in one piece to ask for straight hair.
+            QCOMPARE(offers.contains("curly"), who.value("hairstyle") != "curls");
+            QVERIFY(offers.size() > 20);
+            QVERIFY(!offers.contains(who.value("hairColour").toString().toLower()));
+        }
     }
     void everybodyInTurnRoundAfterRound() {
         w->setProperty("pace", 0.02);

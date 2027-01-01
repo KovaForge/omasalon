@@ -2,7 +2,7 @@
 
 Core::Core() : now_(std::make_unique<salon_State>()), good_(std::make_unique<salon_State>()) {
     salon_Limits l{};
-    usable_ = salon_limits(&l) == Ok && l.api == 6
+    usable_ = salon_limits(&l) == Ok && l.api == 7
         && l.strands * sizeof(float) == sizeof now_->look.length
         && l.strands * l.points * sizeof(salon_Point) == sizeof now_->point
         && l.pieces * sizeof(salon_Piece) == sizeof now_->piece
@@ -42,6 +42,10 @@ Core::Result Core::undo() { return keep(run([&] { return salon_undo(now_.get());
 Core::Result Core::floor(float y) { // in the middle of a stroke the state is not yet one to go back to
     const Result r = run([&] { return salon_floor(now_.get(), y); });
     return now_->stroke ? r : keep(r);
+}
+Core::Result Core::judge(const std::vector<salon_Want> &wants, salon_Verdict &out) const {
+    const int r = salon_judge(now_.get(), wants.data(), wants.size(), &out);
+    return salon_last_trap_code() == 0 ? Result(r) : Crashed;
 }
 Core::Result Core::crashForTest() { return run([&] { return salon_crash_for_test(now_.get()); }); }
 

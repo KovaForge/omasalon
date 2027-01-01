@@ -17,6 +17,7 @@
 #include "parts.h"
 #include "sounds.h"
 #include "steadyclock.h"
+#include "wisher.h"
 
 static int warnings = 0;
 static QtMessageHandler before = nullptr;
@@ -84,6 +85,7 @@ int main(int argc, char **argv) {
                      {"window", "Open in a window instead of full screen."},
                      {"shape", "Window shape for --window and --demo: landscape or portrait.", "shape", "landscape"},
                      {"visitor", "Who sits in the chair: nell, juno, kofi, ada, sami or ruth. Without it, the next one in turn.", "name"},
+                     {"wish", "What the visitor asks for, such as brush+#efcf6a. Without it, their own.", "wish"},
                      {"stats", "Print figures every five seconds."},
                      {"demo", "Play by itself for some seconds, print figures, and quit.", "seconds"},
                      {"rest", "With --demo: then rest for some seconds and print figures again.", "seconds", "0"},
@@ -126,6 +128,8 @@ int main(int argc, char **argv) {
         return 1;
     auto *chair = w->property("chair").value<Chair *>();
     w->setTitle("OmaSalon");
+    if (args.isSet("wish") && !w->property("wisher").value<Wisher *>()->ask(args.value("wish")))
+        qWarning("that is no wish: %s", qPrintable(args.value("wish")));
     sounds.follow(chair);
     if ((!demo || args.isSet("sound")) && !sounds.open())
         qInfo("no sound server: the salon is silent");

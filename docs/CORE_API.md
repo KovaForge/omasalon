@@ -40,6 +40,7 @@ The game is two programs in one. They can be built and tested apart, as long as 
 | `salon_end(s)` | The finger went up. `NOTHING` if no hair changed, and then there is no undo step |
 | `salon_cancel(s)` | The system took the touch away. The stroke never happened |
 | `salon_undo(s)` | Takes back one stroke, up to 24 |
+| `salon_judge(s, wants, n, out)` | How near the hair is to a wish of one or two parts. Reads only. `state` is 0 not yet, 1 nearly, 2 just right, and `done` says how far each part has come (1 is there). `possible` is 0 for a wish that makes no sense for the hair as it arrived |
 | `salon_mesh(s, layer, scale, vertices, count)` | Ribbons of layer 0 (behind the head) or 1 (in front). `count` = strands of that layer x 31 x 4 |
 | `salon_mesh_pieces(s, scale, vertices, count)` | Cut hair that falls. `count` = 192 x 8 x 4, falling and lying |
 | `salon_floor(s, y)` | Where cut hair lands. The window says so, and again when the screen turns |
@@ -56,6 +57,20 @@ The game is two programs in one. They can be built and tested apart, as long as 
 The window calls the cut on every move of the finger, and the other tools once for each step of 1/60 second, so that holding still goes on working.
 
 Grown hair has the colour and curl it had before it was cut. A cut lock stays on the floor until its stroke is undone or 192 newer ones push it out (72 for drawn hair, so that no pile builds up).
+
+## Wishes
+
+The core measures the hair that is seen, each strand by the room it takes, and compares it with the hair as it arrived. The window only picks a wish and shows it.
+
+| Want | `what` | Just right when | Never asked when |
+|---|---|---|---|
+| Brush | 1 | Tidiness is 0.45 of full, over all the hair | |
+| Shorter | 2 | 15% of the first length is cut off | |
+| Curlier | 3 | Curl is up by 0.25 | The hair is curly already, or most strands are drawn as curls |
+| Straighter | 4 | Half of the first curl is out | The first curl is under 0.3 |
+| Colour | 5 | 40% more of the hair is within 60 (red, green and blue added up) of the colour | Over 10% is that colour already |
+
+Half of the way is "nearly". A wish of two parts is as far as its slower part. None of the six visitors arrives with curl as the core counts it, so "straighter" is not asked yet.
 
 ## What the hair is
 

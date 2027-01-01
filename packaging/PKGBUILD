@@ -2,7 +2,7 @@
 # and the game core that it built from the same commit.
 pkgname=omasalon
 _commit=COMMIT
-pkgver=0.0.5
+pkgver=0.0.6
 pkgrel=1
 pkgdesc='A calm hair salon game for children'
 arch=('aarch64' 'x86_64')

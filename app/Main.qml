@@ -10,7 +10,8 @@ Window {
     property alias chair: chair
     property var sounds: null          // what is heard; silent without it
     property var door: null            // gives the next visitor; without it, Done does nothing
-    property real pace: 1              // of the goodbye and the arrival: the tests are in a hurry
+    property real pace: 1              // of the goodbye, the arrival and the wishes: the tests are in a hurry
+    property alias wisher: wisher
 
     // A visit: "here" in the chair, then "goodbye" after Done, then "coming" for the next one.
     property string phase: "here"
@@ -69,6 +70,15 @@ Window {
         PauseAnimation { duration: 700 * window.pace }
         NumberAnimation { target: window; property: "gone"; to: 0; duration: 1600 * window.pace; easing.type: Easing.OutSine }
         ScriptAction { script: window.phase = "here" }
+    }
+
+    Wisher {
+        id: wisher
+        chair: chair
+        colours: window.layout.stations.filter(s => s.do === "colour").map(s => s.colour)
+        awake: window.phase === "here"
+        pace: window.pace
+        onFulfilled: if (seat.item) seat.item.react("delight", 1)
     }
 
     // The window decides, not the device: the same program runs on other computers.
@@ -185,6 +195,16 @@ Window {
                     }
                 }
             }
+        }
+
+        Bubble {
+            objectName: "bubble"
+            x: window.layout.bubble[0]
+            y: window.layout.bubble[1]
+            look: window.look
+            folder: window.lookFolder
+            parts: wisher.parts
+            showing: wisher.showing
         }
 
         Item { // the mirror comes up for the goodbye, and shows the visitor as they are now
