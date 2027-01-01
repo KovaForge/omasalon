@@ -59,6 +59,10 @@ class WindowTest : public QObject {
                 }
         return false;
     }
+    bool tapsBrushUntilDone() {
+        chair->setProperty("tool", "brush");
+        return tapsUntil("done");
+    }
     void picture(const char *name) { // for a look at the bubbles: SALON_SHOTS=folder
         const QString folder = qEnvironmentVariable("SALON_SHOTS");
         if (folder.isEmpty())
@@ -92,6 +96,49 @@ class WindowTest : public QObject {
         float t = 0;
         for (unsigned i = 0; i < chair->core().state().strands; i++) t += chair->core().state().look.length[i];
         return t;
+    }
+    // A stand-in that writes a new sentence for every moment, and a visitor who is in no hurry to speak again.
+    struct Visit {
+        Standin service;
+        QTemporaryDir dir;
+        std::unique_ptr<Voice> voice;
+        QStringList moments, texts;
+        QList<qint64> at;
+        QElapsedTimer clock;
+        int n = 0;
+    };
+    void visit(Visit &v) {
+        v.service.words = [&v](const QJsonObject &facts) {
+            const QString wish = facts.value("wishes").toArray().at(0).toString(), moment = facts.value("moment").toString();
+            const QString count(++v.n, 'o');
+            const QString say = moment == "greet" ? "So" + count + ", " + QString(wish).replace('+', " and ") + " please!"
+                : moment == "ask" ? "Would curls suit me, so" + count + "?" : "So" + count + " lovely!";
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{"wish", wish}, {"say", say}}).toJson());
+        };
+        talk::Key(v.dir.path() + "/key").save("test-key-not-real-0123456789abcdefghij");
+        talk::Ledger(v.dir.path() + "/spoken.json").setLimit(200);
+        v.voice = std::make_unique<Voice>(v.dir.path(), Speaker::service(v.service.url()), read(QStringLiteral(DATA "/voices.json")));
+        v.voice->rest = 600;
+        v.voice->gap = 100;
+        v.voice->lull = 900;
+        v.voice->patience = 2000;
+        v.clock.start();
+        connect(v.voice.get(), &Voice::spoke, this, [&v](const QString &, const QString &moment, const QString &text) {
+            v.moments << moment;
+            v.texts << text;
+            v.at << v.clock.elapsed();
+        });
+        v.voice->follow(chair, wisher(), door.data(), sounds.data());
+        w->setProperty("voice", QVariant::fromValue<QObject *>(v.voice.get()));
+    }
+    // One stroke with a tool, on the hair.
+    void work(const char *tool, const QString &colour = {}) {
+        chair->setProperty("tool", tool);
+        if (!colour.isEmpty())
+            chair->setProperty("colour", QColor(colour));
+        chair->press(QPointF(-150, -60));
+        chair->drag(QPointF(150, -90));
+        chair->release(false);
     }
 private slots:
     void init() {
@@ -417,10 +464,122 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(wisher()->showing() == "wish", 30000);
         QTRY_VERIFY_WITH_TIMEOUT(heard().contains("voice"), 30000);
         // Nearly and done are fetched while the child plays.
+        chair->press(QPointF(-150, -60));
+        chair->drag(QPointF(150, -90));
+        chair->release(false);
         QTRY_VERIFY_WITH_TIMEOUT(service.count("/v1/t2a_v2") >= 2 && service.count("/v1/chat/completions") >= 4, 30000);
         voice.removeKey();
         QTRY_VERIFY(!voice.hasKey());
         w->setProperty("voice", QVariant());
+    }
+    void everyMomentOfAVisitIsSpoken() {
+        Visit v;
+        visit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QVERIFY(wisher()->ask("brush"));
+        work("colour", "#6e8f4a"); // green, which was not wished for
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.count("react") >= 1, 20000);
+        work("cut");
+        work("curl");
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.count("react") >= 2, 20000);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("compliment"), 20000);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("ask"), 20000);
+        QVERIFY(tapsBrushUntilDone());
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("done"), 20000);
+        const qsizetype before = v.moments.size();
+        tap("done");
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.mid(before).contains("mirror"), 20000);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.mid(before).contains("bye"), 20000);
+        QCOMPARE(QSet<QString>(v.texts.begin(), v.texts.end()).size(), v.texts.size()); // nothing twice
+        // Never over each other, and the rest between remarks.
+        for (qsizetype i = 1; i < v.at.size(); i++) {
+            const bool remark = !QStringList{"greet", "done", "mirror", "bye"}.contains(v.moments[i]);
+            QVERIFY2(v.at[i] - v.at[i - 1] >= 100 + (remark ? v.voice->rest : v.voice->gap) - 20, qPrintable(v.moments.join(' ')));
+        }
+        // Every request says what happened and who is asking.
+        bool colour = false;
+        for (const auto &r : std::as_const(v.service.requests)) {
+            if (r.path != "/v1/chat/completions")
+                continue;
+            const QJsonObject f = Standin::facts(r);
+            QVERIFY(!f.value("visitor").toObject().value("character").toString().isEmpty());
+            for (const QJsonValue &h : f.value("happened").toArray())
+                colour |= h.toObject().value("colour") == "green" && h.toObject().value("did") == "coloured";
+        }
+        QVERIFY(colour);
+        w->setProperty("voice", QVariant());
+    }
+    void aStaleRemarkIsDroppedAndNothingStartsDuringAStroke() {
+        Visit v;
+        visit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QVERIFY(wisher()->ask("brush"));
+        v.voice->rest = 60000; // too soon after the hello for anything else
+        v.voice->lull = 60000;
+        work("colour", "#6e8f4a");
+        QTest::qWait(800);
+        work("brush"); // the green is old news now
+        v.voice->rest = 0;
+        QTest::qWait(1500);
+        QVERIFY2(!v.moments.contains("react"), qPrintable(v.moments.join(' ')));
+        const qsizetype heard = v.moments.size();
+        v.voice->rest = 1500;
+        work("curl"); // first curls: the same tool again keeps the remark waiting
+        chair->press(QPointF(-150, -60));
+        QTest::qWait(2500);
+        QCOMPARE(v.moments.size(), heard); // not during a stroke
+        chair->release(false);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("react"), 10000); // and when the finger lifts
+        w->setProperty("voice", QVariant());
+    }
+    void aHelloComesAlsoWhenTheServiceIsSlow() {
+        Visit v;
+        v.service.delay = 1000; // the picture is shown before the words are there
+        visit(v);
+        v.voice->patience = 3500;
+        QTRY_VERIFY_WITH_TIMEOUT(wisher()->showing() == "wish", 30000);
+        QTRY_VERIFY2_WITH_TIMEOUT(v.moments.contains("greet"), qPrintable(wisher()->wish()), 14000);
+        w->setProperty("voice", QVariant());
+    }
+    void aReactionNamesTheColourThatWasJustUsed() {
+        Visit v;
+        visit(v);
+        v.service.words = [](const QJsonObject &facts) {
+            const QString wish = facts.value("wishes").toArray().at(0).toString();
+            const QJsonArray h = facts.value("happened").toArray();
+            const QString colour = h.isEmpty() ? QString() : h.last().toObject().value("colour").toString();
+            const QString say = facts.value("moment") == "react" ? "Ooh, " + colour + "!" : "Hello, " + QString(wish).replace('+', " and ") + " please!";
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{"wish", wish}, {"say", say}}).toJson());
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QVERIFY(wisher()->ask("brush"));
+        v.voice->lull = 60000;
+        v.voice->rest = 60000;
+        work("colour", "#6e8f4a"); // green
+        QTest::qWait(1000);
+        v.voice->rest = 1500;
+        work("colour", "#e27d93"); // then pink
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("react"), 10000);
+        QCOMPARE(v.texts.last(), "Ooh, pink!");
+        w->setProperty("voice", QVariant());
+    }
+    void mutedNothingIsFetched() {
+        sounds->setMuted(true);
+        Visit v;
+        visit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(!wisher()->wish().isEmpty(), 30000);
+        work("colour", "#6e8f4a");
+        tap("done");
+        QTest::qWait(1500);
+        QCOMPARE(v.service.requests.size(), 0);
+        w->setProperty("voice", QVariant());
+        sounds->setMuted(false);
+    }
+    void aGoodbyeGoesOnAsTheNextVisitorComes() {
+        sounds->say(std::vector<int16_t>(48000, 100));
+        sounds->bell();
+        sounds->hush();
+        QCOMPARE(heard(), QStringList{"voice"});
     }
     void aVoiceNeverBringsTheSameWishTwiceInARow() {
         Standin service; // always wants the same

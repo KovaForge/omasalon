@@ -9,7 +9,7 @@ arch=${1:?x86_64 or aarch64}
 commit=$(git -C "$here" rev-parse "${2:-HEAD}^{commit}")
 mkdir -p "${3:-$here/out}"
 out=$(cd "${3:-$here/out}" && pwd)
-builder=${BUILDER:-localhost/omasalon-builder:arm64}
+builder=${BUILDER:-localhost/omasalon-builder:arm64-zxing}
 case $arch in x86_64) target=linux-x64 ;; aarch64) target=linux-arm64 ;; *) echo "unknown: $arch" >&2; exit 2 ;; esac
 
 git -C "$here" fetch -q origin

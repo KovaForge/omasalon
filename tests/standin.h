@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTimer>
 #include <functional>
 
 class Standin : public QTcpServer {
@@ -19,6 +20,7 @@ public:
             .arg(wish, QString(wish).replace('+', " and "));
     };
     bool speechFails = false;
+    int delay = 0; // milliseconds before each answer
     QByteArray redirect; // if set, every answer sends the caller elsewhere
 
     Standin() {
@@ -80,8 +82,10 @@ private:
             body = QJsonDocument(QJsonObject{{"data", QJsonObject{{"audio", QString::fromLatin1(sound.toHex())}}},
                                              {"base_resp", QJsonObject{{"status_code", speechFails ? 1004 : 0}}}}).toJson();
         }
+        QTimer::singleShot(delay, s, [=] {
         s->write("HTTP/1.1 " + status + "\r\n" + more + "Set-Cookie: who=this-device; Path=/\r\nContent-Type: application/json\r\nContent-Length: "
                  + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
         s->disconnectFromHost();
+        });
     }
 };

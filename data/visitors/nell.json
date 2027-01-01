@@ -1,6 +1,7 @@
 {
   "name": "Nell",
   "age": 8,
+  "character": "cheerful and chatty",
   "voice": {
     "sex": "female",
     "age": "child",

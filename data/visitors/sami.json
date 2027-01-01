@@ -1,6 +1,7 @@
 {
   "name": "Sami",
   "age": 34,
+  "character": "relaxed and jolly",
   "voice": {
     "sex": "male",
     "age": "adult",
