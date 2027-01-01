@@ -21,6 +21,7 @@ priv fn someone() -> salon.Character {
         head_x: 380.0f32, head_y: 370.0f32, head_rx: 165.0f32, head_ry: 200.0f32
         length: 400.0f32, fringe: 110.0f32, width: 9.0f32, floor_y: 690.0f32
         curl: 0.3f32, colour: 0x6b4a2fu32, back: 120, front: 180, seed: 7
+        parting: 0.42f32, side_out: 0.98f32, back_out: 1.15f32, side_bend: 0.22f32, back_bend: 0.35f32, fringe_bend: 0.5f32
     }
 }
 
@@ -365,4 +366,21 @@ test "hair behind the head is reachable beside the neck" {
     let back: u32 = 0
     for i in 0..120u64 { if s.look.length[i] < s.first.length[i] { back += 1 } }
     assert back > 5
+}
+
+test "the arriving hairstyle is the character's data" {
+    let wide = someone()
+    wide.side_out = 1.6f32
+    wide.back_out = 1.8f32
+    let s = empty()
+    assert salon.setup(mut s, wide) == salon.OK
+    let usual = start()
+    let further: u32 = 0
+    for i in 0..300u64 {
+        let tip: u64 = i * salon.POINTS + salon.POINTS - 1
+        if (s.point[tip].x - 380.0f32).abs() > (usual.point[tip].x - 380.0f32).abs() + 20.0f32 { further += 1 }
+    }
+    assert further > 100
+    wide.side_bend = 0.0f32
+    assert salon.setup(mut s, wide) == salon.BAD_ARGUMENT
 }

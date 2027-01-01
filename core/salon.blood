@@ -2,7 +2,7 @@
 /// The C interface is in api.blood.
 namespace salon
 
-pub const API: u32 = 3
+pub const API: u32 = 4
 
 pub const MAX_STRANDS: u64 = 400
 pub const POINTS: u64 = 16
@@ -43,6 +43,9 @@ pub struct Character {
     head_x: f32, head_y: f32, head_rx: f32, head_ry: f32
     length: f32, fringe: f32, width: f32, floor_y: f32
     curl: f32, colour: u32, back: u32, front: u32, seed: u32
+    // The shape of the hairstyle that the character arrives with.
+    parting: f32, side_out: f32, back_out: f32 // how wide the fringe is, and how far the ends stand out, in head widths
+    side_bend: f32, back_bend: f32, fringe_bend: f32 // how far down a strand has turned downwards, from above 0 to 1
 }
 
 @repr(C) @derive(Copy)
@@ -117,15 +120,15 @@ fn hang(c: Character, i: u64, is_back: bool, u: f32) -> (Vec2, Vec2, f32) {
     let wide: f32 = u.abs()
     let root = Vec2 { x: c.head_x + u * c.head_rx * 0.97f32, y: c.head_y - lift * c.head_ry * (0.80f32 + 0.20f32 * h) }
     if is_back {
-        let end = Vec2 { x: c.head_x + u * c.head_rx * (1.15f32 + 0.15f32 * g), y: root.y + c.length * (0.9f32 + 0.1f32 * h) }
-        return (root, end, 0.35f32)
+        let end = Vec2 { x: c.head_x + u * c.head_rx * (c.back_out + 0.15f32 * g), y: root.y + c.length * (0.9f32 + 0.1f32 * h) }
+        return (root, end, c.back_bend)
     }
-    if wide < 0.42f32 {
+    if wide < c.parting {
         let end = Vec2 { x: root.x + side * c.head_rx * (0.05f32 + 0.16f32 * g), y: root.y + c.fringe * (0.8f32 + 0.3f32 * h) }
-        return (root, end, 0.5f32)
+        return (root, end, c.fringe_bend)
     }
-    let end = Vec2 { x: c.head_x + side * c.head_rx * (0.98f32 + 0.28f32 * g), y: root.y + c.length * (0.82f32 + 0.1f32 * h) }
-    (root, end, 0.22f32)
+    let end = Vec2 { x: c.head_x + side * c.head_rx * (c.side_out + 0.28f32 * g), y: root.y + c.length * (0.82f32 + 0.1f32 * h) }
+    (root, end, c.side_bend)
 }
 
 /// Starts a character. Clears everything, undo too.
@@ -135,6 +138,8 @@ pub fn setup(mut s: State, c: Character) -> i32 {
     for v in [c.head_x, c.head_y, c.floor_y] { if !sane(v) { return BAD_ARGUMENT } }
     for v in [c.head_rx, c.head_ry, c.length, c.fringe, c.width] { if !sane(v) || v < 1.0f32 { return BAD_ARGUMENT } }
     if !(c.curl >= 0.0f32 && c.curl <= 1.0f32) { return BAD_ARGUMENT }
+    for v in [c.parting, c.side_out, c.back_out] { if !(v >= 0.0f32 && v <= 3.0f32) { return BAD_ARGUMENT } }
+    for v in [c.side_bend, c.back_bend, c.fringe_bend] { if !(v >= 0.05f32 && v <= 1.0f32) { return BAD_ARGUMENT } }
     s.api = API
     s.strands = n.to_u32()
     s.back = c.back

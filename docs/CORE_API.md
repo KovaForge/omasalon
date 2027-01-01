@@ -32,7 +32,7 @@ The game is two programs in one. They can be built and tested apart, as long as 
 | Call | What it does |
 |---|---|
 | `salon_limits(out)` | Sizes. The window compares them once at the start and refuses a core that does not fit |
-| `salon_setup(s, character)` | A new character, from its data file. Clears undo |
+| `salon_setup(s, character)` | A new character and the hairstyle it arrives with, both from its data file: size of the head, lengths, curl, colour, and the shape (`parting`, `sideOut`, `backOut`, `sideBend`, `backBend`, `fringeBend`). Clears undo |
 | `salon_step(s, x, y, radius, dx, dy)` | One step. The tool pushes the hair by (dx, dy). Radius 0 is no tool. When `s.moving` is 0 afterwards, neither a step nor a picture is needed |
 | `salon_begin(s)` | The finger went down. Everything until the end is one undo step |
 | `salon_apply(s, tool, x0, y0, x1, y1, radius, amount, value)` | The tool moved from one point to another |

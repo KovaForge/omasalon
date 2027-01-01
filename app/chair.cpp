@@ -25,7 +25,8 @@ void Chair::setCharacter(const QVariantMap &c) {
     }
     const salon_Character who{head[0].toFloat(), head[1].toFloat(), head[2].toFloat(), head[3].toFloat(),
         f("length"), f("fringe"), f("width"), f("floor"), f("curl"), QColor(h.value("colour").toString()).rgb() & 0xffffff,
-        h.value("back").toUInt(), h.value("front").toUInt(), h.value("seed").toUInt()};
+        h.value("back").toUInt(), h.value("front").toUInt(), h.value("seed").toUInt(),
+        f("parting"), f("sideOut"), f("backOut"), f("sideBend"), f("backBend"), f("fringeBend")};
     if (core_.setup(who) != Core::Ok) {
         qWarning("the character file has hair that the core does not take");
         return;

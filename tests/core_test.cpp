@@ -20,7 +20,7 @@ int main() {
     Core c;
     CHECK(c.usable());
     CHECK(c.step(0, 0, 0, 0, 0) == Core::BadState); // before setup
-    const salon_Character who{0, -4, 112, 136, 410, 92, 9, 372, 0.25f, 0x4a3028, 130, 170, 7};
+    const salon_Character who{0, -4, 112, 136, 410, 92, 9, 372, 0.25f, 0x4a3028, 130, 170, 7, 0.42f, 0.98f, 1.15f, 0.22f, 0.35f, 0.5f};
     CHECK(c.setup(who) == Core::Ok);
     CHECK(c.vertices(0) == 130 * 124 && c.vertices(1) == 170 * 124 && c.vertices(2) == 192 * 32);
     CHECK(c.vertices(1) < 65536); // 16 bit indices in the window
