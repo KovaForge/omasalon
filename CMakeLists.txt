@@ -68,6 +68,18 @@ if(BUILD_TESTING)
   target_link_libraries(touch_test PRIVATE engine Qt6::Quick Qt6::Test)
   add_test(NAME touch COMMAND touch_test)
   set_tests_properties(touch PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+  # The same window as the program's, with its tiles.
+  qt_add_executable(window_test tests/window_test.cpp)
+  qt_add_qml_module(window_test
+    URI OmaSalon
+    OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
+    QML_FILES app/Main.qml app/Character.qml app/Station.qml
+    SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h)
+  target_include_directories(window_test PRIVATE app)
+  target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
+  target_link_libraries(window_test PRIVATE engine Qt6::Quick Qt6::Svg Qt6::Test)
+  add_test(NAME tiles COMMAND window_test)
+  set_tests_properties(tiles PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
   foreach(shape landscape portrait)
     add_test(NAME window_${shape}
       COMMAND omasalon --data ${CMAKE_SOURCE_DIR}/data --demo 2 --shape ${shape} --shot ${CMAKE_BINARY_DIR}/${shape}.png)

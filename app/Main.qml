@@ -73,6 +73,8 @@ Window {
                     usable: modelData.do !== "undo" || chair.canUndo
                     chosen: modelData.do === chair.tool && (modelData.do !== "colour" || Qt.colorEqual(modelData.colour, chair.colour))
                     onTapped: {
+                        if (chair.busy) // a second finger or a resting palm must not end the stroke
+                            return
                         if (modelData.do === "undo") {
                             chair.undo()
                         } else {
