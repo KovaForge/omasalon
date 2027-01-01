@@ -159,6 +159,9 @@ struct Listening {
     }
   }
 
+  // The limit fell while somebody was still speaking: the last word may be only half there.
+  bool cut() const { return heard >= kMax && voice >= heard - 2 * kPiece; }
+
   bool done() const {
     if (heard >= kMax)
       return true;
@@ -179,7 +182,14 @@ struct Listening {
       if (static_cast<unsigned char>(c) < ' ')
         c = ' ';
     const size_t from = text.find_first_not_of(' ');
-    return from == std::string::npos ? "" : text.substr(from, text.find_last_not_of(' ') - from + 1);
+    if (from == std::string::npos)
+      return "";
+    text = text.substr(from, text.find_last_not_of(' ') - from + 1);
+    if (cut()) { // then the last word goes, whole or not
+      const size_t space = text.find_last_of(' ');
+      text.resize(space == std::string::npos ? 0 : text.find_last_not_of(" ,", space) + 1);
+    }
+    return text;
   }
 };
 
