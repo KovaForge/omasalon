@@ -42,7 +42,7 @@ Photo textures from Poly Haven (CC0) may be used if they are listed with their s
 - **Head:** 460 drawing units wide and about 530 high, centred on the origin (`VISITORS.md`).
 - **Children** are drawn at 0.83 of the size: Nell, Juno and Kofi. Sami sits lower (`sits: 30`) so his hair stays on screen.
 - **Collision bodies** use the numbers in each visitor's JSON, as the core reads them: head radii 96 to 116 across, 104 to 142 high, 93 to 113 deep; neck 38 to 46; shoulders 145 to 175 wide. Take these values; do not invent others.
-- **Face:** rounded and friendly. Eyes at the middle of the head, a little larger than life but not saucers. Small nose, simple mouth, flat relaxed brows. Cheeks soft, not stickers. Nell's freckles are a few small dots, never a pattern.
+- **Face:** rounded and friendly. **Eyes** are solid dark ovals (`#2b211c`, 48 wide and 60 high in drawing units) with one small white highlight, as on the visitor sheet, slightly domed. No white around them and no iris: a round white eyeball stares. They sit at the middle of the head. Small nose, simple mouth, flat relaxed brows. Cheeks soft, not stickers. Nell's freckles are a few small dots, never a pattern.
 - **Landscape camera:** head and hair about two-thirds of the screen height, the character left of middle, tools in the free width beside the head.
 - **Upright camera:** head and hair about half the screen height, tools below.
 - **Turning:** the head turns to both sides (SPEC, "Reach all of it"). Hair must look finished from the back and the side, not only from the front.
@@ -51,21 +51,21 @@ Photo textures from Poly Haven (CC0) may be used if they are listed with their s
 
 | Visitor | Age | Skin | Hair | Look | Accessory | Smiles |
 |---|---|---|---|---|---|---|
-| Nell | 8 | `#f6d3b8` | `#c9642f`, two round puffs and a fringe | cheerful, freckles, teal dress with cream dots | two pink ties (`#e5776f`) | 0.65 |
-| Juno | 10 | `#e0ab7e` | `#241c22`, bob with a fringe | curious, a little shy, navy sailor collar | gold star (`#f2c14e`) at the fringe | 0.45 |
+| Nell | 8 | `#f6d3b8` | `#c9642f`, two round puffs and a fringe | cheerful, freckles, teal dress (`#4f8f8b`) with cream dots (`#f6e7c8`) and a scalloped collar | two pink ties (`#e5776f`) | 0.65 |
+| Juno | 10 | `#e0ab7e` | `#241c22`, bob with a fringe | curious, a little shy, navy top (`#33527a`) with a cream sailor collar (`#f3ead8`) | gold star (`#f2c14e`) at the fringe | 0.45 |
 | Kofi | 7 | `#8a5638` | `#251912`, tight curls | bouncy, orange top with plum stripes (`#e8903f`, `#7c3f52`) | blue hearing aid, under the hair | 0.8 |
-| Ada | 38 | `#a9704c` | `#4a2a20`, one long side braid | bright, purple top (`#7e4a7b`) | gold hoops (`#e6c27a`), braid tie | 0.6 |
-| Sami | 34 | `#d79c74` | `#3a2b24`, short spikes and a full beard of the same colour | relaxed, green check shirt (`#2f4430`), cream collar (`#f3ead8`) | none | 0.5 |
-| Ruth | 76 | `#c68e68` | `#b9b6b0`, low bun | calm, funny, blue cardigan, pearls (`#fffaf0`) | round glasses with red frames, bun swirl | 0.7 |
+| Ada | 38 | `#a9704c` | `#4a2a20`, one long side braid | bright, purple wrap top (`#7e4a7b`) with a gold edge (`#f0c36a`) | gold hoops (`#e6c27a`), braid tie | 0.6 |
+| Sami | 34 | `#d79c74` | `#3a2b24`, short spikes and a full beard of the same colour | relaxed, green check shirt (`#5d7d4a`, checks `#2f4430`), cream collar (`#f3ead8`) | none | 0.5 |
+| Ruth | 76 | `#c68e68` | `#b9b6b0`, low bun | calm, funny, blue cardigan (`#4d6b88`, edge `#2f475f`), pearls (`#fffaf0`) | round glasses with red frames, bun swirl | 0.7 |
 
 "Smiles" is the share of resting time with a smile, as in the data files.
 
 ## Expression
 
-- **Calm** is the resting face.
+- **Calm** is the resting face, with a slight smile, never a flat line.
 - **Blink:** a quick lid movement now and then, never on a regular beat, never a wink.
 - **Looks at the tool** that is in use, with the head, not only the eyes.
-- **Surprise:** brows up, eyes wider, mouth small and open. Short.
+- **Surprise:** brows up, eyes a little taller, mouth small and open. Short.
 - **Delight:** eyes closed, a big smile. Used for Done.
 - Never sad, hurt or disappointed (SPEC).
 
