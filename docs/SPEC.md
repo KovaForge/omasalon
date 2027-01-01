@@ -8,8 +8,8 @@ A calm makeover game for young children. Visitors come to the salon one at a tim
 ## Play
 1. The door bell rings, and a visitor comes in and sits down.
 2. Use any tool in any order. Nothing is forced, and nothing is final.
-3. Take a photo. When the child decides that the visit is over, the visitor looks in the mirror, is delighted, and leaves with the new hair.
-4. The next visitor comes in. An unfinished look is kept.
+3. Take a photo. When the child decides that the visit is over, one tap on **Done** ends it: the visitor looks in the mirror, is delighted, and leaves with the new hair.
+4. The door bell rings and the next visitor comes in by themselves. The app is never closed for this. An unfinished look is kept.
 
 ## Visitors
 - **One at a time.** Only one visitor is in the chair, and nobody is seen waiting. There is no queue, no clock and no impatience. A visit lasts as long as the child likes.
@@ -19,6 +19,23 @@ A calm makeover game for young children. Visitors come to the salon one at a tim
 - **Choosing is possible too.** A wall of portraits shows everybody from the first minute. Tapping one invites that person next.
 - **They come back as they left.** A returning visitor still has the look that the child made. A fresh start brings back their first hairstyle.
 - Each visitor is a data file: face, body, clothes, hair type, starting hairstyle and voice. A new one needs no code.
+
+## Wishes
+A visitor can say what they would like, for example "Could you brush my hair and make it yellow?", and react while the child works: "A little shorter, please", "Ooh, more yellow!"
+- **A wish is an idea, not an order** (see "No way to lose"). Anything the child does instead is fine, the visitor likes it too, and Done always works.
+- **The game knows what was done, not the AI.** The core measures, for each visitor: how much was cut, the share of hair in each colour, how curly it is, and how much was brushed. It decides "not yet", "nearly" and "just right" with these numbers.
+- A wish is made only from tools and colours that the game has.
+- **Shown as pictures too**, in a bubble (a brush and a yellow jar), so that a child who cannot read, or a game without sound or network, can follow it.
+- Visitors speak rarely: at the start, after a pause in the work, and when the wish is fulfilled. Never over each other, and not at all when muted.
+
+## Visitors with a voice (optional, MiniMax)
+The same wishes, in the visitor's own words and voice. Without it, the bubbles and our own sounds do the job.
+- **The child is never asked for anything.** No microphone, no camera picture, no typing, no name or age. The app sends only the game's own facts: which visitor, the wish, and the measured hair. A test checks the exact content of every request.
+- **The AI writes the words, and nothing else.** It picks a wish from the list that the game offers, and writes one short sentence. The game checks the answer: known wish, known colour, at most 15 words, simple and kind. An answer that fails, is late or never comes is replaced by one of our own, without a message to the child.
+- **No waiting.** The next sentences are fetched while the child plays. Sentences that were spoken once are kept on the device, so the same ones are not paid for twice.
+- **The key.** In the grown-ups' area, the app scans a QR code that holds the API key. The camera is on only for that scan, and no picture is kept. The key is stored on the device, readable by the user of the device only. It is never shown again, never written to a log, and never in this repository or in a package. One button removes it.
+- **A limit on cost:** a daily number of sentences, set in the grown-ups' area. After that the built-in version goes on.
+- The grown-ups' area says plainly that the voice is made by AI, and which facts are sent to whom.
 
 ## Stations and tools
 
@@ -94,7 +111,7 @@ Every tool has a sound of its own, so that a child knows the tool with closed ey
 - Icons, sounds and spoken prompts. A child who cannot read can play everything.
 - Large targets: at least 64 points, and nothing important at the screen's edges, where the system has its own gestures.
 - Several fingers and a resting palm must not break the tool in use.
-- No advertising, tracking, account or network use. The program works fully offline.
+- No advertising, tracking or account. The program works fully offline. The only network use is the optional one under "Visitors with a voice", which a grown-up switches on. It is off at first.
 - No links out, no purchases, no countdowns and no limited offers.
 - Photos stay on the device. Saving one to the Pictures folder is behind a check for a grown-up.
 
@@ -117,6 +134,9 @@ Cast, art style, colours, icons, screen layout, music, voice and text are made b
 ## Build order
 1. **Hair prototype:** one head with cut, colour, curl, grow-back and undo, on the iPad. The character blinks and looks at the tool, cut hair falls, and each of these tools has its own sound. Children try it before anything else is built.
 2. **First playable:** six visitors who come in one at a time, each with a different hairstyle, all five stations with their sounds, accessories and photo.
+   - **0.0.5:** Done, the visitor leaves, the door bell, the next one comes in. The brush.
+   - **0.0.6:** wishes with picture bubbles, fully offline.
+   - **0.0.7:** visitors with a voice.
 3. **Full version:** twelve or more visitors, make-up, music and spoken prompts, and a grown-ups' area.
 4. **Later:** a look album, gentle challenges and seasonal items.
 
