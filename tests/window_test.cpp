@@ -239,7 +239,9 @@ private slots:
             tap("done");
             QCOMPARE(phase(), "goodbye");
             tap("undo");
+            tap("undo"); // an eager second tap takes nothing of the haircut back
             QTRY_COMPARE(phase(), "here");
+            QCOMPARE(total(), cut);
             QTRY_VERIFY(chair->seated());
             QCOMPARE(w->property("gone").toDouble(), 0);
         }

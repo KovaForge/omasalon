@@ -31,9 +31,12 @@ Window {
         mirror = false
         delighted = false
         phase = "here"
+        again.restart()
         if (gone > 0)
             back.start()
     }
+    // An eager second tap on Undo means the same thing, and must not take the last cut back as well.
+    Timer { id: again; interval: 600 }
     function seatNext() {
         if (phase !== "goodbye") // Undo got in between
             return
@@ -168,7 +171,7 @@ Window {
                         } else if (modelData.do === "undo") {
                             if (window.phase === "goodbye")
                                 window.stay()
-                            else if (window.phase === "here")
+                            else if (window.phase === "here" && !again.running)
                                 chair.undo()
                         } else if (window.phase !== "here") {
                             return
