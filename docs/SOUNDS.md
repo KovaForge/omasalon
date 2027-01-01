@@ -13,7 +13,7 @@ The order is that of the preview file.
 | Files | Sound | Plays when | In the game |
 |---|---|---|---|
 | `snip-1..4` | Two blades meet | The scissors cut, fuller for more hair, at most nine a second. A light one for a touch that cuts nothing | yes |
-| `brush-1..4` | Soft swish with bristles | A brush stroke | no brush tool yet |
+| `brush-1..4` | Soft swish with bristles | The brush moves: more often and louder the faster it goes | yes |
 | `dryer-start`, `dryer-loop`, `dryer-stop` | Hum that spins up, holds, winds down | The dryer runs | no dryer yet |
 | `water-loop`, `drips-1..4` | Shower, then drops | Water runs, then stops | no water yet |
 | `curler-clip-1..4` | Clip, then a slow roll | The curler touches | yes |
@@ -22,7 +22,8 @@ The order is that of the preview file.
 | `dab-1..4` | Wet dab | Colour goes on, again while it goes on changing | yes |
 | `potion-cork-1..4`, `potion-shimmer` | Cork, then rising notes | The potion touches; notes for as long as hair grows | yes |
 | `undo-1..4` | Short backwards swoosh | Undo takes back a stroke | yes |
-| `bell-1..4` | Two-note door bell | A visitor arrives | no visitors yet |
+| `bell-1..4` | Two-note door bell | A visitor arrives | yes |
+| `step-1..4` | Soft knock on a wooden floor | A visitor walks in or out | yes |
 
 Each short sound has four variations, and the same one never plays twice in a row. The speaker tile turns all sound off.
 

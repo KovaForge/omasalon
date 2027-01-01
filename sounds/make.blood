@@ -309,6 +309,16 @@ fn bell(v: u64) -> Vec<f32> {
     out
 }
 
+/// A footstep on a wooden floor: a soft low knock with a little scuff.
+fn step(v: u64) -> Vec<f32> {
+    let out = quiet(0.22)
+    let pitch: f64 = 112.0 + v.to_f64() * 9.0
+    ring(mut out, 0.0, 0.18, pitch * 1.3, pitch, 0.004, 0.035, 0.7)
+    hiss(mut out, 0.0, 0.10, 900.0, 500.0, 0.8, .LowPass, 1u32, 0.35, 900 + v)
+    soften(mut out, 2400.0)
+    out
+}
+
 // ---- level, files ----------------------------------------------------------------------------------------
 
 /// The loudness that the ear goes by, roughly: the strongest 100 ms with the deep end taken off. A loop is
@@ -442,6 +452,8 @@ pub fn main() fails { std.sys.IoError, audio.Error } {
         for v in 0..4u64 { once(folder, "undo-${v + 1}", undo(v), FULL, mut all)? }
         put(mut all, [], 0.7)
         for v in 0..4u64 { once(folder, "bell-${v + 1}", bell(v), FULL, mut all)? }
+        put(mut all, [], 0.7)
+        for v in 0..4u64 { once(folder, "step-${v + 1}", step(v), FULL, mut all)? }
 
         if args.len() > 1 { std.sys.Fs.write(args[1], audio.encode_wav_mono_i16(all.view_of(), 48000u32)?)? }
     }

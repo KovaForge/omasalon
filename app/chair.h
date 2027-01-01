@@ -20,6 +20,7 @@ class Chair : public QQuickItem {
     Q_PROPERTY(QString tool READ tool WRITE setTool NOTIFY toolChanged)
     Q_PROPERTY(QColor colour MEMBER colour_ NOTIFY toolChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)          // a tool is in use
+    Q_PROPERTY(bool seated READ seated WRITE setSeated NOTIFY seatedChanged) // false while nobody may be touched
     Q_PROPERTY(QPointF at READ at NOTIFY atChanged)             // where the tool is, for the eyes
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY lookChanged)
     Q_PROPERTY(qreal floor READ floor WRITE setFloor NOTIFY floorChanged) // from the face down, where cut hair lands
@@ -31,6 +32,8 @@ public:
     QString tool() const { return tool_; }
     void setTool(const QString &t);
     bool busy() const { return stroke_; }
+    bool seated() const { return seated_; }
+    void setSeated(bool seated);
     QPointF at() const { return at_; }
     bool canUndo() const { return core_.canUndo(); }
     const Core &core() const { return core_; }
@@ -58,6 +61,7 @@ signals:
     void originChanged();
     void toolChanged();
     void busyChanged();
+    void seatedChanged();
     void atChanged();
     void lookChanged();
     void floorChanged();
@@ -91,7 +95,7 @@ private:
     qreal zoom_ = 1;
     QString tool_ = QStringLiteral("cut");
     QColor colour_ = Qt::black;
-    bool stroke_ = false;
+    bool stroke_ = false, seated_ = true;
     int finger_ = -1;
     double late_ = 0; // seconds that the clock still owes the simulation
     QElapsedTimer clock_;

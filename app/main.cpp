@@ -2,8 +2,6 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QQmlApplicationEngine>
@@ -15,10 +13,10 @@
 #include <cstdio>
 #include <sys/resource.h>
 #include "chair.h"
+#include "door.h"
 #include "parts.h"
 #include "sounds.h"
 #include "steadyclock.h"
-#include "turns.h"
 
 static int warnings = 0;
 static QtMessageHandler before = nullptr;
@@ -26,17 +24,6 @@ static void count(QtMsgType type, const QMessageLogContext &c, const QString &m)
     if (type != QtDebugMsg && type != QtInfoMsg)
         warnings++;
     before(type, c, m);
-}
-
-static QVariantMap read(const QString &path) {
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
-        qFatal("cannot read %s", qPrintable(path));
-    QJsonParseError e;
-    const auto d = QJsonDocument::fromJson(f.readAll(), &e);
-    if (!d.isObject())
-        qFatal("%s: %s", qPrintable(path), qPrintable(e.errorString()));
-    return d.object().toVariantMap();
 }
 
 // Only one salon is open. A second start brings the first one to the front and ends.
@@ -120,18 +107,18 @@ int main(int argc, char **argv) {
 
     const QDir data(args.value("data"));
     // Only a normal start moves the turn on: not one that names a visitor, and not self-play, which is always Kofi.
-    const QString who = args.isSet("visitor") ? args.value("visitor")
-                        : demo                ? visitorOrder().first()
-                                              : takeSeat(QStandardPaths::writableLocation(QStandardPaths::StateLocation) + "/last-visitor");
-    const QString look = data.absoluteFilePath("looks/workshop"),
-                  visitor = data.absoluteFilePath("visitors/" + who);
-    QVariantMap person = read(visitor + ".json");
-    person["hair"] = read(visitor + "/hair.json");
+    const QString seat = args.isSet("visitor") || demo ? QString()
+                                                       : QStandardPaths::writableLocation(QStandardPaths::StateLocation) + "/last-visitor";
+    const QString who = args.isSet("visitor") ? args.value("visitor") : demo ? visitorOrder().first() : takeSeat(seat);
+    const QString look = data.absoluteFilePath("looks/workshop");
+    Door entrance(data.absolutePath(), who, seat);
+    const QVariantMap first = entrance.visitor();
     Sounds sounds(data.absoluteFilePath("sounds"));
     QQmlApplicationEngine engine;
     engine.addImageProvider("part", new Parts); // the engine owns it
-    engine.setInitialProperties({{"look", read(look + "/look.json")}, {"visitor", person},
-                                 {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(visitor)},
+    engine.setInitialProperties({{"look", Door::read(look + "/look.json")}, {"visitor", first.value("visitor")},
+                                 {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", first.value("folder")},
+                                 {"door", QVariant::fromValue<QObject *>(&entrance)},
                                  {"sounds", QVariant::fromValue<QObject *>(&sounds)}});
     engine.loadFromModule("OmaSalon", "Main");
     auto *w = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());

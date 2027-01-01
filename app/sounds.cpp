@@ -157,6 +157,16 @@ void Sounds::follow(Chair *chair) {
     });
 }
 
+void Sounds::bell() {
+    wake();
+    mixer_.play("bell", 0.8f);
+}
+
+void Sounds::step() {
+    wake();
+    mixer_.play("step", 0.7f);
+}
+
 // `first` is the touch itself, `strands` how many strands a cut took (-1: the tool changed no hair).
 void Sounds::used(const QString &tool, bool first, int strands, qreal moved) {
     const bool changed = strands >= 0;
@@ -171,6 +181,15 @@ void Sounds::used(const QString &tool, bool first, int strands, qreal moved) {
             once("snip", std::min(0.55f + strands / 60.0f, 1.0f)); // fuller in thick hair
         else if (first)
             once("snip", 0.4f); // in the air, or through one thin end
+    } else if (tool == "brush") {
+        // One swish for each stretch of the way: a fast hand is heard more often and louder, a resting one not at all.
+        swept_ = first ? 0 : swept_ + moved;
+        if (first)
+            once("brush", 0.5f);
+        else if (swept_ >= 45 && due(160)) {
+            once("brush", std::clamp(float(swept_) / std::max<float>(since_.elapsed(), 1) * 1.6f, 0.35f, 1.0f));
+            swept_ = 0;
+        }
     } else if (tool == "colour") {
         if (first || (changed && due(220)))
             once("dab", first ? 1.0f : 0.7f);

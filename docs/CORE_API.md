@@ -51,14 +51,15 @@ The game is two programs in one. They can be built and tested apart, as long as 
 | Colour | 2 | 0 to 1, how strongly | the colour | Soft edge; repeated calls arrive at exactly that colour |
 | Curl | 3 | above 0 curls, below 0 straightens | ignored | Soft edge, between 0 and 1 |
 | Grow back | 4 | 0 to 1, how fast | ignored | Up to the length the character arrived with |
+| Brush | 5 | 0 to 1, how fast | ignored | Soft edge. Raises how tidy the hair is: its waves fall into step and it shines |
 
-The window calls the cut on every move of the finger, and the three brushes once for each step of 1/60 second, so that holding still goes on working.
+The window calls the cut on every move of the finger, and the other tools once for each step of 1/60 second, so that holding still goes on working.
 
 Grown hair has the colour and curl it had before it was cut. A cut lock stays on the floor until its stroke is undone or 192 newer ones push it out (72 for drawn hair, so that no pile builds up).
 
 ## What the hair is
 
-Up to 400 strands of 16 points. The strands behind the head come first. For each strand the core keeps its length, in segments from the root (0.8 to 15). For each point it keeps curl, wetness (both 0 to 1) and colour. That is `Look`, and it is exactly what undo brings back. Where the hair swings right now is not part of it.
+Up to 400 strands of 16 points. The strands behind the head come first. For each strand the core keeps its length, in segments from the root (0.8 to 15). For each point it keeps curl and wetness (both 0 to 1), how tidy it is brushed (0 to 1000) and colour. That is `Look`, and it is exactly what undo brings back. Where the hair swings right now is not part of it.
 
 `first` is the look that the character arrived with. Grow-back and a fresh start can use it.
 

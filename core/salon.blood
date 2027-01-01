@@ -2,7 +2,7 @@
 /// The C interface is in api.blood.
 namespace salon
 
-pub const API: u32 = 5
+pub const API: u32 = 6
 
 pub const MAX_STRANDS: u64 = 400
 pub const POINTS: u64 = 16
@@ -31,6 +31,8 @@ pub const CUT: u32 = 1
 pub const COLOUR: u32 = 2
 pub const CURL: u32 = 3
 pub const GROW: u32 = 4
+pub const BRUSH: u32 = 5
+pub const TIDY: u16 = 1000
 
 const SHORTEST: f32 = 0.8f32
 const LONGEST: f32 = 15.0f32
@@ -70,9 +72,10 @@ pub struct Lock {
 pub struct Point { x: f32, y: f32, px: f32, py: f32 }
 @repr(C) @derive(Copy)
 pub struct Vec2 { x: f32, y: f32 }
-/// The look of one point on a strand. Colour is 0xRRGGBB, curl and wet go from 0 to 1.
+/// The look of one point on a strand. Colour is 0xRRGGBB; curl and wet go from 0 to 1, and tidy (how well it
+/// is brushed) from 0 to TIDY. Small numbers, because the state holds 27 looks.
 @repr(C) @derive(Copy)
-pub struct Style { curl: f32, wet: f32, colour: u32 }
+pub struct Style { curl: f32, wet: u16, tidy: u16, colour: u32 }
 @repr(C) @derive(Copy)
 pub struct Piece {
     x: f32, y: f32, vx: f32, vy: f32, spin: f32, drop: f32
@@ -210,7 +213,7 @@ pub fn setup(mut s: State, c: Character) -> i32 {
             let at = Vec2 { x: root.x + (end.x - root.x) * out, y: root.y + (end.y - root.y) * t }
             s.point[i * POINTS + k] = Point { x: at.x, y: at.y, px: at.x, py: at.y }
             s.rest[i * POINTS + k] = Vec2 { x: at.x - last.x, y: at.y - last.y }
-            s.look.style[i * POINTS + k] = Style { curl: c.curl, wet: 0.0f32, colour: c.colour }
+            s.look.style[i * POINTS + k] = Style { curl: c.curl, wet: 0u16, tidy: 0u16, colour: c.colour }
             last = at
         }
     }
@@ -267,7 +270,7 @@ pub fn setup_locks(mut s: State, c: Character, locks: [Lock]) -> i32 {
                     let at: Vec2 = through(a, b, e, k.to_f32() / LONGEST)
                     s.point[i * POINTS + k] = Point { x: at.x, y: at.y, px: at.x, py: at.y }
                     s.rest[i * POINTS + k] = Vec2 { x: (at.x - last.x) * stretch, y: (at.y - last.y) * stretch }
-                    s.look.style[i * POINTS + k] = Style { curl: l.curl, wet: 0.0f32, colour: c.colour }
+                    s.look.style[i * POINTS + k] = Style { curl: l.curl, wet: 0u16, tidy: 0u16, colour: c.colour }
                     last = at
                 }
                 s.wide[i] = l.width
@@ -422,7 +425,7 @@ pub fn apply(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius
     for v in [x0, y0, x1, y1, radius] { if !sane(v) { return BAD_ARGUMENT } }
     if radius <= 0.0f32 || !(amount >= -1.0f32 && amount <= 1.0f32) || value > 0xffffffu32 { return BAD_ARGUMENT }
     let done: i32 = if tool == CUT { cut(mut s, x0, y0, x1, y1, radius) }
-        else if tool != COLOUR && tool != CURL && tool != GROW { BAD_ARGUMENT }
+        else if tool != COLOUR && tool != CURL && tool != GROW && tool != BRUSH { BAD_ARGUMENT }
         else if tool != CURL && amount < 0.0f32 { BAD_ARGUMENT }
         else { brush(mut s, tool, x0, y0, x1, y1, radius, amount, value) }
     if done == OK { s.changed = 1; wake(mut s) }
@@ -510,7 +513,7 @@ fn hidden(s: State, strand: u64, p: Vec2) -> bool {
     x * x + y * y < 1.0f32
 }
 
-/// Colour, curl and grow-back: they change the hair inside a soft brush, strongest in its middle.
+/// Colour, curl, brush and grow-back: they change the hair inside a soft brush, strongest in its middle.
 fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32, amount: f32, value: u32) -> i32 {
     if amount == 0.0f32 { return NOTHING }
     let any: bool = false
@@ -535,6 +538,10 @@ fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f3
             } else if tool == CURL {
                 let now: f32 = clamp(was.curl + amount * w, 0.0f32, 1.0f32)
                 if now != was.curl { s.look.style[o + k].curl = now; any = true }
+            } else if tool == BRUSH {
+                let more: u16 = (amount * w * TIDY.to_f32()).to_u16()
+                let now: u16 = std.num.min(was.tidy + more, TIDY)
+                if now != was.tidy { s.look.style[o + k].tidy = now; any = true }
             }
         }
         // Grow-back goes as far as the character's own first length.
@@ -762,7 +769,11 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
             let ny: f32 = tx * inv
             let curl: f32 = st[k].curl + (st[k + 1].curl - st[k].curl) * f
             let reach: f32 = if s.round[i] != 0u32 { 0.25f32 } else { 1.5f32 }
-            let sway: f32 = wave(q * 0.28f32 + phase) * curl * s.width * reach * clamp(q, 0.0f32, 1.0f32)
+            // Brushed hair lies together: the waves of neighbouring strands fall into step and stand out less, and
+            // it shines. Hair that was never brushed is drawn exactly as before.
+            let tidy: f32 = (st[k].tidy.to_f32() * (1.0f32 - f) + st[k + 1].tidy.to_f32() * f) / TIDY.to_f32()
+            let sway: f32 = wave(q * 0.28f32 + phase * (1.0f32 - tidy)) * curl * s.width * reach * clamp(q, 0.0f32, 1.0f32) * (1.0f32 - 0.6f32 * tidy)
+            let gloss: f32 = tidy * 0.30f32 * std.num.max(1.0f32 - (t - 0.4f32).abs() * 2.5f32, 0.0f32)
             let half: f32 = if drawn { wide * 0.5f32 * size } else { s.width * 0.5f32 * (1.0f32 - 0.65f32 * t * t) }
             let past: f32 = 0.0f32
             // A curly strand is rounded off at its root too: where its neighbours were cut, the root can be seen.
@@ -776,7 +787,8 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
                 past = half * a * (2.0f32 - a)
                 half = half * std.num.max(1.0f32 - a * a * (2.0f32 - a) * (2.0f32 - a), 0.0f32).sqrt()
             }
-            let colour: u32 = if coil { flat } else { mix(st[k].colour, st[k + 1].colour, f) }
+            let bare: u32 = if coil { flat } else { mix(st[k].colour, st[k + 1].colour, f) }
+            let colour: u32 = mix(bare, 0xffffffu32, gloss)
             let lit: f32 = tone + 0.10f32 * wave(q * 0.14f32 + 0.25f32)
             // Drawn hair is one flat colour, so that the strands read as one shape.
             let light: u32 = shade(colour, lit + 0.10f32)
@@ -790,7 +802,7 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
                 // colour there already, and a dyed lock has one soft edge instead of a step for every strand.
                 if right && coil {
                     // The strands of a coil cross, so the colour is not carried on past the next one.
-                    let next: u32 = shade(flat_next, 1.0f32)
+                    let next: u32 = shade(mix(flat_next, 0xffffffu32, gloss), 1.0f32)
                     let there: Point = s.point[(i + 1) * POINTS + k]
                     if (there.x - b.x) * nx + (there.y - b.y) * ny < 0.0f32 { light = next } else { dark = next }
                 } else if right && s.look.length[i + 1] >= q {
@@ -799,7 +811,7 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
                     let there: Point = s.point[(i + 1) * POINTS + k]
                     let other: u32 = mix(s.look.style[(i + 1) * POINTS + k].colour, s.look.style[(i + 1) * POINTS + k + 1].colour, f)
                     let apart: f32 = ((there.x - b.x) * (there.x - b.x) + (there.y - b.y) * (there.y - b.y)).sqrt()
-                    let past_it: u32 = shade(beyond(colour, other, clamp(wide / (apart + 0.1f32), 1.0f32, 2.0f32)), 1.0f32)
+                    let past_it: u32 = shade(mix(beyond(bare, other, clamp(wide / (apart + 0.1f32), 1.0f32, 2.0f32)), 0xffffffu32, gloss), 1.0f32)
                     if (there.x - b.x) * nx + (there.y - b.y) * ny < 0.0f32 { light = past_it } else { dark = past_it }
                 }
                 // A straight end, and the row of roots, are cut along the edge of the lock, not across the strand:

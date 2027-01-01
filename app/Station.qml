@@ -8,6 +8,7 @@ Item {
     property url folder
     property bool chosen: false
     property bool usable: true
+    property bool aside: false // out of the way while a visitor leaves or arrives
     property string icon
     signal tapped
 
@@ -15,7 +16,8 @@ Item {
     y: modelData.y
     width: modelData.size
     height: modelData.size
-    opacity: usable ? 1 : 0.45
+    opacity: aside ? (modelData.colour ? 0 : 0.25) : usable ? 1 : 0.45
+    Behavior on opacity { NumberAnimation { duration: 250 } }
 
     Rectangle {
         visible: modelData.icon !== undefined
