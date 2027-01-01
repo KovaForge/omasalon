@@ -24,6 +24,14 @@ void Hair::rebuild() {
     const size_t count = chair_ && chair_->core().state().strands ? chair_->core().vertices(pieces_) : 0; // nobody yet
     if (count == 0)
         return;
+    // While no cut hair lies anywhere, its shape is written once and then left alone.
+    bool blank = pieces_;
+    if (pieces_)
+        for (const salon_Piece &p : chair_->core().state().piece)
+            blank = blank && p.state == 0;
+    if (blank && blank_ && count == count_)
+        return;
+    blank_ = false;
     QElapsedTimer t;
     t.start();
     if (count != count_) {
@@ -55,6 +63,7 @@ void Hair::rebuild() {
         return;
     }
     setVertexData(data);
+    blank_ = blank;
     update();
     chair_->stats.mesh.push_back(t.nsecsElapsed() / 1e6f);
 }

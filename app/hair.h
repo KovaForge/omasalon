@@ -21,4 +21,5 @@ private:
     QPointer<Chair> chair_;
     bool pieces_ = false, light_ = false;
     size_t count_ = 0;
+    bool blank_ = false; // the cut hair that was last written was none at all
 };

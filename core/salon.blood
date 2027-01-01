@@ -603,6 +603,15 @@ fn brush(mut s: State, tool: u32, r: Reach, amount: f32, value: u32) -> i32 {
     if any { OK } else { NOTHING }
 }
 
+/// Whether nothing between two points of a strand can come within `reach` of the finger's way. On the plane the
+/// piece between them is a straight line, so no place on it is nearer than its first end less its length. One
+/// unit is left over for rounding.
+fn far(a: Aim, from: Vec3, to: Vec3, reach: f32) -> bool {
+    let way: Vec3 = sub(onto(a.eye, a.n, a.k, to), onto(a.eye, a.n, a.k, from))
+    let least: f32 = reach + dot(way, way).sqrt() + 1.0f32
+    off(a, from) > least * least
+}
+
 /// Shortens every strand that the scissors touch, at the place nearest its root, and lets the rest fall.
 fn cut(mut s: State, r: Reach) -> i32 {
     let any: bool = false
@@ -614,9 +623,18 @@ fn cut(mut s: State, r: Reach) -> i32 {
         // middle line. So every cut through curly hair shows.
         let reach: f32 = if s.round[i] == CURLY { r.radius + s.wide[i] * 0.4f32 * size_of(s, i) } else { r.radius }
         let q: f32 = SHORTEST
+        let piece: u64 = POINTS // between this point and the next; none yet
+        let away: bool = false
         while q < long {
-            let p: Vec3 = along(s, o, q)
-            if off(a, p) < reach * reach && !covered(s, p, r.eye, edge(s, i)) { break }
+            let k: u64 = std.num.min(q.to_u64(), POINTS - 2)
+            if k != piece {
+                piece = k
+                away = far(a, place(s.point[o + k]), place(s.point[o + k + 1]), reach)
+            }
+            if !away {
+                let p: Vec3 = along(s, o, q)
+                if off(a, p) < reach * reach && !covered(s, p, r.eye, edge(s, i)) { break }
+            }
             q += 0.25f32
         }
         if q + 0.05f32 >= long { continue }
@@ -688,9 +706,28 @@ fn beside(s: State, i: u64, j: u64) -> bool {
     dot(d, d) < s.wide[i] * s.wide[i]
 }
 
+/// What one strand brings to the colour of its coil: red, green, blue and the weights, added up.
+@derive(Copy)
+struct Paint { r: u32, g: u32, b: u32, all: u32 }
+
+fn paint(s: State, j: u64) -> Paint {
+    let sum = Paint { r: 0u32, g: 0u32, b: 0u32, all: 0u32 }
+    for k in 0..POINTS {
+        if k > 0 && k.to_f32() > s.look.length[j] + 1.0f32 { break }
+        let c: u32 = s.look.style[j * POINTS + k].colour
+        let weight: u32 = (k + 1).to_u32()
+        sum.r += ((c >> 16u32) & 0xffu32) * weight
+        sum.g += ((c >> 8u32) & 0xffu32) * weight
+        sum.b += (c & 0xffu32) * weight
+        sum.all += weight
+    }
+    sum
+}
+
 /// The colour of a coil: one for the whole of it, the middle of what its strands carry. Its strands fan out and
 /// lie over each other, so colours that change along them show as rays. The outer hair counts most: it is on top.
-fn shared(s: State, i: u64) -> u32 {
+/// `paints` holds every strand's own sum, worked out once for a picture.
+fn shared(s: State, paints: [Paint], i: u64) -> u32 {
     let r: u32 = 0
     let g: u32 = 0
     let b: u32 = 0
@@ -698,15 +735,10 @@ fn shared(s: State, i: u64) -> u32 {
     let first: u64 = if i >= SHARE { i - SHARE } else { 0u64 }
     for j in first..std.num.min(i + SHARE + 1, s.strands.to_u64()) {
         if j != i && !beside(s, i, j) { continue }
-        for k in 0..POINTS {
-            if k > 0 && k.to_f32() > s.look.length[j] + 1.0f32 { break }
-            let c: u32 = s.look.style[j * POINTS + k].colour
-            let weight: u32 = (k + 1).to_u32()
-            r += ((c >> 16u32) & 0xffu32) * weight
-            g += ((c >> 8u32) & 0xffu32) * weight
-            b += (c & 0xffu32) * weight
-            all += weight
-        }
+        r += paints[j].r
+        g += paints[j].g
+        b += paints[j].b
+        all += paints[j].all
     }
     if all == 0 { return s.look.style[i * POINTS].colour }
     ((r / all) << 16u32) | ((g / all) << 8u32) | (b / all)
@@ -726,6 +758,10 @@ pub fn mesh(s: State, mut v: [Vertex]) -> i32 {
     if !ready(s) { return BAD_STATE }
     let n: u64 = s.strands.to_u64()
     if v.len() != n * ROWS * ROW_VERTS { return BAD_ARGUMENT }
+    let paints: [Paint; 900] = [Paint { r: 0u32, g: 0u32, b: 0u32, all: 0u32 }; 900]
+    for i in 0..n {
+        if s.round[i] != 0u32 { paints[i] = paint(s, i) }
+    }
     for i in 0..n {
         let o: u64 = i * POINTS
         let long: f32 = s.look.length[i]
@@ -733,7 +769,7 @@ pub fn mesh(s: State, mut v: [Vertex]) -> i32 {
         let phase: f32 = hash(3u32, i)
         let wide: f32 = s.wide[i]
         let coil: bool = s.round[i] != 0u32
-        let flat: u32 = if coil { shared(s, i) } else { 0u32 }
+        let flat: u32 = if coil { shared(s, paints, i) } else { 0u32 }
         // A straight strand that the scissors took almost to its root would be a splinter: not drawn.
         let first: Vec3 = s.rest[o + 1]
         let splinter: bool = !coil && long < s.first.length[i] && long * long * dot(first, first) < STUB * STUB
@@ -758,12 +794,16 @@ pub fn mesh(s: State, mut v: [Vertex]) -> i32 {
             let curl: f32 = now.curl + (then.curl - now.curl) * f
             // Brushed hair lies together and shines. Hair that was never brushed is drawn as before.
             let tidy: f32 = (now.tidy.to_f32() * (1.0f32 - f) + then.tidy.to_f32() * f) / TIDY.to_f32()
-            // A curl winds around its line: two waves, a quarter turn apart, on two sides of it.
-            let one: Vec3 = unit(cross(way, if way.y.abs() < 0.9f32 { Vec3 { x: 0.0f32, y: 1.0f32, z: 0.0f32 } } else { Vec3 { x: 1.0f32, y: 0.0f32, z: 0.0f32 } }))
-            let two: Vec3 = cross(way, one)
+            // A curl winds around its line: two waves, a quarter turn apart, on two sides of it. Straight hair has
+            // nothing to wind, and none of this is worked out for it.
             let wind: f32 = curl * wide * (if coil { 0.2f32 } else { 0.9f32 }) * clamp(q, 0.0f32, 1.0f32) * (1.0f32 - 0.6f32 * tidy)
-            let turn: f32 = q * 0.28f32 + phase * (1.0f32 - tidy)
-            let at: Vec3 = add(p, add(times(one, wave(turn) * wind), times(two, wave(turn + 0.25f32) * wind)))
+            let at: Vec3 = p
+            if wind != 0.0f32 {
+                let one: Vec3 = unit(cross(way, if way.y.abs() < 0.9f32 { Vec3 { x: 0.0f32, y: 1.0f32, z: 0.0f32 } } else { Vec3 { x: 1.0f32, y: 0.0f32, z: 0.0f32 } }))
+                let two: Vec3 = cross(way, one)
+                let turn: f32 = q * 0.28f32 + phase * (1.0f32 - tidy)
+                at = add(p, add(times(one, wave(turn) * wind), times(two, wave(turn + 0.25f32) * wind)))
+            }
             let half: f32 = wide * 0.5f32 * size
             if coil && t > 1.0f32 - CAP {
                 let e: f32 = (t - (1.0f32 - CAP)) / CAP
