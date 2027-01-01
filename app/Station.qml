@@ -8,6 +8,7 @@ Item {
     property url folder
     property bool chosen: false
     property bool usable: true
+    property string icon
     signal tapped
 
     x: modelData.x
@@ -24,7 +25,7 @@ Item {
         border.color: look.chosen
         Image {
             anchors.fill: parent
-            source: modelData.icon ? station.folder + "/" + modelData.icon : ""
+            source: station.icon ? station.folder + "/" + station.icon : ""
             sourceSize: Qt.size(width * 2, height * 2)
         }
     }

@@ -58,7 +58,11 @@ signals:
     void lookChanged();
     void floorChanged();
     void crownChanged();
-    void applied(const QString &tool); // the tool changed hair: the place to start its sound
+    // What the sounds follow. `first` is the touch itself; `strands` is how many strands a cut took, 0 for
+    // another tool that changed hair and -1 for one that changed none; `moved` is the way since the last time.
+    void used(const QString &tool, bool first, int strands, qreal moved);
+    void stopped(const QString &tool, bool cancelled);
+    void undone();
 
 protected:
     void itemChange(ItemChange change, const ItemChangeData &data) override;
@@ -73,7 +77,7 @@ private:
     void tick();
     void wake();
     void check(Core::Result r);
-    void use(); // the tool does its work from where it last did it to where it is now
+    void use(bool first = false); // the tool does its work from where it last did it to where it is now
 
     Core core_;
     QVariantMap character_;

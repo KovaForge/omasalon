@@ -1,6 +1,7 @@
 #include "chair.h"
 #include <QQuickWindow>
 #include <algorithm>
+#include <cmath>
 #include <QColor>
 
 static constexpr double Step = 1.0 / 60;
@@ -50,7 +51,10 @@ void Chair::setTool(const QString &t) {
 
 void Chair::undo() {
     release(true);
-    check(core_.undo());
+    const auto r = core_.undo();
+    check(r);
+    if (r == Core::Ok)
+        emit undone();
     emit lookChanged();
     emit crownChanged();
     wake();
@@ -104,7 +108,7 @@ void Chair::press(QPointF p) {
     at_ = stepped_ = used_ = p;
     emit busyChanged();
     emit atChanged();
-    use(); // a tap does something at once
+    use(true); // a tap does something at once
     wake();
 }
 
@@ -118,7 +122,7 @@ void Chair::drag(QPointF p) {
     wake();
 }
 
-void Chair::use() {
+void Chair::use(bool first) {
     Core::Tool t = Core::Cut;
     float radius = BrushRadius, amount = 1;
     if (tool_ == "cut") radius = CutRadius;
@@ -126,12 +130,16 @@ void Chair::use() {
     else if (tool_ == "curl") { t = Core::Curl; amount = CurlStep; }
     else if (tool_ == "straighten") { t = Core::Curl; amount = -CurlStep; }
     else if (tool_ == "grow") { t = Core::Grow; amount = GrowStep; }
+    const unsigned pieces = core_.state().next_piece;
     const auto r = core_.apply(t, used_.x(), used_.y(), at_.x(), at_.y(), radius, amount, colour_.rgb() & 0xffffff);
+    const QPointF way = at_ - used_;
     used_ = at_;
     check(r);
+    const int ring = int(sizeof core_.state().piece / sizeof core_.state().piece[0]);
+    const int cut = (int(core_.state().next_piece) - int(pieces) + ring) % ring;
+    emit used(tool_, first, r == Core::Ok ? cut : -1, std::hypot(way.x(), way.y()));
     if (r != Core::Ok)
         return;
-    emit applied(tool_);
     if (t == Core::Colour)
         emit crownChanged();
     wake();
@@ -145,6 +153,7 @@ void Chair::release(bool cancelled) {
         use();
     stroke_ = false;
     check(cancelled ? core_.cancel() : core_.end());
+    emit stopped(tool_, cancelled);
     emit busyChanged();
     emit lookChanged();
     emit crownChanged();

@@ -2,17 +2,18 @@
 
 A hair salon game for children, for Omarchy on the iPad first and on any Omarchy computer. Working name.
 
-**State:** one head of hair that moves, with scissors, colour, curler, straightener, grow-back and undo. Cut locks land on the floor and the character blinks and looks at the tool. No sound yet, and nothing is saved. Not tried on an iPad yet.
+**State:** one head of hair that moves, with scissors, colour, curler, straightener, grow-back and undo. Cut locks land on the floor and the character blinks and looks at the tool. The tools make sounds, and a tile turns them off. Nothing is saved. Not tried on an iPad yet.
 
 - What it must do: [docs/SPEC.md](docs/SPEC.md)
 - How core and window fit together: [docs/CORE_API.md](docs/CORE_API.md)
 - Decisions, hardware facts and clean room log: [docs/DECISIONS.md](docs/DECISIONS.md)
 - Rules for the iPad that it follows: [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec), with our state in [docs/CONFORMANCE.md](docs/CONFORMANCE.md)
 - Figures: [docs/MEASURING.md](docs/MEASURING.md)
+- Sounds and what plays when: [docs/SOUNDS.md](docs/SOUNDS.md)
 
 ## Build and try
 
-Needs Blood 0.0.25, CMake, Ninja, and Qt 6.8 or newer with Qt Quick and Qt SVG.
+Needs Blood 0.0.25, CMake, Ninja, and Qt 6.8 or newer with Qt Quick and Qt SVG, and the PipeWire library.
 
 ```sh
 cmake -S . -B build -G Ninja && cmake --build build
@@ -32,4 +33,4 @@ ctest --test-dir build --output-on-failure    # the C interface, and the window 
 
 ## Pictures
 
-Every picture in `data/` and `packaging/` was drawn for this project, from the drawings in [docs/design](docs/design). The potion and the undo arrow are stand-ins. No licence is chosen yet.
+Every sound in `data/sounds` is made by `sounds/make.blood`. Every picture in `data/` and `packaging/` was drawn for this project, from the drawings in [docs/design](docs/design). The potion and the undo arrow are stand-ins. No licence is chosen yet.

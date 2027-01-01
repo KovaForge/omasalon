@@ -2,7 +2,7 @@
 
 The skeleton is built and has not run on an iPad. Empty rows are not looked at yet. This checklist follows version 0.1 of the [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec).
 
-- **App and version:** OmaSalon 0.0.2, the hair tools without sound
+- **App and version:** OmaSalon 0.0.3, the hair tools with sound
 - **Devices it was used on:** none. An x86_64 computer, and aarch64 under emulation
 - **Omarchy A version:**
 - **Not tested:** anything on an iPad: speed, memory, touch, rotation, sleep
@@ -130,7 +130,7 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 
 | No. | Rule | Met | Proof |
 |---|---|---|---|
-| CH1 | **Must** be playable without reading: icons, sounds and spoken prompts | not yet | no text on the screen, no sound yet |
+| CH1 | **Must** be playable without reading: icons, sounds and spoken prompts | not yet | no text on the screen, sounds for the tools. No spoken prompts yet |
 | CH2 | **Must** make targets at least 64 px, and ignore a resting palm | yes | 64 and more; a second touch does nothing |
 | CH3 | **Must** make every choice reversible | yes | undo |
 | CH4 | **Must** put links out, settings, sharing, deleting and saving to shared folders behind a check for a grown-up | | |

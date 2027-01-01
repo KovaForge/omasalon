@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(omasalon VERSION 0.0.2 LANGUAGES CXX)
+project(omasalon VERSION 0.0.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,22 +38,28 @@ if(TARGET salon_core)
   add_dependencies(engine salon_core)
 endif()
 
+# Sound goes out through PipeWire, which every Omarchy computer runs.
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+add_library(sound STATIC app/mixer.cpp app/mixer.h)
+target_include_directories(sound PUBLIC app)
+
 qt_add_executable(omasalon app/main.cpp)
 qt_add_qml_module(omasalon
   URI OmaSalon
   QML_FILES app/Main.qml app/Character.qml app/Station.qml
-  SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h)
+  SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
   APP_ID="${APP_ID}" APP_VERSION="${PROJECT_VERSION}"
   DATA_DIR="${CMAKE_INSTALL_PREFIX}/share/omasalon")
-target_link_libraries(omasalon PRIVATE engine Qt6::Quick Qt6::Svg Qt6::Network)
+target_link_libraries(omasalon PRIVATE engine sound PkgConfig::PIPEWIRE Qt6::Quick Qt6::Svg Qt6::Network)
 # The iPad has 16 KB memory pages.
 target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
 
 include(GNUInstallDirs)
 install(TARGETS omasalon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY data/characters data/looks DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
+install(DIRECTORY data/characters data/looks data/sounds DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
 install(FILES packaging/${APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/${APP_ID}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 
@@ -74,12 +80,15 @@ if(BUILD_TESTING)
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
     QML_FILES app/Main.qml app/Character.qml app/Station.qml
-    SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h)
+    SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h)
   target_include_directories(window_test PRIVATE app)
   target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
-  target_link_libraries(window_test PRIVATE engine Qt6::Quick Qt6::Svg Qt6::Test)
+  target_link_libraries(window_test PRIVATE engine sound PkgConfig::PIPEWIRE Qt6::Quick Qt6::Svg Qt6::Test)
   add_test(NAME tiles COMMAND window_test)
   set_tests_properties(tiles PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+  add_executable(sound_test tests/sound_test.cpp)
+  target_link_libraries(sound_test PRIVATE sound)
+  add_test(NAME sound COMMAND sound_test ${CMAKE_SOURCE_DIR}/data/sounds)
   foreach(shape landscape portrait)
     add_test(NAME window_${shape}
       COMMAND omasalon --data ${CMAKE_SOURCE_DIR}/data --demo 2 --shape ${shape} --shot ${CMAKE_BINARY_DIR}/${shape}.png)

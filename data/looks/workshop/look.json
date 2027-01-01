@@ -29,7 +29,8 @@
         {"do": "curl", "icon": "curler.svg", "x": 797, "y": 400, "size": 120},
         {"do": "straighten", "icon": "straightener.svg", "x": 929, "y": 400, "size": 120},
         {"do": "grow", "icon": "grow.svg", "x": 665, "y": 532, "size": 120},
-        {"do": "undo", "icon": "undo.svg", "x": 929, "y": 532, "size": 120}
+        {"do": "undo", "icon": "undo.svg", "x": 929, "y": 532, "size": 120},
+        {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 797, "y": 532, "size": 120}
       ],
       "floorAt": 650
     },
@@ -52,11 +53,12 @@
         {"do": "colour", "colour": "#7d4f8c", "name": "plum", "x": 722, "y": 304, "size": 64},
         {"do": "colour", "colour": "#e27d93", "name": "rose", "x": 722, "y": 384, "size": 64},
         {"do": "colour", "colour": "#e5705f", "name": "coral", "x": 722, "y": 464, "size": 64},
-        {"do": "cut", "icon": "scissors.svg", "x": 83, "y": 830, "size": 116},
-        {"do": "curl", "icon": "curler.svg", "x": 215, "y": 830, "size": 116},
-        {"do": "straighten", "icon": "straightener.svg", "x": 347, "y": 830, "size": 116},
-        {"do": "grow", "icon": "grow.svg", "x": 479, "y": 830, "size": 116},
-        {"do": "undo", "icon": "undo.svg", "x": 611, "y": 830, "size": 116}
+        {"do": "cut", "icon": "scissors.svg", "x": 29, "y": 830, "size": 112},
+        {"do": "curl", "icon": "curler.svg", "x": 157, "y": 830, "size": 112},
+        {"do": "straighten", "icon": "straightener.svg", "x": 285, "y": 830, "size": 112},
+        {"do": "grow", "icon": "grow.svg", "x": 413, "y": 830, "size": 112},
+        {"do": "undo", "icon": "undo.svg", "x": 541, "y": 830, "size": 112},
+        {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 669, "y": 830, "size": 112}
       ],
       "floorAt": 950
     }

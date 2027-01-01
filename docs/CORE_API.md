@@ -67,6 +67,6 @@ Up to 400 strands of 16 points. The strands behind the head come first. For each
 2. Write its tests in `core/rules.blood`: it is local, the other values survive, undo brings them back.
 3. If the hair of an untouched head changes too, the checksum in `tests/core_test.cpp` changes. Check that x86_64 and aarch64 still agree, then write the new one down.
 
-`Chair::applied` is the signal for the sound of a tool.
+`Chair::used`, `stopped` and `undone` are the signals that the sounds follow, in `app/sounds.cpp`.
 
 A change to a call or to `State` raises `API` in `core/salon.blood`, and the number in `app/core.cpp` with it.

@@ -2,13 +2,13 @@
 # and the game core that it built from the same commit.
 pkgname=omasalon
 _commit=COMMIT
-pkgver=0.0.2
+pkgver=0.0.3
 pkgrel=1
 pkgdesc='A calm hair salon game for children'
 arch=('aarch64' 'x86_64')
 url='https://github.com/KovaForge/omasalon'
 license=('LicenseRef-none-yet')
-depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'hicolor-icon-theme')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'libpipewire' 'hicolor-icon-theme')
 makedepends=('cmake' 'ninja')
 options=('!debug')
 source=("omasalon-${_commit}.tar.gz" "core-${CARCH}.tar.gz")

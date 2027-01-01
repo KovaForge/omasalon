@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <sys/resource.h>
 #include "chair.h"
+#include "sounds.h"
 
 static int warnings = 0;
 static QtMessageHandler before = nullptr;
@@ -92,6 +93,7 @@ int main(int argc, char **argv) {
                      {"demo", "Play by itself for some seconds, print figures, and quit.", "seconds"},
                      {"rest", "With --demo: then rest for some seconds and print figures again.", "seconds", "0"},
                      {"full", "With --demo: full screen."},
+                     {"sound", "With --demo: also make its sounds."},
                      {"shot", "With --demo: save a picture of the window.", "file"}});
     args.process(app);
     const bool demo = args.isSet("demo");
@@ -110,15 +112,20 @@ int main(int argc, char **argv) {
 
     const QDir data(args.value("data"));
     const QString look = data.absoluteFilePath("looks/workshop"), visitor = data.absoluteFilePath("characters/first");
+    Sounds sounds(data.absoluteFilePath("sounds"));
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{"look", read(look + "/look.json")}, {"visitor", read(visitor + ".json")},
-                                 {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(visitor)}});
+                                 {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(visitor)},
+                                 {"sounds", QVariant::fromValue<QObject *>(&sounds)}});
     engine.loadFromModule("OmaSalon", "Main");
     auto *w = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!w)
         return 1;
     auto *chair = w->property("chair").value<Chair *>();
     w->setTitle("OmaSalon");
+    sounds.follow(chair);
+    if ((!demo || args.isSet("sound")) && !sounds.open())
+        qInfo("no sound server: the salon is silent");
     if (args.isSet("window") || (demo && !args.isSet("full"))) {
         w->resize(args.value("shape") == "portrait" ? QSize(810, 1080) : QSize(1080, 810));
         w->show();

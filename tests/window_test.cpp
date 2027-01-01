@@ -6,6 +6,7 @@
 #include <QQuickWindow>
 #include <QTest>
 #include "chair.h"
+#include "sounds.h"
 
 class WindowTest : public QObject {
     Q_OBJECT
@@ -14,6 +15,7 @@ class WindowTest : public QObject {
     QQuickWindow *w = nullptr;
     Chair *chair = nullptr;
     QVariantList stations;
+    QScopedPointer<Sounds> sounds;
 
     static QVariantMap read(const QString &path) {
         QFile f(path);
@@ -39,9 +41,11 @@ private slots:
         const QString look = data.absoluteFilePath("looks/workshop"), who = data.absoluteFilePath("characters/first");
         const QVariantMap l = read(look + "/look.json");
         stations = l.value("layouts").toMap().value("landscape").toMap().value("stations").toList();
+        sounds.reset(new Sounds(data.absoluteFilePath("sounds"))); // never opened: nothing is heard
         engine.reset(new QQmlApplicationEngine);
         engine->setInitialProperties({{"look", l}, {"visitor", read(who + ".json")},
-            {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(who)}});
+            {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(who)},
+            {"sounds", QVariant::fromValue<QObject *>(sounds.data())}});
         engine->loadFromModule("OmaSalon", "Main");
         QVERIFY(!engine->rootObjects().isEmpty());
         w = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
@@ -49,6 +53,7 @@ private slots:
         w->show();
         QVERIFY(QTest::qWaitForWindowExposed(w));
         chair = w->property("chair").value<Chair *>();
+        sounds->follow(chair);
     }
     void cleanup() { engine.reset(); }
 
@@ -56,6 +61,62 @@ private slots:
         QTest::touchEvent(w, screen).press(1, tile("colour"));
         QTest::touchEvent(w, screen).release(1, tile("colour"));
         QCOMPARE(chair->tool(), "colour");
+    }
+    // The names of what is playing, and "name~" for a loop.
+    QStringList heard() {
+        QStringList out;
+        for (const auto &p : sounds->mixer().playing())
+            out << QString::fromStdString(p.name) + (p.looping ? "~" : "");
+        return out;
+    }
+    void stroke(const char *tool, QPoint from, QPoint to) {
+        chair->setProperty("tool", tool);
+        sounds->mixer().stopAll();
+        QTest::touchEvent(w, screen).press(1, from).commit();
+        QTest::touchEvent(w, screen).move(1, to);
+        QTest::qWait(100);
+    }
+    void lift(QPoint at) { QTest::touchEvent(w, screen).release(1, at); }
+
+    void everyToolHasItsOwnSound() {
+        const QPoint a(470, 400), b(600, 400), top(330, 130), along(470, 130);
+        stroke("cut", a, b);
+        QVERIFY(heard().contains("snip"));
+        lift(b);
+        stroke("colour", top, along);
+        QVERIFY(heard().contains("dab"));
+        lift(along);
+        stroke("curl", top, along);
+        QVERIFY(heard().contains("curler-clip"));
+        lift(along);
+        QVERIFY(heard().contains("curler-spring"));
+        stroke("straighten", top, along);
+        QVERIFY(heard().contains("straightener-click"));
+        QVERIFY(heard().contains("straightener-glide~"));
+        lift(along);
+        QVERIFY(!heard().contains("straightener-glide~"));
+        stroke("grow", a, b);
+        QVERIFY(heard().contains("potion-cork"));
+        QVERIFY(heard().contains("potion-shimmer~"));
+        lift(b);
+        QVERIFY(!heard().contains("potion-shimmer~"));
+        sounds->mixer().stopAll();
+        QTest::touchEvent(w, screen).press(1, tile("undo"));
+        QTest::touchEvent(w, screen).release(1, tile("undo"));
+        QTRY_VERIFY(heard().contains("undo"));
+    }
+    void theSoundTileTurnsEverythingOff() {
+        QTest::touchEvent(w, screen).press(1, tile("sound"));
+        QTest::touchEvent(w, screen).release(1, tile("sound"));
+        QTRY_VERIFY(sounds->muted());
+        const float before = total();
+        stroke("cut", QPoint(470, 400), QPoint(600, 400));
+        lift(QPoint(600, 400));
+        QVERIFY(heard().isEmpty());
+        QVERIFY(total() < before); // and the game goes on
+        QTest::touchEvent(w, screen).press(1, tile("sound"));
+        QTest::touchEvent(w, screen).release(1, tile("sound"));
+        QTRY_VERIFY(!sounds->muted());
     }
     void aPalmOnAToolDuringACutChangesNothing() {
         const float before = total();

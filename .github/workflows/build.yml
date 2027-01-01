@@ -16,7 +16,7 @@ jobs:
     container: archlinux:base-devel
     timeout-minutes: 20
     steps:
-      - run: pacman -Syu --noconfirm --needed git cmake ninja llvm clang lld qt6-base qt6-declarative qt6-svg ttf-dejavu
+      - run: pacman -Syu --noconfirm --needed git cmake ninja llvm clang lld qt6-base qt6-declarative qt6-svg libpipewire pkgconf ttf-dejavu
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

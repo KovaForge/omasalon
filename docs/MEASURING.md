@@ -4,7 +4,7 @@
 
 | Figure | Meaning |
 |---|---|
-| pictures | Drawn since the last line. At rest it must be 0 |
+| pictures | Drawn since the last line, blinks too. At rest only the blinks remain |
 | steps | Of the simulation, 60 for each second of movement |
 | step a/b | Time for one step, middle value and 95th percentile |
 | mesh a/b | Time to build one layer of ribbons. Three layers make a picture |

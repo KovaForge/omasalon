@@ -8,6 +8,7 @@ Window {
     required property url lookFolder
     required property url visitorFolder
     property alias chair: chair
+    property var sounds: null          // what is heard; silent without it
 
     // The window decides, not the device: the same program runs on other computers.
     readonly property var layout: width >= height ? look.layouts.landscape : look.layouts.portrait
@@ -71,11 +72,15 @@ Window {
                     look: window.look
                     folder: window.lookFolder
                     usable: modelData.do !== "undo" || chair.canUndo
+                    icon: (modelData.do === "sound" && window.sounds && window.sounds.muted ? modelData.off : modelData.icon) ?? ""
                     chosen: modelData.do === chair.tool && (modelData.do !== "colour" || Qt.colorEqual(modelData.colour, chair.colour))
                     onTapped: {
                         if (chair.busy) // a second finger or a resting palm must not end the stroke
                             return
-                        if (modelData.do === "undo") {
+                        if (modelData.do === "sound") {
+                            if (window.sounds)
+                                window.sounds.muted = !window.sounds.muted
+                        } else if (modelData.do === "undo") {
                             chair.undo()
                         } else {
                             if (modelData.colour)

@@ -1,0 +1,41 @@
+#pragma once
+#include <QElapsedTimer>
+#include <QObject>
+#include <QTimer>
+#include "chair.h"
+#include "mixer.h"
+
+struct pw_thread_loop;
+struct pw_stream;
+
+// Says which sound belongs to what the chair does, and sends the mixer to the speakers through PipeWire.
+// Without a sound server, or before open(), the game is the same and silent.
+class Sounds : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
+public:
+    explicit Sounds(const QString &folder, QObject *parent = nullptr);
+    ~Sounds() override;
+    bool open();
+    void follow(Chair *chair);
+    bool muted() const { return muted_; }
+    void setMuted(bool muted);
+    Mixer &mixer() { return mixer_; }
+    void render(int16_t *out, size_t frames) { mixer_.render(out, frames); }
+
+signals:
+    void mutedChanged();
+
+private:
+    void used(const QString &tool, bool first, int strands, qreal moved);
+    void stopped(const QString &tool, bool cancelled);
+    void wake(); // the stream runs only while there is something to hear
+
+    Mixer mixer_;
+    QElapsedTimer since_, changed_; // the last short sound of a stroke; the last time that hair grew
+    QTimer rest_;
+    int quiet_ = 0;
+    bool muted_ = false, running_ = false;
+    pw_thread_loop *loop_ = nullptr;
+    pw_stream *stream_ = nullptr;
+};
