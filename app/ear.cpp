@@ -1,0 +1,181 @@
+#include "ear.h"
+#include <QDir>
+#include <QFileInfo>
+#include <signal.h>
+
+static int hottest() {
+    int most = 0;
+    const QDir thermal("/sys/class/thermal");
+    for (const QString &zone : thermal.entryList({"thermal_zone*"}, QDir::Dirs)) {
+        QFile f(thermal.filePath(zone + "/temp"));
+        if (f.open(QIODevice::ReadOnly))
+            most = std::max(most, f.readAll().trimmed().toInt() / 1000);
+    }
+    return most;
+}
+
+Ear::Ear(QString program, QObject *parent) : QObject(parent), temperature(hottest), program_(std::move(program)) {
+    heat_.setInterval(200);
+    dog_.setSingleShot(true);
+    connect(&heat_, &QTimer::timeout, this, &Ear::watch);
+    connect(&dog_, &QTimer::timeout, this, &Ear::ended);
+}
+
+Ear::~Ear() { setWanted(false); }
+
+bool Ear::installed() const { return !program_.isEmpty() && QFileInfo(program_).isExecutable(); }
+
+void Ear::set(State state) {
+    if (state_ == state)
+        return;
+    state_ = state;
+    if (state == Loading)
+        heat_.start();
+    else
+        heat_.stop();
+    if (state != Listening && state != Thinking)
+        dog_.stop();
+    emit changed();
+}
+
+void Ear::setWanted(bool wanted) {
+    if (!wanted) {
+        if (process_) {
+            process_->disconnect(this);
+            process_->kill(); // also one that is stopped
+            process_->waitForFinished(1000);
+            process_.reset();
+        }
+        paused_ = false;
+        set(Off);
+        return;
+    }
+    if (process_ || failed_ || !installed())
+        return;
+    process_ = std::make_unique<QProcess>();
+    process_->setProgram(program_);
+    process_->setStandardErrorFile(QProcess::nullDevice());
+    connect(process_.get(), &QProcess::readyReadStandardOutput, this, &Ear::read);
+    connect(process_.get(), &QProcess::finished, this, &Ear::ended, Qt::QueuedConnection);
+    connect(process_.get(), &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart)
+            ended();
+    }, Qt::QueuedConnection);
+    connect(process_.get(), &QProcess::started, this, &Ear::watch);
+    free_.invalidate();
+    paused_ = false;
+    set(Loading);
+    process_->start();
+}
+
+void Ear::ended() {
+    if (!process_)
+        return;
+    failed_ = true;
+    setWanted(false);
+    emit changed();
+}
+
+void Ear::again() {
+    if (failed_) {
+        failed_ = false;
+        emit changed();
+    }
+}
+
+void Ear::signalIt(int what) {
+    if (process_ && process_->processId() > 0)
+        ::kill(pid_t(process_->processId()), what);
+}
+
+void Ear::setBusy(bool busy) {
+    if (busy_ == busy)
+        return;
+    busy_ = busy;
+    if (!busy)
+        free_.start();
+    if (state_ == Loading)
+        watch();
+}
+
+// Loading is the one hard moment. It waits while the chip is hot and while hair is being drawn.
+void Ear::watch() {
+    if (state_ != Loading || !process_ || process_->processId() <= 0)
+        return;
+    const int degrees = temperature ? temperature() : 0;
+    if (degrees > Hot)
+        hot_ = true;
+    else if (degrees < Cool)
+        hot_ = false;
+    const bool pause = busy_ || hot_ || (free_.isValid() && free_.elapsed() < settle);
+    if (pause == paused_)
+        return;
+    paused_ = pause;
+    signalIt(pause ? SIGSTOP : SIGCONT);
+    emit changed();
+}
+
+void Ear::send(const char *command) {
+    if (process_)
+        process_->write(QByteArray(command) + '\n');
+}
+
+void Ear::start() {
+    if (state_ != Ready)
+        return;
+    set(Listening);
+    dog_.start(patience);
+    send("hold");
+}
+
+void Ear::tapped() {
+    if (state_ == Listening)
+        send("tap");
+}
+
+void Ear::stop() {
+    if (state_ != Listening)
+        return;
+    set(Thinking);
+    send("stop");
+}
+
+void Ear::cancel() {
+    if (state_ != Listening && state_ != Thinking)
+        return;
+    send("cancel");
+    set(Ready);
+}
+
+void Ear::read() {
+    while (process_ && process_->canReadLine()) {
+        QByteArray got = process_->readLine(4096);
+        line(got.trimmed());
+        got.fill(0);
+    }
+}
+
+void Ear::line(const QByteArray &line) {
+    if (line == "ready" && state_ == Loading) {
+        paused_ = false;
+        set(Ready);
+    } else if (line.startsWith("level ") && state_ == Listening) {
+        emit level(std::clamp(line.mid(6).toInt(), 0, 9));
+    } else if (line.startsWith("text ") && (state_ == Listening || state_ == Thinking)) {
+        set(Ready);
+        emit heard(QString::fromUtf8(line.mid(5)));
+    } else if (line == "nothing" && (state_ == Listening || state_ == Thinking)) {
+        set(Ready);
+        emit nothing();
+    } else if (line.startsWith("error ")) {
+        qInfo("the speech helper: %s", line.constData()); // a code, never words
+        if (line == "error microphone" || line == "error file") {
+            if (state_ == Listening || state_ == Thinking) {
+                set(Ready);
+                emit nothing();
+            }
+        } else {
+            ended();
+        }
+    }
+}

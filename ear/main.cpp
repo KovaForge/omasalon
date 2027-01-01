@@ -1,6 +1,7 @@
 // omasalon-ear: speech to text on the device, for OmaSalon.
 //
-// In, one command a line: hold, tap, stop, cancel.
+// In, one command a line: hold, tap, stop, cancel. `tap` during a hold turns it into a tap: a button that was let
+// go at once was tapped, and that is only known then.
 // Out: ready, listening, level 0..9, text WORDS, nothing, error CODE.
 // It has no network, writes no file and never puts words on the error output.
 
@@ -10,6 +11,7 @@
 
 #include <poll.h>
 #include <sched.h>
+#include <signal.h>
 #include <string.h>
 #include <sys/prctl.h>
 #include <unistd.h>
@@ -225,6 +227,8 @@ int main(int argc, char **argv) {
     say("error network");
     return 1;
   }
+  // The game stops this program while the device is hot. Stopped, it must not outlive the game.
+  prctl(PR_SET_PDEATHSIG, SIGKILL);
 
   std::string model, file;
   for (int i = 1; i + 1 < argc; i += 2) {
@@ -332,6 +336,8 @@ int main(int argc, char **argv) {
           continue;
         }
         say("listening");
+      } else if (command == "tap" && listening) {
+        now.tapped = true;
       } else if (command == "stop" && listening) {
         end(true, nullptr);
       } else if (command == "cancel" && listening) {

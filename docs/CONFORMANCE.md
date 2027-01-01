@@ -120,10 +120,10 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 |---|---|---|---|
 | PR1 | **Must** work without a network and without an account, unless the network is the purpose | yes | voices are off without a key, docs/VOICES.md |
 | PR2 | **Must not** contain tracking, analytics or advertising | yes |  |
-| PR3 | **Must** treat everything from outside as untrusted: codes, files, links, names of networks | yes | the scanned code and the service's answers are checked, tests/voice_test.cpp |
+| PR3 | **Must** treat everything from outside as untrusted: codes, files, links, names of networks | yes | the scanned code, the service's answers and what the speech helper writes are checked, tests/voice_test.cpp |
 | PR4 | **Must** show where a link leads before it opens, never shorten the host name, and open only `http` and `https` | | |
-| PR5 | **Must not** start a shell with text from outside | yes | starts no programs |
-| PR6 | **Must not** write passwords, scanned codes, clipboard text, network names or document contents to logs, notifications or crash reports | yes | tests/voice_test.cpp looks for the key in the log |
+| PR5 | **Must not** start a shell with text from outside | yes | starts only omasalon-ear, by a fixed path and without a shell, app/ear.cpp |
+| PR6 | **Must not** write passwords, scanned codes, clipboard text, network names or document contents to logs, notifications or crash reports | yes | tests/voice_test.cpp looks for the key in the log, tests/window_test.cpp for what was said and answered |
 | PR7 | **Must** run as the normal user | yes |  |
 | PR8 | Screenshots in issues and documentation **must** use invented data | | |
 
@@ -136,7 +136,7 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 | CH3 | **Must** make every choice reversible | yes | undo |
 | CH4 | **Must** put links out, settings, sharing, deleting and saving to shared folders behind a check for a grown-up | yes | app/Grownups.qml, tests/window_test.cpp |
 | CH5 | **Must not** have purchases, countdowns, limited offers or rewards for coming back every day | yes |  |
-| CH6 | **Must** keep photos and recordings on the device | n/a | no photos yet |
+| CH6 | **Must** keep photos and recordings on the device | yes | no photos; the speech helper keeps no recording and the text it makes is not stored, ear/test_ear.py, tests/window_test.cpp |
 | CH7 | **Must** show people with different skin tones and hair, and have every tool work for all of them, where people appear | | |
 | CH8 | **Should** be tried by children, with a parent present, before more is built on it | | |
 

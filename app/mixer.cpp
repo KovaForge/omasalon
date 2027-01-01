@@ -110,6 +110,11 @@ void Mixer::stopAll(bool butVoice) {
     std::erase_if(voices_, [butVoice](const Voice &v) { return !butVoice || v.name != "voice"; });
 }
 
+void Mixer::duck(bool on) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    duckTo_ = on ? 0.2f : 1.0f;
+}
+
 void Mixer::setMuted(bool muted) {
     const std::lock_guard<std::mutex> hold(lock_);
     muted_ = muted;
@@ -126,6 +131,7 @@ void Mixer::render(int16_t *out, size_t frames) {
     for (Voice &v : voices_) v.heard = now;
     for (size_t i = 0; i < frames; i++) {
         float sum = 0;
+        ducked_ += std::clamp(duckTo_ - ducked_, -Ramp, Ramp);
         for (Voice &v : voices_) {
             if (v.looping && v.at >= v.samples->size())
                 v.at = 0;
@@ -134,7 +140,7 @@ void Mixer::render(int16_t *out, size_t frames) {
                 v.fade = 0;
             if (v.at < v.samples->size())
                 // A stopped loop that reaches its end goes round once more while it fades.
-                sum += (*v.samples)[v.at++] * v.now;
+                sum += (*v.samples)[v.at++] * v.now * (v.name == "voice" ? 1 : ducked_);
             if (v.gain == 0 && v.at >= v.samples->size())
                 v.at = 0;
         }

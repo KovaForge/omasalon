@@ -14,6 +14,16 @@ Item {
     property real away: 0      // how far the visitor stands to the side of the chair, in stage points
     property real hop: 0       // and how high, in the middle of a step
     property bool happy: false
+    property bool listening: false // leaning in, to hear better
+    property real lean: listening ? 9 : 0 // degrees
+    Behavior on lean { NumberAnimation { duration: 220; easing.type: Easing.OutQuad } }
+    property real bow: 0
+    function nod() { nodding.restart() }
+    SequentialAnimation {
+        id: nodding
+        NumberAnimation { target: view; property: "bow"; to: 8; duration: 170; easing.type: Easing.InOutSine }
+        NumberAnimation { target: view; property: "bow"; to: 0; duration: 230; easing.type: Easing.InOutSine }
+    }
     property point gaze        // where the eyes go, in stage points from the face; else to the tool
     property bool gazing: false
     property var jars: []      // the stations with a colour: where the jars stand, in the points of the chair
@@ -312,7 +322,7 @@ Item {
             objectName: "visitor"
             x: view.away
             y: view.hop
-            eulerRotation.y: view.chair.yaw
+            eulerRotation: Qt.vector3d(view.lean + view.bow, view.chair.yaw, 0)
 
             Repeater3D {
                 model: Models.parts(view.models)

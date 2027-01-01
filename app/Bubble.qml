@@ -9,13 +9,17 @@ Item {
     property var parts: []
     property string showing // "", "wish", "nearly" or "done"
     property string kind: "wish" // stays while the bubble fades
+    property string picture      // while talking, in place of the wish: "", "dots", "ear" or "heart"
+    property string drawn: "dots" // stays while the bubble fades
+    onPictureChanged: if (picture) drawn = picture
+    readonly property bool talking: picture !== ""
     onShowingChanged: if (showing) kind = showing
 
-    width: row.width + 40
+    width: (talking ? 128 : row.width) + 40
     height: 116
-    opacity: showing ? 1 : 0
+    opacity: showing || talking ? 1 : 0
     visible: opacity > 0
-    scale: showing ? 1 : 0.7
+    scale: showing || talking ? 1 : 0.7
     Behavior on opacity { NumberAnimation { duration: 220 } }
     Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
 
@@ -24,8 +28,39 @@ Item {
     Rectangle { x: -42; y: parent.height - 8; width: 16; height: 16; radius: 8; color: "white"; border.width: 4; border.color: bubble.look.lid }
     Rectangle { anchors.fill: parent; radius: 48; color: "white"; border.width: 5; border.color: bubble.look.lid }
 
+    Row { // three dots: the visitor is thinking
+        anchors.centerIn: parent
+        visible: bubble.talking && bubble.drawn === "dots"
+        spacing: 16
+        Repeater {
+            model: 3
+            Rectangle {
+                required property int index
+                width: 22; height: 22; radius: 11
+                color: bubble.look.lid
+                SequentialAnimation on opacity {
+                    running: bubble.picture === "dots"
+                    loops: Animation.Infinite
+                    PauseAnimation { duration: index * 160 }
+                    NumberAnimation { to: 0.25; duration: 300 }
+                    NumberAnimation { to: 1; duration: 300 }
+                    PauseAnimation { duration: (2 - index) * 160 }
+                }
+            }
+        }
+    }
+    Image {
+        anchors.centerIn: parent
+        visible: bubble.talking && bubble.drawn !== "dots"
+        width: 80
+        height: 80
+        source: visible ? bubble.folder + "/" + bubble.drawn + ".svg" : ""
+        sourceSize: Qt.size(160, 160)
+    }
+
     Row {
         id: row
+        visible: !bubble.talking
         anchors.centerIn: parent
         spacing: 10
         Repeater {

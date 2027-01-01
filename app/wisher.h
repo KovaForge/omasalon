@@ -33,6 +33,8 @@ public:
     // A wish by name, for the tests and for a picture of one: "brush", "shorter", "curly", "straight" and
     // "#rrggbb", one or two joined by "+". False, and nothing changes, if it is none of these.
     Q_INVOKABLE bool ask(const QString &wish);
+    // Another wish in the middle of a visit, after talking: it is shown at once.
+    void change(const QString &wish);
     // Every wish that makes sense for this hair as it arrived.
     QStringList offers() const;
     QStringList offersFor(const Chair &chair) const; // for somebody who has not sat down yet
