@@ -99,7 +99,7 @@ private slots:
         QVERIFY(!heard().contains("straightener-glide~"));
         stroke("grow", a, b);
         QVERIFY(heard().contains("potion-cork"));
-        QVERIFY(heard().contains("potion-shimmer~"));
+        QTRY_VERIFY(heard().contains("potion-shimmer~")); // the press is on the face: the move reaches the hair
         lift(b);
         QVERIFY(!heard().contains("potion-shimmer~"));
         sounds->mixer().stopAll();
