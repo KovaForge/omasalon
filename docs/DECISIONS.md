@@ -2,7 +2,8 @@
 
 ## Status
 - The repository is public. It has no licence yet, so the code and art may be read but not reused.
-- First target: the iPad 7 (A10, 3 GB memory, 1620x2160 screen) with Omarchy A. Packages use the suffix `+kovaforge.N`.
+- First target: the iPad 7 (A10, 3 GB memory, 1620x2160 screen) with Omarchy A. Versions are plain, such as `0.1.0-1`: the suffix `+kovaforge.N` is only for our builds of other people's software.
+- The app follows the [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec). App id: `io.github.kovaforge.omasalon`.
 
 ## Framework: Blood for the game, Qt Quick for the window
 
@@ -25,6 +26,7 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 
 ## Hardware facts, checked on 1 January 2027
 - The chip is ARMv8.0 without LSE atomics or dot product. Blood's default for Linux arm64 is ARMv8.2 with both, so default builds will not run here. `BLOOD_CPU` changes that.
+- labwc turns off mouse emulation for touch, so a window that does not listen for touch gets no finger input at all.
 - The desktop is labwc on Wayland with Qt 6.12. OpenGL runs through Zink on the chip's Vulkan driver.
 - 3 GB of memory is shared with the whole desktop.
 
