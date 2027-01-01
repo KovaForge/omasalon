@@ -1,6 +1,8 @@
 # The speech helper with sound files in place of the microphone.
-# The two sentences in test/ are made by a speech program: nobody's voice is in them.
-# EAR is the built helper, EAR_MODEL the unpacked model with silero_vad.onnx.
+# EAR is the built helper, EAR_MODEL the unpacked model with silero_vad.onnx, and EAR_CLIPS a folder with two
+# sentences as 16 kHz mono WAV, made by a speech program and not kept in this repository:
+# yellow.wav  "I'd love my hair brushed and colored yellow, please."
+# shorter.wav "Could you make my hair a little shorter? Snip, snip!"
 
 import array
 import os
@@ -12,12 +14,12 @@ import wave
 
 HELPER = os.environ['EAR']
 MODEL = os.environ['EAR_MODEL']
-HERE = os.path.dirname(os.path.abspath(__file__))
+CLIPS = os.environ['EAR_CLIPS']
 RATE = 16000
 
 
 def sound(name):
-    with wave.open(os.path.join(HERE, 'test', name + '.wav')) as w:
+    with wave.open(os.path.join(CLIPS, name + '.wav')) as w:
         return array.array('h', w.readframes(w.getnframes()))
 
 

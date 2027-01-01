@@ -11,10 +11,12 @@ set_target_properties(omasalon-ear PROPERTIES INSTALL_RPATH "$ORIGIN")
 # The iPad has 16 KB memory pages.
 target_link_options(omasalon-ear PRIVATE -Wl,-z,max-page-size=65536)
 
-# Its tests need the model: SALON_EAR_MODEL, the unpacked kroko model with silero_vad.onnx beside it.
+# Its tests need the model, SALON_EAR_MODEL (the unpacked kroko model with silero_vad.onnx beside it), and the
+# two spoken sentences, SALON_EAR_CLIPS (see test_ear.py).
 set(SALON_EAR_MODEL "" CACHE PATH "Model folder, to test omasalon-ear")
-if(SALON_EAR_MODEL)
+set(SALON_EAR_CLIPS "" CACHE PATH "Folder with the spoken sentences of test_ear.py")
+if(SALON_EAR_MODEL AND SALON_EAR_CLIPS)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   add_test(NAME ear COMMAND Python3::Interpreter -B ${CMAKE_CURRENT_SOURCE_DIR}/test_ear.py)
-  set_tests_properties(ear PROPERTIES ENVIRONMENT "EAR=$<TARGET_FILE:omasalon-ear>;EAR_MODEL=${SALON_EAR_MODEL}")
+  set_tests_properties(ear PROPERTIES ENVIRONMENT "EAR=$<TARGET_FILE:omasalon-ear>;EAR_MODEL=${SALON_EAR_MODEL};EAR_CLIPS=${SALON_EAR_CLIPS}")
 endif()
