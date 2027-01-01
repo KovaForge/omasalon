@@ -388,7 +388,7 @@ private slots:
                  "\"talk\":[{\"hairdresser\":\"hello\",\"visitor\":\"Hello!\"}],"
                  "\"visitor\":{\"age\":\"child\",\"character\":\"curious\",\"name\":\"Juno\",\"sex\":\"female\"},"
                  "\"wishes\":[\"brush+yellow\",\"pink\"]}");
-        QVERIFY(content(f, 0).contains("answer: the hairdresser spoke to you."));
+        QVERIFY(content(f, 0).contains("answer: a grown-up who helps the child spoke to you."));
         for (const QString moment : {"greet", "react", "ask", "compliment", "nearly", "done", "mirror", "bye"}) {
             f.moment = moment;
             const QJsonObject sent = QJsonDocument::fromJson(content(f, 1).toUtf8()).object();

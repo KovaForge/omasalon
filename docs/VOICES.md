@@ -3,15 +3,17 @@
 Optional. Without a key or a network the game is the same as without this page: bubbles and our own sounds.
 
 ## How it works
-- A grown-up holds the small cog for three seconds and taps three numbers that are written as words.
+- A grown-up taps the small cog, and then three numbers that are written as words.
 - **Scan the key** turns the camera on, reads a QR code that holds the MiniMax API key, and turns the camera off. It also stops after a minute, when the window is left, or on Close. No picture is kept.
 - The key lies in `~/.local/share/omasalon/voice/key`, readable by this user only. It is never shown or logged. **Remove the key** deletes the file. Kept sentences stay.
 - The visitor speaks at these moments: hello with the wish; something new (a colour that was not wished for, a big cut, first curls, undo); a question that the child answers by playing; a compliment; "nearly"; "done"; the look in the mirror; goodbye.
 - A new sentence is asked for each time, as long as the day's limit allows. The kept one is the fallback: limit reached, no network, an answer that is not said, or none after 3.5 seconds.
 - Fetched ahead: the next visitor's hello; "nearly", "done" and the compliment at the first stroke; the mirror and the goodbye once the wish is near. These can be paid for and not heard; they are kept.
-- Nothing is fetched while the sound is off, or in self-play. Nothing waits for an answer from the child. A child may talk to the visitor if a grown-up allows it (below).
+- Nothing is fetched while the sound is off, or in self-play. Nothing waits for an answer from the child. A grown-up may talk to the visitor (below).
 
 ## Talking to the visitor
+For a grown-up: the child does the hair, and somebody aged 16 or over does the talking. The game cannot tell who speaks, so the panel says it beside the switch.
+
 Off at first. It needs the key, the package `omasalon-ear`, and **Talking with visitors: on** behind the cog (kept in `voice/talk.json`; removing the key switches it off).
 
 - One large button. Held for over 0.4 s it listens until it is let go; tapped it stops after 0.8 s of quiet, or after 4 s if nobody speaks. A second tap stops at once. Every press ends after 10 s.
@@ -39,7 +41,7 @@ The list is SCOWL sizes 10 and 20, British, Australian and American, as the spee
 Its [privacy policy](https://platform.minimax.io/protocol/privacy-policy) of 2 December 2026 says that the service is not intended for children under 16, that nobody under 16 may give it personal information, and that data is stored in the United States. Its [terms](https://platform.minimax.io/protocol/terms-of-service) of 20 December 2026 let it use what is sent to improve its services. The panel tells the grown-up so beside the switch. **Before the game is released with talking, this has to be settled:** MiniMax's written agreement, another service, or a release without talking.
 
 ### Talking changes the wish
-Words in the checked text become wishes (a colour, short or cut, curl, straight, brush), only those that this hair can have. "No", "not" or "don't" gives none. The child's own words come first: "Yes, make it blue" means blue. Only after a "yes", "yeah" or "okay" that names nothing is the visitor's last sentence read. If the accepted answer names another wish than the present one, the bubble changes to it.
+Words in the checked text become wishes (a colour, short or cut, curl, straight, brush), only those that this hair can have. "No", "not" or "don't" gives none. The spoken words come first: "Yes, make it blue" means blue. Only after a "yes", "yeah" or "okay" that names nothing is the visitor's last sentence read. If the accepted answer names another wish than the present one, the bubble changes to it.
 
 ## When a sentence is heard
 - Never two at once. Ten seconds lie between remarks. The hello, "done", the mirror and the goodbye belong to the visit and wait only for the sentence before them.
@@ -62,12 +64,12 @@ Only to `https://api.minimax.io`, and no redirect is followed. `OMASALON_VOICE_S
 
 `tests/voice_test.cpp` holds the exact content of both.
 
-An answer to the child is the same request with `moment` `answer` and three things more, and no other request ever has them:
+An answer to the grown-up is the same request with `moment` `answer` and three things more, and no other request ever has them:
 - `heard`: the checked text, at most 25 words, small letters, no punctuation;
 - `talk`: at most the last two exchanges with this visitor, each the checked text and the visitor's sentence;
 - `wishes`: the present wish first, then those found in the talk.
 
-Never sent: sound, the unchecked text, that something was left out, or anything about the device. **An answer is never kept on the device**, because it can repeat what the child said. The fixed sentences are spoken once for a visitor and then kept.
+Never sent: sound, the unchecked text, that something was left out, or anything about the device. **An answer is never kept on the device**, because it can repeat what was said. The fixed sentences are spoken once for a visitor and then kept.
 
 ## What may be said
 A wish that was offered, at most 15 words, letters and ordinary punctuation only, no unkind or negative word, no web address, and no colour but one that is wished for or was put on the hair (a question may name any colour of the salon). The visitor is the customer, never the hairdresser: nothing about "your hair", no "Do you want", "Would you like" or "Shall we", a greeting names every part of the wish, and a question ends with "?". Sentences kept from before follow the same rules. An answer may also name a colour that was talked about, and never asks about the child. The mirror sentence is not told like a story about somebody. Where none may be said, our own sentence is spoken for the hello, "nearly", "done", the compliment, the mirror and the goodbye; other remarks are left out.
