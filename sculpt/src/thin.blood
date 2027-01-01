@@ -1,0 +1,162 @@
+/// Fewer triangles for a skin: edges are drawn together where that moves the surface least (after M. Garland and
+/// P. Heckbert, 1997). Flat places lose their points first, so creases and open edges keep their shape.
+namespace sculpt
+
+/// The sum of squared distances to a set of planes.
+@derive(Copy)
+struct Planes { pub xx: f32, pub xy: f32, pub xz: f32, pub xw: f32, pub yy: f32, pub yz: f32, pub yw: f32, pub zz: f32, pub zw: f32, pub ww: f32 }
+
+priv fn none() -> Planes { Planes { xx: 0.0f32, xy: 0.0f32, xz: 0.0f32, xw: 0.0f32, yy: 0.0f32, yz: 0.0f32, yw: 0.0f32, zz: 0.0f32, zw: 0.0f32, ww: 0.0f32 } }
+
+priv fn plane(n: V3, at: V3, weight: f32) -> Planes {
+    let d = 0.0f32 - dot(n, at)
+    let s = scale(n, weight)
+    Planes { xx: s.x * n.x, xy: s.x * n.y, xz: s.x * n.z, xw: s.x * d, yy: s.y * n.y, yz: s.y * n.z, yw: s.y * d, zz: s.z * n.z, zw: s.z * d, ww: weight * d * d }
+}
+
+priv fn both(a: Planes, b: Planes) -> Planes {
+    Planes { xx: a.xx + b.xx, xy: a.xy + b.xy, xz: a.xz + b.xz, xw: a.xw + b.xw, yy: a.yy + b.yy, yz: a.yz + b.yz, yw: a.yw + b.yw, zz: a.zz + b.zz, zw: a.zw + b.zw, ww: a.ww + b.ww }
+}
+
+priv fn off(q: Planes, p: V3) -> f32 {
+    p.x * (q.xx * p.x + 2.0f32 * (q.xy * p.y + q.xz * p.z + q.xw)) + p.y * (q.yy * p.y + 2.0f32 * (q.yz * p.z + q.yw)) + p.z * (q.zz * p.z + 2.0f32 * q.zw) + q.ww
+}
+
+priv fn facing(a: V3, b: V3, c: V3) -> V3 { cross(sub(b, a), sub(c, a)) }
+
+/// How many triangles have both `a` and `b`, of those in `around`.
+priv fn sharing(idx: Vec<u32>, around: Vec<u32>, from: u64, to: u64, b: u32) -> u64 {
+    let n = 0u64
+    for i in from..to {
+        let t = around[i].to_u64()
+        if idx[3 * t] == b || idx[3 * t + 1] == b || idx[3 * t + 2] == b { n += 1 }
+    }
+    n
+}
+
+/// `m` with about `want` triangles.
+pub fn thinned(m: Mesh, want: u64) -> Mesh {
+    let pos: Vec<V3> = []
+    for i in 0..m.pos.len() { pos.push(m.pos[i]) }
+    let idx: Vec<u32> = []
+    for i in 0..m.idx.len() { idx.push(m.idx[i]) }
+    let limit = 0.01f32
+    while idx.len() / 3 > want && limit < 100000000.0f32 {
+        let points = pos.len()
+        let faces = idx.len() / 3
+        // The triangles around each point.
+        let start: Vec<u64> = Vec.filled<u64>(points + 1, 0u64)
+        for i in 0..idx.len() { start[idx[i].to_u64() + 1] = start[idx[i].to_u64() + 1] + 1 }
+        for i in 0..points { start[i + 1] = start[i + 1] + start[i] }
+        let filled: Vec<u64> = Vec.filled<u64>(points, 0u64)
+        let around: Vec<u32> = Vec.filled<u32>(idx.len(), 0u32)
+        for i in 0..idx.len() {
+            let p = idx[i].to_u64()
+            around[start[p] + filled[p]] = (i / 3).to_u32()
+            filled[p] = filled[p] + 1
+        }
+        let q: Vec<Planes> = Vec.filled<Planes>(points, none())
+        let open: Vec<bool> = Vec.filled<bool>(points, false)
+        for t in 0..faces {
+            let (a, b, c) = (pos[idx[3 * t].to_u64()], pos[idx[3 * t + 1].to_u64()], pos[idx[3 * t + 2].to_u64()])
+            let n = facing(a, b, c)
+            let k = plane(unit(n), a, 0.5f32 * len(n))
+            for e in 0..3u64 {
+                let u = idx[3 * t + e].to_u64()
+                let w = idx[3 * t + (e + 1) % 3]
+                q[u] = both(q[u], k)
+                // An open edge is held by a plane that stands on it.
+                if sharing(idx, around, start[u], start[u + 1], w) == 1 {
+                    let j = w.to_u64()
+                    let along = sub(pos[j], pos[u])
+                    let wall = plane(unit(cross(along, n)), pos[u], 10.0f32 * dot(along, along))
+                    q[u] = both(q[u], wall)
+                    q[j] = both(q[j], wall)
+                    open[u] = true
+                    open[j] = true
+                }
+            }
+        }
+        let busy: Vec<bool> = Vec.filled<bool>(points, false)
+        let gone: Vec<bool> = Vec.filled<bool>(faces, false)
+        let left = faces
+        for t in 0..faces {
+            for e in 0..3u64 {
+                if left <= want || gone[t] { break }
+                let u = idx[3 * t + e].to_u64()
+                let w = idx[3 * t + (e + 1) % 3].to_u64()
+                if busy[u] || busy[w] || (open[u] && !open[w]) || (open[w] && !open[u]) { continue }
+                let sum = both(q[u], q[w])
+                let to = mix(pos[u], pos[w], 0.5f32)
+                let cost = off(sum, to)
+                for spot in [pos[u], pos[w]] {
+                    if off(sum, spot) < cost {
+                        to = spot
+                        cost = off(sum, spot)
+                    }
+                }
+                if cost > limit { continue }
+                // Only the two points across the edge may be neighbours of both ends, or the skin would fold onto itself.
+                let shared = sharing(idx, around, start[u], start[u + 1], w.to_u32())
+                let common: Vec<u32> = []
+                for i in start[u]..start[u + 1] {
+                    let f = around[i].to_u64()
+                    for c in 0..3u64 {
+                        let n = idx[3 * f + c]
+                        if n.to_u64() == u || n.to_u64() == w || sharing(idx, around, start[w], start[w + 1], n) == 0 { continue }
+                        let seen = false
+                        for k in 0..common.len() { if common[k] == n { seen = true } }
+                        if !seen { common.push(n) }
+                    }
+                }
+                if common.len() != shared || (open[u] && shared != 1) { continue }
+                // And no triangle may turn far from where it faced.
+                let sound = true
+                for end in [u, w] {
+                    for i in start[end]..start[end + 1] {
+                        let f = around[i].to_u64()
+                        let (a, b, c) = (idx[3 * f].to_u64(), idx[3 * f + 1].to_u64(), idx[3 * f + 2].to_u64())
+                        if (a == u || b == u || c == u) && (a == w || b == w || c == w) { continue }
+                        let was = facing(pos[a], pos[b], pos[c])
+                        let now = facing(if a == end { to } else { pos[a] }, if b == end { to } else { pos[b] }, if c == end { to } else { pos[c] })
+                        if dot(unit(was), unit(now)) < 0.5f32 { sound = false }
+                    }
+                }
+                if !sound { continue }
+                pos[u] = to
+                for i in start[w]..start[w + 1] {
+                    let f = around[i].to_u64()
+                    for c in 0..3u64 { if idx[3 * f + c].to_u64() == w { idx[3 * f + c] = u.to_u32() } }
+                }
+                for end in [u, w] {
+                    for i in start[end]..start[end + 1] {
+                        let f = around[i].to_u64()
+                        for c in 0..3u64 { busy[idx[3 * f + c].to_u64()] = true }
+                        let (a, b, c) = (idx[3 * f], idx[3 * f + 1], idx[3 * f + 2])
+                        if !gone[f] && (a == b || b == c || c == a) {
+                            gone[f] = true
+                            left -= 1
+                        }
+                    }
+                }
+                busy[u] = true
+                busy[w] = true
+            }
+        }
+        if left == faces { limit = limit * 2.0f32 }
+        let kept: Vec<u32> = []
+        for t in 0..faces {
+            if gone[t] { continue }
+            for c in 0..3u64 { kept.push(idx[3 * t + c]) }
+        }
+        idx = kept
+    }
+    let out = Mesh.new()
+    let moved: Vec<u32> = Vec.filled<u32>(pos.len(), 0xffffffffu32)
+    for i in 0..idx.len() {
+        let p = idx[i].to_u64()
+        if moved[p] == 0xffffffffu32 { moved[p] = out.point(pos[p], m.col[p]) }
+        out.idx.push(moved[p])
+    }
+    out
+}

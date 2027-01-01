@@ -11,6 +11,9 @@ cd sculpt && blood run --release sculpt.main -- ../data/models
 Space and units are those of [docs/CORE_API.md](../docs/CORE_API.md): y up, z towards the viewer, the origin in the middle
 of the skull. Nothing is to be scaled or moved by the window.
 
+A limb is a tube with rings only as close as its bend needs. The beard is made fine, loses what lies inside the head, and
+is then thinned to 4,000 triangles (`src/thin.blood`), which keeps its edge where a coarser grid would fray it.
+
 ## Mesh file (`*.mesh`)
 
 Little-endian, no padding.

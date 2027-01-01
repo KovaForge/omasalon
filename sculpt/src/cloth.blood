@@ -154,11 +154,13 @@ priv fn torso(mut m: Mesh, w: Who) {
     }
 }
 
-/// A limb along three points, thick to thin, with round ends.
-priv fn sleeve(mut m: Mesh, w: Who, a: V3, through: V3, b: V3, from: f32, to: f32, colour: V3, striped: bool) {
+/// A limb along three points, thick to thin, with round ends. The line is measured in 45 places and a ring is set at
+/// every `every`th of them; a striped one also has a ring where each band ends.
+priv fn sleeve(mut m: Mesh, w: Who, a: V3, through: V3, b: V3, from: f32, to: f32, sides: u64, every: u64, colour: V3, striped: bool) {
     let path = curve(a, through, b, 44)
     let points: Vec<V3> = []
     let radii: Vec<f32> = []
+    let ends: Vec<u64> = [] // the rings at which a band ends
     let n = path.len()
     let cap = unit(sub(path[0], path[1]))
     let tail = unit(sub(path[n - 1], path[n - 2]))
@@ -167,6 +169,10 @@ priv fn sleeve(mut m: Mesh, w: Who, a: V3, through: V3, b: V3, from: f32, to: f3
     points.push(add(path[0], scale(cap, from * 0.6f32)))
     radii.push(from * 0.75f32)
     for i in 0..n {
+        // The bands are seven places long, counted with the two points of the round end before them.
+        let edge = striped && (i + 2) % 7 == 0 && (i + 2) / 7 <= 6
+        if i % every != 0 && i != n - 1 && !edge { continue }
+        if edge { ends.push(points.len()) }
         points.push(path[i])
         radii.push(from + (to - from) * i.to_f32() / (n - 1).to_f32())
     }
@@ -175,22 +181,20 @@ priv fn sleeve(mut m: Mesh, w: Who, a: V3, through: V3, b: V3, from: f32, to: f3
     points.push(add(path[n - 1], scale(tail, to * 0.9f32)))
     radii.push(0.0f32)
     if !striped {
-        m.tube(points, radii, 18, colour)
+        m.tube(points, radii, sides, colour)
         return
     }
     // One tube for each band along the arm, so that the edges are straight.
     let from_at = 0u64
-    while from_at + 1 < points.len() {
-        let band = from_at / 7
-        let to_at = from_at
-        while to_at + 1 < points.len() && to_at / 7 == band { to_at += 1 }
+    for band in 0..ends.len() + 1 {
+        let to_at = if band < ends.len() { ends[band] } else { points.len() - 1 }
         let some: Vec<V3> = []
         let thick: Vec<f32> = []
         for i in from_at..to_at + 1 {
             some.push(points[i])
             thick.push(radii[i])
         }
-        m.tube(some, thick, 18, if band % 2 == 1 && band < 6 { hex(w.trim) } else { colour })
+        m.tube(some, thick, sides, if band % 2 == 1 && band < 6 { hex(w.trim) } else { colour })
         from_at = to_at
     }
 }
@@ -207,20 +211,20 @@ priv fn limbs(mut m: Mesh, w: Who) {
         let shoulder = v(side * w.chest.x * 0.7f32, c.y - 4.0f32 * s, c.z)
         let elbow = v(side * w.chest.x * 0.98f32, c.y - 92.0f32 * s, c.z + 24.0f32)
         let wrist = v(side * 50.0f32 * s, seat + 74.0f32, 74.0f32)
-        sleeve(mut m, w, shoulder, elbow, wrist, 34.0f32 * s, 18.0f32 * s, top, w.name == "kofi")
+        sleeve(mut m, w, shoulder, elbow, wrist, 34.0f32 * s, 18.0f32 * s, 18, 2, top, w.name == "kofi")
         // The hand lies in the lap, above the knees and apart from them.
         let palm = v(side * 33.0f32 * s, seat + 66.0f32, 92.0f32)
         m.blob(palm, v(17.0f32 * s, 11.0f32 * s, 15.0f32 * s), 2.4f32, 12, 20, skin_colour)
         for i in 0..4u64 {
             let x = palm.x + (i.to_f32() - 1.5f32) * 7.4f32 * s
             let root = v(x, palm.y - 3.0f32, palm.z + 8.0f32)
-            sleeve(mut m, w, root, v(x - side * 2.0f32, root.y - 7.0f32, root.z + 9.0f32), v(x - side * 5.0f32, root.y - 17.0f32 * s, root.z + 9.0f32), 4.2f32 * s, 3.6f32 * s, skin_colour, false)
+            sleeve(mut m, w, root, v(x - side * 2.0f32, root.y - 7.0f32, root.z + 9.0f32), v(x - side * 5.0f32, root.y - 17.0f32 * s, root.z + 9.0f32), 4.2f32 * s, 3.6f32 * s, 14, 4, skin_colour, false)
         }
         let hip = v(side * 48.0f32 * s, seat + 12.0f32, -18.0f32)
         let knee = v(side * 70.0f32 * s, seat + 22.0f32, 80.0f32)
         let foot = v(side * 70.0f32 * s, -420.0f32, 98.0f32)
-        sleeve(mut m, w, hip, v(side * 60.0f32 * s, seat + 20.0f32, 40.0f32), knee, 32.0f32 * s, 25.0f32 * s, legs, false)
-        sleeve(mut m, w, knee, v(side * 71.0f32 * s, -396.0f32, 100.0f32), foot, 25.0f32 * s, 17.0f32 * s, legs, false)
+        sleeve(mut m, w, hip, v(side * 60.0f32 * s, seat + 20.0f32, 40.0f32), knee, 32.0f32 * s, 25.0f32 * s, 18, 2, legs, false)
+        sleeve(mut m, w, knee, v(side * 71.0f32 * s, -396.0f32, 100.0f32), foot, 25.0f32 * s, 17.0f32 * s, 18, 2, legs, false)
         m.blob(v(side * 70.0f32 * s, -422.0f32, 112.0f32), v(23.0f32 * s, 13.0f32 * s, 34.0f32 * s), 2.6f32, 12, 20, shoe)
     }
 }
