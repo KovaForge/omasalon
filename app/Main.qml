@@ -8,6 +8,7 @@ Window {
     required property url lookFolder
     required property url visitorFolder
     property alias chair: chair
+    property bool light: false        // the setting for a small computer, see app/main.cpp
     property var sounds: null          // what is heard; silent without it
     property var door: null            // gives the next visitor; without it, Done does nothing
     property real pace: 1              // of the goodbye, the arrival and the wishes: the tests are in a hurry
@@ -114,6 +115,7 @@ Window {
             anchors.fill: parent
             origin: Qt.point(window.layout.character[0], window.layout.character[1] + (window.visitor.sits ?? 0))
             zoom: window.layout.zoom
+            light: window.light
             character: window.visitor
             floor: (window.layout.hairAt - origin.y) / window.layout.zoom
             seated: window.phase === "here" && window.gone === 0 && !grownups.open
@@ -123,6 +125,7 @@ Window {
             id: seat
             anchors.fill: parent
             chair: chair
+            light: window.light
             folder: window.visitorFolder
             jars: window.layout.stations.filter(s => s.do === "colour")
             // Walking in and out, to the left, with a small hop at every step.

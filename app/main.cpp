@@ -14,11 +14,29 @@
 #include <sys/resource.h>
 #include "chair.h"
 #include "door.h"
+#include <QInputDevice>
 #include <QQuick3D>
 #include "sounds.h"
 #include "voice.h"
 #include "steadyclock.h"
 #include "wisher.h"
+
+// The light setting is for a small touch computer: no edge smoothing, thirty pictures a second, half the corners
+// in the hair and one soft shadow that does not move. OMASALON_LIGHT=0 or 1 chooses by hand.
+static bool lightSetting() {
+    const QByteArray chosen = qgetenv("OMASALON_LIGHT");
+    if (!chosen.isEmpty())
+        return chosen != "0";
+    const auto devices = QInputDevice::devices();
+    const bool touch = std::any_of(devices.begin(), devices.end(), [](const QInputDevice *d) {
+        return d->type() == QInputDevice::DeviceType::TouchScreen;
+    });
+    QFile memory("/proc/meminfo");
+    if (!touch || !memory.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray line = memory.readLine(); // MemTotal:  3012345 kB
+    return line.simplified().split(' ').value(1).toLongLong() <= 4 * 1024 * 1024;
+}
 
 static int warnings = 0;
 static QtMessageHandler before = nullptr;
@@ -75,7 +93,9 @@ int main(int argc, char **argv) {
     if (qgetenv("OMASALON_STEADY") != "0")
         steadyClock(600);
     QGuiApplication app(argc, argv);
-    QSurfaceFormat::setDefaultFormat(QQuick3D::idealSurfaceFormat(4));
+    const bool light = lightSetting();
+    if (!light)
+        QSurfaceFormat::setDefaultFormat(QQuick3D::idealSurfaceFormat(4));
     app.setApplicationName("omasalon");
     app.setApplicationVersion(APP_VERSION);
     app.setDesktopFileName(APP_ID);
@@ -119,7 +139,7 @@ int main(int argc, char **argv) {
     const QVariantMap first = entrance.visitor();
     Sounds sounds(data.absoluteFilePath("sounds"));
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{"look", Door::read(look + "/look.json")}, {"visitor", first.value("visitor")},
+    engine.setInitialProperties({{"light", light}, {"look", Door::read(look + "/look.json")}, {"visitor", first.value("visitor")},
                                  {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", first.value("folder")},
                                  {"door", QVariant::fromValue<QObject *>(&entrance)},
                                  {"sounds", QVariant::fromValue<QObject *>(&sounds)}});

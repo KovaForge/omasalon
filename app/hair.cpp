@@ -37,12 +37,13 @@ void Hair::rebuild() {
         addAttribute(Attribute::ColorSemantic, 32, Attribute::F32Type);
         addAttribute(Attribute::IndexSemantic, 0, Attribute::U32Type);
         const int rows = pieces_ ? Core::PieceRows : Core::Rows, strands = int(count) / (rows * 2);
-        QByteArray index(qsizetype(strands) * (rows - 1) * 6 * sizeof(quint32), Qt::Uninitialized);
+        const int step = light_ && !pieces_ ? 2 : 1, quads = (rows - 1 + step - 1) / step;
+        QByteArray index(qsizetype(strands) * quads * 6 * sizeof(quint32), Qt::Uninitialized);
         auto *i = reinterpret_cast<quint32 *>(index.data());
         for (int s = 0; s < strands; s++)
-            for (int r = 0; r < rows - 1; r++) {
-                const quint32 a = (s * rows + r) * 2;
-                for (quint32 x : {a, a + 1, a + 2, a + 1, a + 3, a + 2})
+            for (int r = 0; r < rows - 1; r += step) {
+                const quint32 a = (s * rows + r) * 2, b = (s * rows + std::min(r + step, rows - 1)) * 2;
+                for (quint32 x : {a, a + 1, b, a + 1, b + 1, b})
                     *i++ = x;
             }
         setIndexData(index);

@@ -13,6 +13,7 @@
 class Chair : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(bool light MEMBER light_) // thirty pictures of the hair a second in place of sixty
     Q_PROPERTY(qreal yaw READ yaw WRITE setYaw NOTIFY yawChanged) // how far the head is turned, in degrees
     Q_PROPERTY(QVector3D eye READ eye NOTIFY eyeChanged)          // where the camera stands, see docs/CORE_API.md
     Q_PROPERTY(qreal fov MEMBER Fov CONSTANT)
@@ -93,6 +94,7 @@ private:
     void use(bool first = false); // the tool does its work from where it last did it to where it is now
     salon_Reach reach(QPointF from, QPointF to, float radius) const;
     bool beside(QPointF p) const; // neither on the head nor near hair: a drag there turns the head
+    bool light_ = false, skip_ = false;
     qreal yaw_ = 0, turnFrom_ = 0, turnAt_ = 0;
     bool turning_ = false;
 

@@ -9,6 +9,7 @@ import OmaSalon
 Item {
     id: view
     property Chair chair
+    property bool light: false // no edge smoothing and no moving shadows
     property url folder        // data/visitors/<name>, beside whose parent data/models lies
     property real away: 0      // how far the visitor stands to the side of the chair, in stage points
     property bool happy: false
@@ -86,11 +87,19 @@ Item {
     }
     component Air: SceneEnvironment {
         backgroundMode: SceneEnvironment.Transparent
-        antialiasingMode: SceneEnvironment.MSAA
+        antialiasingMode: view.light ? SceneEnvironment.NoAA : SceneEnvironment.MSAA
         antialiasingQuality: SceneEnvironment.Medium
     }
     component Daylight: Node {
+        property bool shadows: false
         DirectionalLight {
+            castsShadow: parent.shadows
+            shadowFactor: 45
+            shadowMapQuality: Light.ShadowMapQualityHigh
+            softShadowQuality: Light.PCF16
+            shadowMapFar: 6000
+            shadowBias: 12
+            pcfFactor: 6
             eulerRotation: Qt.vector3d(-38, 28, 0)
             brightness: 0.85
             ambientColor: Qt.rgba(0.42, 0.39, 0.37, 1)
@@ -138,6 +147,30 @@ Item {
             model: view.salon.filter(p => p.group === "room")
             Part { required property var modelData; about: modelData }
         }
+        Model { // one soft round shadow under the chair, which does not move
+            source: "#Rectangle"
+            position: Qt.vector3d(0, -428, -30)
+            eulerRotation.x: -90
+            scale: Qt.vector3d(5.6, 3.8, 1)
+            materials: PrincipledMaterial {
+                lighting: PrincipledMaterial.NoLighting
+                alphaMode: PrincipledMaterial.Blend
+                baseColorMap: Texture {
+                    sourceItem: Canvas {
+                        width: 128
+                        height: 128
+                        onPaint: {
+                            const c = getContext("2d")
+                            const soft = c.createRadialGradient(64, 64, 10, 64, 64, 64)
+                            soft.addColorStop(0, "#66301c10")
+                            soft.addColorStop(1, "#00301c10")
+                            c.fillStyle = soft
+                            c.fillRect(0, 0, 128, 128)
+                        }
+                    }
+                }
+            }
+        }
         // The jars of colour stand on the plane through the middle of the head, each over its place to tap.
         Repeater3D {
             model: view.jars
@@ -170,7 +203,7 @@ Item {
         anchors.fill: parent
         environment: Air {}
         camera: Lens {}
-        Daylight {}
+        Daylight { shadows: !view.light }
 
         Node { // the chair turns with whoever sits in it
             eulerRotation.y: view.chair.yaw
@@ -237,7 +270,7 @@ Item {
             }
 
             Model {
-                geometry: Hair { chair: view.chair }
+                geometry: Hair { chair: view.chair; light: view.light }
                 materials: hairMaterial
             }
             Model {
