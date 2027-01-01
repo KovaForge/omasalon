@@ -509,3 +509,46 @@ test "a coil is drawn in one colour, however it was dyed" {
         assert v[r * 4 + 2].rgba == colour
     }
 }
+
+priv fn width_at(s: salon.State, r: u64) -> f32 {
+    let v: [salon.Vertex; 496] = [salon.Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 }; 496]
+    assert salon.mesh(s, 1, 1.0f32, mut v) == salon.OK
+    let dx: f32 = v[r * 4 + 3].x - v[r * 4].x
+    let dy: f32 = v[r * 4 + 3].y - v[r * 4].y
+    (dx * dx + dy * dy).sqrt()
+}
+
+test "the scissors take a curl where they touch what is seen of it" {
+    // A cut that passes beside the middle line of a wide strand: a plain coil stays, a curl is cut.
+    for round in 1u32..3u32 {
+        let s = empty()
+        let locks: [salon.Lock; 2] = two_locks()
+        locks[0].round = round
+        assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+        assert salon.begin(mut s) == salon.OK
+        let cut: i32 = salon.apply(mut s, salon.CUT, 150.0f32, 16.0f32, 230.0f32, 16.0f32, 9.0f32, 1.0f32, 0)
+        let ended: i32 = salon.end(mut s)
+        assert ended == salon.OK || ended == salon.NOTHING
+        if round == 1 { assert cut == salon.NOTHING } else { assert cut == salon.OK && s.look.length[6] < 15.0f32 }
+    }
+}
+
+test "what is left of a cut curl is smaller, and grows back whole" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    locks[0].round = 2
+    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+    let whole: f32 = width_at(s, 12)
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, 150.0f32, -40.0f32, 230.0f32, -40.0f32, 9.0f32, 1.0f32, 0) == salon.OK
+    assert salon.end(mut s) == salon.OK
+    assert width_at(s, 12) < whole * 0.85f32
+    assert salon.begin(mut s) == salon.OK
+    for _ in 0..80 {
+        let grown: i32 = salon.apply(mut s, salon.GROW, 190.0f32, -40.0f32, 190.0f32, -40.0f32, 200.0f32, 1.0f32, 0)
+        assert grown == salon.OK || grown == salon.NOTHING
+    }
+    assert salon.end(mut s) == salon.OK
+    assert s.look.length[6] == 15.0f32
+    assert width_at(s, 12) == whole
+}

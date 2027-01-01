@@ -10,6 +10,8 @@ pub const MAX_POINTS: u64 = 6400 // MAX_STRANDS * POINTS
 pub const ROWS: u64 = 31
 pub const ROW_VERTS: u64 = 4
 const CAP: u64 = 6 // rows of a round end
+const CURLY: u32 = 2 // a lock's `round` for curly hair
+const SMALL: f32 = 0.55f32 // the width of the smallest bump that is left of a curl, in parts of the whole width
 const TUFT: f32 = 20.0f32 // the longest piece of drawn hair, in stage points
 const TUFTS: u64 = 3 // from one strand in one cut
 const STUB: f32 = 40.0f32 // the shortest straight drawn hair that is drawn, in stage points
@@ -60,7 +62,7 @@ pub struct Character {
 pub struct Lock {
     front: u32, strands: u32
     width: f32 // of one strand
-    round: u32 // 1: the ends are round, as of a coil. 0: cut straight, as of a bob
+    round: u32 // 0: cut straight, as of a bob. 1: the ends are round. 2: curly, round too, and what is cut shrinks
     curl: f32
     p: [Vec2; 9]
 }
@@ -226,7 +228,7 @@ fn through(a: Vec2, b: Vec2, c: Vec2, t: f32) -> Vec2 {
 }
 
 fn allowed(l: Lock) -> bool {
-    if l.front > 1 || l.round > 1 || l.strands == 0 || l.strands.to_u64() > MAX_STRANDS { return false }
+    if l.front > 1 || l.round > 2 || l.strands == 0 || l.strands.to_u64() > MAX_STRANDS { return false }
     if !(l.width >= 1.0f32 && l.width <= 200.0f32) || !(l.curl >= 0.0f32 && l.curl <= 1.0f32) { return false }
     for k in 0u64..9u64 { if !sane(l.p[k].x) || !sane(l.p[k].y) { return false } }
     true
@@ -277,6 +279,16 @@ pub fn setup_locks(mut s: State, c: Character, locks: [Lock]) -> i32 {
     s.first = s.look
     s.before = s.look
     OK
+}
+
+/// What is left of a strand, from 0 to 1.
+fn left_of(s: State, i: u64) -> f32 { s.look.length[i] / std.num.max(s.first.length[i], 1.0f32) }
+
+/// The width of a strand in parts of its first width: what is left of a cut curl is a smaller curl.
+fn size_of(s: State, i: u64) -> f32 {
+    if s.round[i] != CURLY { return 1.0f32 }
+    let part: f32 = left_of(s, i)
+    SMALL + (1.0f32 - SMALL) * part * part
 }
 
 /// One fixed step of 1/60 second. The tool at (x, y) pushes the hair by (dx, dy); radius 0 is no tool.
@@ -541,10 +553,13 @@ fn cut(mut s: State, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32) -> i32 {
     for i in 0..s.strands.to_u64() {
         let o: u64 = i * POINTS
         let long: f32 = s.look.length[i]
+        // A curl is much wider than the scissors: they take it where they touch what is seen of it, not only its
+        // middle line. So every cut through curly hair shows.
+        let reach: f32 = if s.round[i] == CURLY { radius + s.wide[i] * 0.4f32 * size_of(s, i) } else { radius }
         let q: f32 = SHORTEST
         while q < long {
             let p: Vec2 = along(s, o, q)
-            if distance2(p.x, p.y, x0, y0, x1, y1) < r2 && !hidden(s, i, p) { break }
+            if distance2(p.x, p.y, x0, y0, x1, y1) < reach * reach && !hidden(s, i, p) { break }
             q += 0.25f32
         }
         if q + 0.05f32 >= long { continue }
@@ -712,7 +727,7 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
         let drawn: bool = wide > 0.0f32
         let left: bool = drawn && i > from && beside(s, i, i - 1)
         let right: bool = drawn && i + 1 < to && beside(s, i, i + 1)
-        let coil: bool = drawn && s.round[i] == 1u32
+        let coil: bool = drawn && s.round[i] != 0u32
         let flat: u32 = if coil { shared(s, i, from, to) } else { 0u32 }
         let flat_next: u32 = if coil && right { shared(s, i + 1, from, to) } else { flat }
         // A straight strand that is cut almost to its root would be a thin splinter as wide as itself: not drawn.
@@ -720,7 +735,8 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
         let sy: f32 = p[1].y - p[0].y
         let splinter: bool = drawn && !coil && long * long * (sx * sx + sy * sy) < STUB * STUB
         // A round end takes the last rows: they go on past the tip as half a circle.
-        let tip: u64 = if s.round[i] == 1u32 { ROWS - 1 - CAP } else { ROWS - 1 }
+        let tip: u64 = if s.round[i] != 0u32 { ROWS - 1 - CAP } else { ROWS - 1 }
+        let size: f32 = size_of(s, i)
         for r in 0..ROWS {
             let t: f32 = std.num.min(r, tip).to_f32() / tip.to_f32()
             let q: f32 = t * long
@@ -745,10 +761,15 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
             let nx: f32 = 0.0f32 - ty * inv
             let ny: f32 = tx * inv
             let curl: f32 = st[k].curl + (st[k + 1].curl - st[k].curl) * f
-            let reach: f32 = if s.round[i] == 1u32 { 0.25f32 } else { 1.5f32 }
+            let reach: f32 = if s.round[i] != 0u32 { 0.25f32 } else { 1.5f32 }
             let sway: f32 = wave(q * 0.28f32 + phase) * curl * s.width * reach * clamp(q, 0.0f32, 1.0f32)
-            let half: f32 = if drawn { wide * 0.5f32 } else { s.width * 0.5f32 * (1.0f32 - 0.65f32 * t * t) }
+            let half: f32 = if drawn { wide * 0.5f32 * size } else { s.width * 0.5f32 * (1.0f32 - 0.65f32 * t * t) }
             let past: f32 = 0.0f32
+            // A curly strand is rounded off at its root too: where its neighbours were cut, the root can be seen.
+            if s.round[i] == CURLY && r < CAP {
+                let a: f32 = 1.0f32 - r.to_f32() / CAP.to_f32()
+                half = half * (0.6f32 + 0.4f32 * std.num.max(1.0f32 - a * a, 0.0f32).sqrt())
+            }
             if r > tip {
                 // Along a circle without the maths library: `a` goes to 1, across shrinks as the way along grows.
                 let a: f32 = (r - tip).to_f32() / CAP.to_f32()
