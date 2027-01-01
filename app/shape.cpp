@@ -23,6 +23,36 @@ void Shape::setPlank(bool plank) {
     load();
 }
 
+void Shape::setTile(const QVector3D &tile) {
+    if (tile_ == tile)
+        return;
+    tile_ = tile;
+    load();
+}
+
+void Shape::setLying(bool lying) {
+    if (lying_ == lying)
+        return;
+    lying_ = lying;
+    load();
+}
+
+// The corners with a place in a picture added to each.
+static QByteArray mapped(const QByteArray &corners, QVector3D tile, bool lying) {
+    const qsizetype n = corners.size() / Vertex;
+    QByteArray out(n * (Vertex + 2 * sizeof(float)), Qt::Uninitialized);
+    for (qsizetype i = 0; i < n; i++) {
+        const char *from = corners.constData() + i * Vertex;
+        char *to = out.data() + i * (Vertex + 2 * sizeof(float));
+        float at[3];
+        std::memcpy(at, from, sizeof at);
+        const float place[2] = {at[0] / tile.x() + tile.z(), at[lying ? 2 : 1] / tile.y()};
+        std::memcpy(to, from, Vertex);
+        std::memcpy(to + Vertex, place, sizeof place);
+    }
+    return out;
+}
+
 void Shape::load() {
     clear();
     targets_.clear();
@@ -53,7 +83,13 @@ void Shape::load() {
         addAttribute(Attribute::NormalSemantic, 12, Attribute::F32Type);
         addAttribute(Attribute::ColorSemantic, 24, Attribute::F32Type);
         addAttribute(Attribute::IndexSemantic, 0, Attribute::U32Type);
-        setVertexData(all.mid(Header, vertices * Vertex));
+        if (tile_.x() > 0 && tile_.y() > 0) {
+            setStride(Vertex + 2 * sizeof(float));
+            addAttribute(Attribute::TexCoord0Semantic, Vertex, Attribute::F32Type);
+            setVertexData(mapped(all.mid(Header, vertices * Vertex), tile_, lying_));
+        } else {
+            setVertexData(all.mid(Header, vertices * Vertex));
+        }
         QByteArray triangles = all.mid(Header + vertices * Vertex, indices * qsizetype(4));
         if (plank_) {
             QByteArray kept;

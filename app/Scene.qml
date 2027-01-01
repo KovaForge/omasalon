@@ -140,10 +140,24 @@ Item {
         property var about
         property var forms: ({})
         property bool plank: false
+        // Grain on the room's big surfaces. The floor picture holds eight boards, one to each plank of the floor.
+        readonly property var grain: ({
+            "room-floor": {"map": "grain-floor.jpg", "tile": Qt.vector3d(592, 592, 1010 / 592 + 33 / 512), "lying": true},
+            "room-wall": {"map": "grain-plaster.jpg", "tile": Qt.vector3d(420, 420, 0), "lying": false},
+            "room-skirting": {"map": "grain-oak.jpg", "tile": Qt.vector3d(300, 300, 0), "lying": false}
+        })[about.name]
+        Texture {
+            id: picture
+            source: model.grain ? view.salonModels + "/" + model.grain.map : ""
+            generateMipmaps: true
+            mipFilter: Texture.Linear
+        }
         geometry: Shape {
             id: shape
             source: model.about.file
             plank: model.plank
+            tile: model.grain?.tile ?? Qt.vector3d(0, 0, 0)
+            lying: model.grain?.lying ?? false
         }
         materials: PrincipledMaterial {
             baseColor: model.about.colour
@@ -151,6 +165,7 @@ Item {
             metalness: model.about.metalness
             opacity: model.about.opacity
             vertexColorsEnabled: true
+            baseColorMap: model.grain ? picture : null
         }
         morphTargets: shape.targets.length === 0 ? [] : [first, second, third, fourth].slice(0, shape.targets.length)
         Form { id: first; much: model.forms[shape.targets[0]] ?? 0 }

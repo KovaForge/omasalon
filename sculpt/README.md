@@ -14,7 +14,7 @@ of the skull. Nothing is to be scaled or moved by the window.
 The room's light, soft shadows and colours are painted into the corners of its models (`src/paint.blood`, after
 [WARM_ROOM.md](../docs/design/3d/WARM_ROOM.md)), so that the game adds no light or shadow for them while it runs. The
 wall and floor are fine grids for that. `lit_wall` and `lit_floor` in `src/salon.blood` take out what the room's lamps
-add, so that the screen shows the painted colour; measure them again when the lamps change.
+add, so that the screen shows the painted colour; measure them again when the lamps or the grain pictures change.
 
 A limb is a tube with rings only as close as its bend needs. The beard is made fine, loses what lies inside the head, and
 is then thinned to 4,000 triangles (`src/thin.blood`), which keeps its edge where a coarser grid would fray it.
@@ -48,7 +48,8 @@ Little-endian, no padding.
 ]}
 ```
 
-- `mesh` is a file beside `model.json`. `colour` multiplies the vertex colour. No textures.
+- `mesh` is a file beside `model.json`. `colour` multiplies the vertex colour. The files hold no places for pictures: for the grain
+  on the room's big surfaces the window works them out from the positions (`Shape.tile` in `app/shape.h`).
 - `group`: `turn` turns with the visitor (all of a visitor, and the chair), `room` stands still, `tool` and `jar` are
   placed by the window.
 - `pivot` is the point a part turns about. Its positions are still in the common space: a window that turns a part

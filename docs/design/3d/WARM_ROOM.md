@@ -4,6 +4,14 @@ Goal: the room gets real surfaces and soft light, and keeps its colours. Faces, 
 
 Sizes below are for the landscape screen, 1280 x 800 pixels. The upright screen, 800 x 1280, uses the same surfaces and the same values; scale the sizes by the longer side.
 
+## As built (these replace the table below where they differ)
+
+- The room keeps its 0.1.1 layout and shapes: window with the drawn hills, curtain, lamp, plant, towels, bottles, chair, the painted lower wall with its rail, and all twelve jars. No photo behind the window.
+- Wood stays warm brown, and the chair keeps its red cushions.
+- The floor keeps visible planks, one board of the floor picture to each.
+- Clothes keep their own colours and patterns.
+- Grain is on the wall, floor and skirting so far. `tools/make_grain.py` turns the surfaces of `assets/real` into the grey pictures in `data/models/salon` (JPEG, so no extra Qt plugin is needed).
+
 ## Light, worked out before the game runs
 
 - **Key:** daylight from the window at the upper left, warm white. It falls to the right and down.
