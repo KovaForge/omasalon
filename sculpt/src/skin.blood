@@ -5,12 +5,13 @@ namespace sculpt
 @derive(Copy)
 pub struct Form {
     /// 0 an ellipsoid, 1 a capsule from `a` to `b` with the radius `r.x` to `r.y`, 2 a head: an ellipsoid whose lower half is
-    /// narrowed or widened by `taper`.
+    /// narrowed or widened by `taper`, and with the outline of the jaw of `jaw`: 2 round, above it square, below it pointed.
     pub kind: u32
     pub a: V3
     pub b: V3
     pub r: V3
     pub taper: f32
+    pub jaw: f32
     /// How softly it melts into what is there.
     pub blend: f32
     /// Taken away instead of added.
@@ -18,10 +19,12 @@ pub struct Form {
     pub colour: V3
 }
 
-pub fn ball(at: V3, r: V3, blend: f32, colour: V3) -> Form { Form { kind: 0u32, a: at, b: at, r, taper: 0.0f32, blend, cut: false, colour } }
-pub fn hollow(at: V3, r: V3, blend: f32, colour: V3) -> Form { Form { kind: 0u32, a: at, b: at, r, taper: 0.0f32, blend, cut: true, colour } }
-pub fn limb(a: V3, b: V3, from: f32, to: f32, blend: f32, colour: V3) -> Form { Form { kind: 1u32, a, b, r: v(from, to, 0.0f32), taper: 0.0f32, blend, cut: false, colour } }
-pub fn skull(at: V3, r: V3, taper: f32, colour: V3) -> Form { Form { kind: 2u32, a: at, b: at, r, taper, blend: 1.0f32, cut: false, colour } }
+pub fn ball(at: V3, r: V3, blend: f32, colour: V3) -> Form { Form { kind: 0u32, a: at, b: at, r, taper: 0.0f32, jaw: 2.0f32, blend, cut: false, colour } }
+pub fn hollow(at: V3, r: V3, blend: f32, colour: V3) -> Form { Form { kind: 0u32, a: at, b: at, r, taper: 0.0f32, jaw: 2.0f32, blend, cut: true, colour } }
+pub fn limb(a: V3, b: V3, from: f32, to: f32, blend: f32, colour: V3) -> Form { Form { kind: 1u32, a, b, r: v(from, to, 0.0f32), taper: 0.0f32, jaw: 2.0f32, blend, cut: false, colour } }
+pub fn skull(at: V3, r: V3, taper: f32, jaw: f32, colour: V3) -> Form { Form { kind: 2u32, a: at, b: at, r, taper, jaw, blend: 1.0f32, cut: false, colour } }
+/// Takes away all that lies above the top edge of a beard: at `a.y` in the middle, rising by `r.y` towards the sides.
+pub fn shave(middle: f32, rise: f32, colour: V3) -> Form { Form { kind: 3u32, a: v(0.0f32, middle, 0.0f32), b: v(0.0f32, middle, 0.0f32), r: v(1.0f32, rise, 1.0f32), taper: 0.0f32, jaw: 2.0f32, blend: 3.0f32, cut: true, colour } }
 
 priv fn oval(p: V3, r: V3) -> f32 {
     let k0 = len(v(p.x / r.x, p.y / r.y, p.z / r.z))
@@ -35,12 +38,22 @@ priv fn Form.distance(f: Form, p: V3) -> f32 {
         let t = sat(dot(sub(p, f.a), ab) / std.f32.max(dot(ab, ab), 0.000001f32))
         return len(sub(p, add(f.a, scale(ab, t)))) - (f.r.x + (f.r.y - f.r.x) * t)
     }
+    if f.kind == 3u32 {
+        let edge = f.a.y + f.r.y * smooth(38.0f32, 96.0f32, std.f32.abs(p.x))
+        return std.f32.max(edge - p.y, -10.0f32 - p.z) * (if p.z < -10.0f32 { -1.0f32 } else { 1.0f32 })
+    }
     let q = sub(p, f.a)
     if f.kind == 2u32 {
         // Above the middle it is the round body that the hair lies on.
         let low = sat((0.0f32 - q.y) / f.r.y)
         let wide = 1.0f32 + f.taper * low * low
         q = v(q.x / wide, q.y, q.z / (1.0f32 + 0.4f32 * f.taper * low * low))
+        if q.y < 0.0f32 {
+            let across = std.f32.pow(std.f32.abs(q.x / f.r.x), f.jaw) + std.f32.pow(std.f32.abs(q.y / f.r.y), f.jaw)
+            let deep = q.z / f.r.z
+            let level = std.f32.sqrt(std.f32.pow(across, 2.0f32 / f.jaw) + deep * deep)
+            return (level - 1.0f32) * std.f32.min(f.r.x, f.r.z)
+        }
     }
     oval(q, f.r)
 }
