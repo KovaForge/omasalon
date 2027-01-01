@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OmaSalon
+Comment=A calm hair salon game for children
+Exec=omasalon
+Icon=io.github.kovaforge.omasalon
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.kovaforge.omasalon
+Categories=Game;KidsGame;

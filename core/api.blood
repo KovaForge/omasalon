@@ -1,0 +1,49 @@
+/// The C interface. Nothing but names: the work is in salon.blood.
+/// docs/CORE_API.md is its description. Change both together and raise salon.API.
+namespace salon.api
+
+@export("salon_limits")
+pub fn limits(mut out: salon.Limits) -> i32 { salon.limits(mut out) }
+
+/// Starts a character. Clears everything, undo too.
+@export("salon_setup")
+pub fn setup(mut s: salon.State, c: salon.Character) -> i32 { salon.setup(mut s, c) }
+
+/// One fixed step of 1/60 second. The tool at (x, y) pushes the hair by (dx, dy); radius 0 is no tool.
+/// Afterwards `moving` is 0 when nothing needs another step or another picture.
+@export("salon_step")
+pub fn step(mut s: salon.State, x: f32, y: f32, radius: f32, dx: f32, dy: f32) -> i32 { salon.step(mut s, x, y, radius, dx, dy) }
+
+/// The finger went down with a tool. Everything until salon_end is one undo step.
+@export("salon_begin")
+pub fn begin(mut s: salon.State) -> i32 { salon.begin(mut s) }
+
+/// The tool moved from (x0, y0) to (x1, y1). `value` is the colour for COLOUR and is ignored otherwise.
+/// `amount` goes from -1 to 1: how strongly, and for CURL whether it curls or straightens.
+@export("salon_apply")
+pub fn apply(mut s: salon.State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32, amount: f32, value: u32) -> i32 { salon.apply(mut s, tool, x0, y0, x1, y1, radius, amount, value) }
+
+/// The finger went up. Keeps an undo step if anything changed, otherwise returns NOTHING.
+@export("salon_end")
+pub fn end(mut s: salon.State) -> i32 { salon.end(mut s) }
+
+/// The system took the touch away. The stroke never happened and leaves no undo step.
+@export("salon_cancel")
+pub fn cancel(mut s: salon.State) -> i32 { salon.cancel(mut s) }
+
+/// Takes back the last stroke. NOTHING if there is none left.
+@export("salon_undo")
+pub fn undo(mut s: salon.State) -> i32 { salon.undo(mut s) }
+
+/// Fills `v` with the ribbons of one layer: 0 behind the head, 1 in front of it.
+/// Needs strands-in-that-layer * rows * row_verts vertices, in device pixels (stage points * scale).
+@export("salon_mesh")
+pub fn mesh(s: salon.State, layer: u32, scale: f32, mut v: [salon.Vertex]) -> i32 { salon.mesh(s, layer, scale, mut v) }
+
+/// Fills `v` with the cut hair that falls: pieces * piece_rows * row_verts vertices.
+@export("salon_mesh_pieces")
+pub fn mesh_pieces(s: salon.State, scale: f32, mut v: [salon.Vertex]) -> i32 { salon.mesh_pieces(s, scale, mut v) }
+
+/// For the host's own test only: changes half of something and then crashes.
+@export("salon_crash_for_test")
+pub fn crash_for_test(mut s: salon.State) -> i32 { salon.crash_for_test(mut s) }

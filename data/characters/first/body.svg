@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1040" viewBox="-440 -300 880 1040">
+<path d="M-150 420 C-250 424 -330 458 -362 540 C-386 606 -404 660 -418 720 L418 720 C404 660 386 606 362 540 C330 458 250 424 150 420 Z" fill="#7fae9f"/>
+<path d="M-150 420 C-250 424 -330 458 -362 540" fill="none" stroke="#5f8c7e" stroke-width="8"/>
+<path d="M150 420 C250 424 330 458 362 540" fill="none" stroke="#5f8c7e" stroke-width="8"/>
+<path d="M-120 430 Q0 500 120 430 Q120 470 0 524 Q-120 470 -120 430 Z" fill="#5f8c7e"/>
+<rect x="-62" y="180" width="124" height="220" rx="40" fill="#98593a"/>
+<ellipse cx="-232" cy="40" rx="34" ry="48" fill="#b9764f"/>
+<ellipse cx="232" cy="40" rx="34" ry="48" fill="#b9764f"/>
+<ellipse cx="-232" cy="40" rx="14" ry="24" fill="#98593a" opacity="0.5"/>
+<ellipse cx="232" cy="40" rx="14" ry="24" fill="#98593a" opacity="0.5"/>
+<ellipse cx="0" cy="0" rx="230" ry="265" fill="#b9764f"/>
+<ellipse cx="-50" cy="-120" rx="120" ry="70" fill="#d39a6e" opacity="0.45"/>
+<path d="M120 -40 Q230 60 150 230 Q200 120 120 -40 Z" fill="#98593a" opacity="0.35"/>
+</svg>

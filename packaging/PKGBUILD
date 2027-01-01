@@ -1,0 +1,29 @@
+# tools/package fills in the commit and brings both sources: the archive of a pushed commit,
+# and the game core that it built from the same commit.
+pkgname=omasalon
+_commit=COMMIT
+pkgver=0.0.1
+pkgrel=1
+pkgdesc='A calm hair salon game for children'
+arch=('aarch64' 'x86_64')
+url='https://github.com/KovaForge/omasalon'
+license=('LicenseRef-none-yet')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'hicolor-icon-theme')
+makedepends=('cmake' 'ninja')
+options=('!debug')
+source=("omasalon-${_commit}.tar.gz" "core-${CARCH}.tar.gz")
+sha256sums=('SKIP' 'SKIP')
+
+build() {
+    cmake -S "omasalon-${_commit}" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DSALON_CORE_DIR="${srcdir}/core"
+    cmake --build build
+}
+
+check() {
+    ctest --test-dir build --output-on-failure -j3
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install build
+}

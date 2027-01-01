@@ -1,0 +1,77 @@
+cmake_minimum_required(VERSION 3.25)
+project(omasalon VERSION 0.0.1 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# The name sits here and nowhere else in the build.
+set(APP_ID io.github.kovaforge.omasalon)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Svg Network)
+qt_standard_project_setup(REQUIRES 6.8)
+
+# The game core is Blood. SALON_CORE_DIR takes one that is already built (libsalon.a and salon.h):
+# tools/package does that for the iPad, because the build container has no Blood.
+set(SALON_CORE_DIR "" CACHE PATH "Folder with a built libsalon.a and salon.h")
+if(NOT SALON_CORE_DIR)
+  set(SALON_CORE_DIR ${CMAKE_BINARY_DIR}/core)
+  file(MAKE_DIRECTORY ${SALON_CORE_DIR})
+  add_custom_command(
+    OUTPUT ${SALON_CORE_DIR}/libsalon.a ${SALON_CORE_DIR}/salon.h
+    COMMAND ${CMAKE_SOURCE_DIR}/tools/build-core ${SALON_CORE_DIR}
+    DEPENDS core/salon.blood core/api.blood core/package.blood tools/build-core
+    VERBATIM)
+  add_custom_target(salon_core DEPENDS ${SALON_CORE_DIR}/libsalon.a ${SALON_CORE_DIR}/salon.h)
+endif()
+add_library(salon STATIC IMPORTED)
+set_target_properties(salon PROPERTIES IMPORTED_LOCATION ${SALON_CORE_DIR}/libsalon.a)
+target_include_directories(salon INTERFACE ${SALON_CORE_DIR})
+target_link_libraries(salon INTERFACE m)
+
+add_library(engine STATIC app/core.cpp app/core.h)
+target_include_directories(engine PUBLIC app)
+target_link_libraries(engine PUBLIC salon)
+if(TARGET salon_core)
+  add_dependencies(engine salon_core)
+endif()
+
+qt_add_executable(omasalon app/main.cpp)
+qt_add_qml_module(omasalon
+  URI OmaSalon
+  QML_FILES app/Main.qml app/Character.qml app/Station.qml
+  SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h)
+target_include_directories(omasalon PRIVATE app)
+target_compile_definitions(omasalon PRIVATE
+  APP_ID="${APP_ID}" APP_VERSION="${PROJECT_VERSION}"
+  DATA_DIR="${CMAKE_INSTALL_PREFIX}/share/omasalon")
+target_link_libraries(omasalon PRIVATE engine Qt6::Quick Qt6::Svg Qt6::Network)
+# The iPad has 16 KB memory pages.
+target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
+
+include(GNUInstallDirs)
+install(TARGETS omasalon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(DIRECTORY data/characters data/looks DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
+install(FILES packaging/${APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES packaging/${APP_ID}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(core_test tests/core_test.cpp)
+  target_link_libraries(core_test PRIVATE engine)
+  add_test(NAME core COMMAND core_test)
+  find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+  qt_add_executable(touch_test tests/touch_test.cpp app/chair.cpp app/chair.h)
+  target_compile_definitions(touch_test PRIVATE CHARACTER="${CMAKE_SOURCE_DIR}/data/characters/first.json")
+  target_link_libraries(touch_test PRIVATE engine Qt6::Quick Qt6::Test)
+  add_test(NAME touch COMMAND touch_test)
+  set_tests_properties(touch PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+  foreach(shape landscape portrait)
+    add_test(NAME window_${shape}
+      COMMAND omasalon --data ${CMAKE_SOURCE_DIR}/data --demo 2 --shape ${shape} --shot ${CMAKE_BINARY_DIR}/${shape}.png)
+    set_tests_properties(window_${shape} PROPERTIES TIMEOUT 120
+      ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+  endforeach()
+endif()

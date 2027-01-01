@@ -1,0 +1,68 @@
+# The core and the window
+
+The game is two programs in one. They can be built and tested apart, as long as this page stays true.
+
+| Part | Folder | Language | Knows |
+|---|---|---|---|
+| Core | `core/` | Blood | Hair, tools, undo. No window, no files, no clock |
+| Window | `app/` | C++ and QML | Touch, drawing, sound, files, time |
+| Content | `data/` | JSON and SVG | Looks and characters. A new one needs no code |
+
+`core/api.blood` is the C interface, and only names. The work is in `core/salon.blood`, its tests in `core/rules.blood`. `app/core.cpp` is the only file of the window that calls it. The build writes `salon.h`; nobody edits it.
+
+## Rules
+
+1. **The window owns the memory.** It gives the core one block, `salon_State`, about 2.2 MB. The core allocates nothing and keeps no pointer. The window may read the block, and never writes to it.
+2. **0 means that the core crashed.** Every call returns one of the results below. After each call, on the same thread, the window also asks `salon_last_trap_code()`. `Core::run` does both.
+3. **After a crash the block may be half changed.** The window then goes back to its copy from the last finished stroke. When saving comes, it must save only that copy.
+4. **One thread changes the game:** the window's own. `salon_mesh` and `salon_mesh_pieces` only read. The drawing thread calls them while Qt holds the window's thread still.
+5. **One step is 1/60 second.** The core has no clock and no random numbers, and uses no sine from a maths library. The same calls give the same hair, bit for bit, on x86_64 and aarch64.
+6. **Distances are stage points** with (0, 0) in the middle of the face, x to the right and y down. Colours are `0xRRGGBB`.
+
+| Result | Name | Meaning |
+|---|---|---|
+| 0 | | The core crashed |
+| 1 | `OK` | Done |
+| 2 | `BAD_ARGUMENT` | A value makes no sense, also NaN. Nothing changed |
+| 3 | `BAD_STATE` | Not the moment: no character yet, or no stroke. Nothing changed |
+| 4 | `NOTHING` | Allowed, but there was nothing to do |
+| 5 | `NOT_BUILT` | The tool is in the interface and its rule is not written yet |
+
+## Calls
+
+| Call | What it does |
+|---|---|
+| `salon_limits(out)` | Sizes. The window compares them once at the start and refuses a core that does not fit |
+| `salon_setup(s, character)` | A new character, from its data file. Clears undo |
+| `salon_step(s, x, y, radius, dx, dy)` | One step. The tool pushes the hair by (dx, dy). Radius 0 is no tool. When `s.moving` is 0 afterwards, neither a step nor a picture is needed |
+| `salon_begin(s)` | The finger went down. Everything until the end is one undo step |
+| `salon_apply(s, tool, x0, y0, x1, y1, radius, amount, value)` | The tool moved from one point to another |
+| `salon_end(s)` | The finger went up. `NOTHING` if no hair changed, and then there is no undo step |
+| `salon_cancel(s)` | The system took the touch away. The stroke never happened |
+| `salon_undo(s)` | Takes back one stroke, up to 24 |
+| `salon_mesh(s, layer, scale, vertices, count)` | Ribbons of layer 0 (behind the head) or 1 (in front). `count` = strands of that layer x 31 x 4 |
+| `salon_mesh_pieces(s, scale, vertices, count)` | Cut hair that falls. `count` = 192 x 4 x 4 |
+| `salon_crash_for_test(s)` | Crashes on purpose, for the window's own test |
+
+| Tool | Number | `amount` | `value` | State |
+|---|---|---|---|---|
+| Cut | 1 | ignored | ignored | Works |
+| Colour | 2 | 0 to 1, how strongly | the colour | `NOT_BUILT` |
+| Curl | 3 | 1 curls, -1 straightens | ignored | `NOT_BUILT` |
+| Grow back | 4 | 0 to 1, how strongly | ignored | `NOT_BUILT` |
+
+## What the hair is
+
+Up to 400 strands of 16 points. The strands behind the head come first. For each strand the core keeps its length, in segments from the root (0.8 to 15). For each point it keeps curl, wetness (both 0 to 1) and colour. That is `Look`, and it is exactly what undo brings back. Where the hair swings right now is not part of it.
+
+`first` is the look that the character arrived with. Grow-back and a fresh start can use it.
+
+## To add a tool
+
+1. Write its rule in `core/salon.blood`, next to `cut`, and call it in `apply` instead of `NOT_BUILT`. Return `NOTHING` if no hair changed.
+2. Write its tests in `core/rules.blood`: it is local, the other values survive, undo brings them back.
+3. If the hair of an untouched head changes too, the checksum in `tests/core_test.cpp` changes. Check that x86_64 and aarch64 still agree, then write the new one down.
+
+The window already calls all four tools and shows their buttons. `Chair::applied` is the signal for the sound of a tool.
+
+A change to a call or to `State` raises `API` in `core/salon.blood`, and the number in `app/core.cpp` with it.

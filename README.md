@@ -2,8 +2,34 @@
 
 A hair salon game for children, for Omarchy on the iPad first and on any Omarchy computer. Working name.
 
+**State:** the skeleton. One head of hair that moves, scissors that cut it where they touch, cut hair that falls, and undo. The buttons for colour, curl, straighten and grow-back are there, and their rules are not written yet. No sound, and nothing is saved. Not tried on an iPad yet.
+
 - What it must do: [docs/SPEC.md](docs/SPEC.md)
+- How core and window fit together: [docs/CORE_API.md](docs/CORE_API.md)
 - Decisions, hardware facts and clean room log: [docs/DECISIONS.md](docs/DECISIONS.md)
 - Rules for the iPad that it follows: [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec), with our state in [docs/CONFORMANCE.md](docs/CONFORMANCE.md)
+- Figures: [docs/MEASURING.md](docs/MEASURING.md)
 
-Nothing is built yet.
+## Build and try
+
+Needs Blood 0.0.25, CMake, Ninja, and Qt 6.8 or newer with Qt Quick and Qt SVG.
+
+```sh
+cmake -S . -B build -G Ninja && cmake --build build
+build/omasalon --window --data data
+```
+
+## Test
+
+```sh
+(cd core && blood test .)                     # the rules of the game, without a screen
+ctest --test-dir build --output-on-failure    # the C interface, and the window in both orientations
+```
+
+## Package
+
+`tools/package x86_64` or `tools/package aarch64` builds from a pushed commit into `out/`.
+
+## Pictures
+
+Every picture in `data/` and `packaging/` was drawn for this project, from the drawings in [docs/design](docs/design). The potion and the undo arrow are stand-ins. No licence is chosen yet.

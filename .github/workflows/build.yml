@@ -1,0 +1,40 @@
+name: build
+
+# The core's rules without a screen, the program and its window without a display, and a check that the
+# core for the iPad has no instruction that its processor lacks.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 20
+    steps:
+      - run: pacman -Syu --noconfirm --needed git cmake ninja llvm clang lld qt6-base qt6-declarative qt6-svg ttf-dejavu
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Blood 0.0.25
+        run: |
+          base=https://github.com/anomalyco/blood/releases/download/v0.0.25
+          curl -fsSLO "$base/blood-0.0.25-linux-x86_64.tar.gz"
+          echo "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84  blood-0.0.25-linux-x86_64.tar.gz" | sha256sum -c
+          mkdir -p /opt/blood && tar -xzf blood-0.0.25-linux-x86_64.tar.gz -C /opt/blood
+          dirname "$(find /opt/blood -type f -name blood | head -1)" >> "$GITHUB_PATH"
+      - name: The rules of the game
+        run: cd core && blood check . && blood test .
+      - name: Build, then test the program
+        run: |
+          cmake -S . -B build -G Ninja
+          cmake --build build
+          ctest --test-dir build --output-on-failure -j3
+      - name: The iPad's core has only ARMv8.0 instructions
+        run: |
+          tools/build-core core-arm linux-arm64
+          tools/check-arm core-arm/libsalon.a

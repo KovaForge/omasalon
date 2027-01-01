@@ -1,0 +1,170 @@
+/// The rules of the game as tests, without a screen. Every tool gets its tests here.
+namespace salon.rules
+
+priv fn empty() -> salon.State {
+    let look = salon.Look { length: [0.0f32; 400], style: [salon.Style { curl: 0.0f32, wet: 0.0f32, colour: 0u32 }; 6400] }
+    salon.State {
+        api: 0, strands: 0, back: 0, stroke: 0, undo_count: 0, undo_next: 0, next_piece: 0, ticks: 0
+        moving: 0, quiet: 0, changed: 0, pieces_alive: 0, width: 0.0f32, floor_y: 0.0f32
+        look: look, before: look, first: look
+        point: [salon.Point { x: 0.0f32, y: 0.0f32, px: 0.0f32, py: 0.0f32 }; 6400]
+        rest: [salon.Vec2 { x: 0.0f32, y: 0.0f32 }; 6400]
+        piece: [salon.Piece { x: 0.0f32, y: 0.0f32, vx: 0.0f32, vy: 0.0f32, dx: 0.0f32, dy: 0.0f32, spin: 0.0f32, age: 0.0f32, floor: 0.0f32, colour: 0u32 }; 192]
+        undo: [look; 24]
+    }
+}
+
+priv fn someone() -> salon.Character {
+    salon.Character {
+        head_x: 380.0f32, head_y: 370.0f32, head_rx: 165.0f32, head_ry: 200.0f32
+        length: 400.0f32, fringe: 110.0f32, width: 9.0f32, floor_y: 690.0f32
+        curl: 0.3f32, colour: 0x6b4a2fu32, back: 120, front: 180, seed: 7
+    }
+}
+
+priv fn start() -> salon.State {
+    let s = empty()
+    assert salon.setup(mut s, someone()) == salon.OK
+    s
+}
+
+priv fn same(a: salon.Look, b: salon.Look) -> bool {
+    for i in 0..400u64 { if a.length[i] != b.length[i] { return false } }
+    for i in 0..6400u64 {
+        if a.style[i].curl != b.style[i].curl || a.style[i].wet != b.style[i].wet || a.style[i].colour != b.style[i].colour { return false }
+    }
+    true
+}
+
+priv fn cut_right(mut s: salon.State) {
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, 540.0f32, 420.0f32, 640.0f32, 420.0f32, 14.0f32, 1.0f32, 0) == salon.OK
+    assert salon.end(mut s) == salon.OK
+}
+
+test "a call before setup is refused" {
+    let s = empty()
+    assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.BAD_STATE
+    assert salon.begin(mut s) == salon.BAD_STATE
+    assert salon.undo(mut s) == salon.BAD_STATE
+}
+
+test "a cut is local" {
+    let s = start()
+    let before = s.look
+    cut_right(mut s)
+    let shorter: u32 = 0
+    for i in 0..300u64 {
+        assert s.look.length[i] <= before.length[i]
+        if s.look.length[i] < before.length[i] {
+            shorter += 1
+            // Only hair that hung on the right, where the scissors were.
+            assert s.point[i * salon.POINTS + 8].x > 500.0f32
+        }
+    }
+    assert shorter > 5
+    assert shorter < 120
+}
+
+test "a cut keeps colour and curl, and hair falls" {
+    let s = start()
+    let before = s.look
+    cut_right(mut s)
+    for i in 0..6400u64 {
+        assert s.look.style[i].colour == before.style[i].colour
+        assert s.look.style[i].curl == before.style[i].curl
+    }
+    assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK
+    assert s.pieces_alive > 5
+}
+
+test "undo brings back the look before each stroke" {
+    let s = start()
+    let first = s.look
+    cut_right(mut s)
+    let second = s.look
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, 120.0f32, 400.0f32, 220.0f32, 400.0f32, 14.0f32, 1.0f32, 0) == salon.OK
+    assert salon.end(mut s) == salon.OK
+    assert !same(s.look, second)
+    assert salon.undo(mut s) == salon.OK
+    assert same(s.look, second)
+    assert salon.undo(mut s) == salon.OK
+    assert same(s.look, first)
+    assert salon.undo(mut s) == salon.NOTHING
+}
+
+test "undo keeps the newest steps when it is full" {
+    let s = start()
+    for i in 0..30u64 {
+        assert salon.begin(mut s) == salon.OK
+        let y: f32 = 560.0f32 - i.to_f32() * 8.0f32
+        assert salon.apply(mut s, salon.CUT, 0.0f32, y, 800.0f32, y, 4.0f32, 1.0f32, 0) == salon.OK
+        assert salon.end(mut s) == salon.OK
+    }
+    let n: u64 = 0
+    while salon.undo(mut s) == salon.OK { n += 1 }
+    assert n == salon.UNDO_STEPS
+}
+
+test "a cancelled stroke leaves nothing behind" {
+    let s = start()
+    let first = s.look
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, 540.0f32, 420.0f32, 640.0f32, 420.0f32, 14.0f32, 1.0f32, 0) == salon.OK
+    assert salon.cancel(mut s) == salon.OK
+    assert same(s.look, first)
+    assert salon.undo(mut s) == salon.NOTHING
+}
+
+test "a stroke that touches no hair is no undo step" {
+    let s = start()
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, 1000.0f32, 20.0f32, 1010.0f32, 20.0f32, 10.0f32, 1.0f32, 0) == salon.NOTHING
+    assert salon.end(mut s) == salon.NOTHING
+    assert s.undo_count == 0
+}
+
+test "the same input gives the same hair" {
+    let a = start()
+    let b = start()
+    for i in 0..90u64 {
+        let x: f32 = 300.0f32 + i.to_f32() * 3.0f32
+        assert salon.step(mut a, x, 400.0f32, 80.0f32, 3.0f32, 1.0f32) == salon.OK
+        assert salon.step(mut b, x, 400.0f32, 80.0f32, 3.0f32, 1.0f32) == salon.OK
+        if i == 40 { cut_right(mut a); cut_right(mut b) }
+    }
+    for i in 0..4800u64 {
+        assert a.point[i].x == b.point[i].x
+        assert a.point[i].y == b.point[i].y
+    }
+    assert same(a.look, b.look)
+}
+
+test "hair comes to rest after brushing" {
+    let s = start()
+    for i in 0..40u64 { let _ = salon.step(mut s, 300.0f32 + i.to_f32() * 6.0f32, 420.0f32, 90.0f32, 6.0f32, 0.0f32) }
+    assert s.moving == 1
+    let n: u64 = 0
+    while s.moving == 1 && n < 900 {
+        assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK
+        n += 1
+    }
+    assert s.moving == 0
+}
+
+test "nonsense is refused and changes nothing" {
+    let s = start()
+    let first = s.look
+    let nan: f32 = 0.0f32 / 0.0f32
+    assert salon.step(mut s, nan, 0.0f32, 10.0f32, 0.0f32, 0.0f32) == salon.BAD_ARGUMENT
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, nan, 0.0f32, 1.0f32, 1.0f32, 10.0f32, 1.0f32, 0) == salon.BAD_ARGUMENT
+    assert salon.apply(mut s, 99, 0.0f32, 0.0f32, 1.0f32, 1.0f32, 10.0f32, 1.0f32, 0) == salon.BAD_ARGUMENT
+    assert salon.end(mut s) == salon.NOTHING
+    assert same(s.look, first)
+    let c = someone()
+    c.front = 999
+    assert salon.setup(mut s, c) == salon.BAD_ARGUMENT
+    assert same(s.look, first)
+}

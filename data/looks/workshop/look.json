@@ -1,0 +1,64 @@
+{
+  "wall": "#f8e6cb",
+  "floor": "#c49770",
+  "tile": "#fbf4e8",
+  "lid": "#6d4a32",
+  "chosen": "#2f8f86",
+  "layouts": {
+    "landscape": {
+      "width": 1080,
+      "height": 810,
+      "room": "room-landscape.svg",
+      "front": "front-landscape.svg",
+      "character": [390, 242],
+      "zoom": 1.29,
+      "stations": [
+        {"do": "colour", "colour": "#2b2d42", "name": "ink", "x": 665, "y": 62, "size": 64},
+        {"do": "colour", "colour": "#6e3b24", "name": "chestnut", "x": 745, "y": 62, "size": 64},
+        {"do": "colour", "colour": "#8c5a3c", "name": "cocoa", "x": 825, "y": 62, "size": 64},
+        {"do": "colour", "colour": "#b8643a", "name": "copper", "x": 905, "y": 62, "size": 64},
+        {"do": "colour", "colour": "#dc9a30", "name": "honey", "x": 665, "y": 142, "size": 64},
+        {"do": "colour", "colour": "#efcf6a", "name": "butter", "x": 745, "y": 142, "size": 64},
+        {"do": "colour", "colour": "#6e8f4a", "name": "moss", "x": 825, "y": 142, "size": 64},
+        {"do": "colour", "colour": "#2f8f86", "name": "teal", "x": 905, "y": 142, "size": 64},
+        {"do": "colour", "colour": "#4f9fd6", "name": "sky", "x": 665, "y": 222, "size": 64},
+        {"do": "colour", "colour": "#7d4f8c", "name": "plum", "x": 745, "y": 222, "size": 64},
+        {"do": "colour", "colour": "#e27d93", "name": "rose", "x": 825, "y": 222, "size": 64},
+        {"do": "colour", "colour": "#e5705f", "name": "coral", "x": 905, "y": 222, "size": 64},
+        {"do": "cut", "icon": "scissors.svg", "x": 665, "y": 400, "size": 120},
+        {"do": "curl", "icon": "curler.svg", "x": 797, "y": 400, "size": 120},
+        {"do": "straighten", "icon": "straightener.svg", "x": 929, "y": 400, "size": 120},
+        {"do": "grow", "icon": "grow.svg", "x": 665, "y": 532, "size": 120},
+        {"do": "undo", "icon": "undo.svg", "x": 929, "y": 532, "size": 120}
+      ],
+      "floorAt": 650
+    },
+    "portrait": {
+      "width": 810,
+      "height": 1080,
+      "room": "room-portrait.svg",
+      "character": [405, 354],
+      "zoom": 1.29,
+      "stations": [
+        {"do": "colour", "colour": "#2b2d42", "name": "ink", "x": 24, "y": 64, "size": 64},
+        {"do": "colour", "colour": "#6e3b24", "name": "chestnut", "x": 24, "y": 144, "size": 64},
+        {"do": "colour", "colour": "#8c5a3c", "name": "cocoa", "x": 24, "y": 224, "size": 64},
+        {"do": "colour", "colour": "#b8643a", "name": "copper", "x": 24, "y": 304, "size": 64},
+        {"do": "colour", "colour": "#dc9a30", "name": "honey", "x": 24, "y": 384, "size": 64},
+        {"do": "colour", "colour": "#efcf6a", "name": "butter", "x": 24, "y": 464, "size": 64},
+        {"do": "colour", "colour": "#6e8f4a", "name": "moss", "x": 722, "y": 64, "size": 64},
+        {"do": "colour", "colour": "#2f8f86", "name": "teal", "x": 722, "y": 144, "size": 64},
+        {"do": "colour", "colour": "#4f9fd6", "name": "sky", "x": 722, "y": 224, "size": 64},
+        {"do": "colour", "colour": "#7d4f8c", "name": "plum", "x": 722, "y": 304, "size": 64},
+        {"do": "colour", "colour": "#e27d93", "name": "rose", "x": 722, "y": 384, "size": 64},
+        {"do": "colour", "colour": "#e5705f", "name": "coral", "x": 722, "y": 464, "size": 64},
+        {"do": "cut", "icon": "scissors.svg", "x": 83, "y": 830, "size": 116},
+        {"do": "curl", "icon": "curler.svg", "x": 215, "y": 830, "size": 116},
+        {"do": "straighten", "icon": "straightener.svg", "x": 347, "y": 830, "size": 116},
+        {"do": "grow", "icon": "grow.svg", "x": 479, "y": 830, "size": 116},
+        {"do": "undo", "icon": "undo.svg", "x": 611, "y": 830, "size": 116}
+      ],
+      "floorAt": 950
+    }
+  }
+}

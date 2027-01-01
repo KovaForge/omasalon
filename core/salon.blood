@@ -1,0 +1,464 @@
+/// The game core of OmaSalon: hair, tools and undo. No window, no files, no clock.
+/// The C interface is in api.blood.
+namespace salon
+
+pub const API: u32 = 1
+
+pub const MAX_STRANDS: u64 = 400
+pub const POINTS: u64 = 16
+pub const MAX_POINTS: u64 = 6400 // MAX_STRANDS * POINTS
+pub const ROWS: u64 = 31
+pub const ROW_VERTS: u64 = 4
+pub const PIECES: u64 = 192
+pub const PIECE_ROWS: u64 = 4
+pub const UNDO_STEPS: u64 = 24
+
+// Results of every call. 0 is never returned on purpose: it means that the core crashed.
+pub const OK: i32 = 1
+pub const BAD_ARGUMENT: i32 = 2
+pub const BAD_STATE: i32 = 3
+pub const NOTHING: i32 = 4
+pub const NOT_BUILT: i32 = 5
+
+pub const CUT: u32 = 1
+pub const COLOUR: u32 = 2
+pub const CURL: u32 = 3
+pub const GROW: u32 = 4
+
+const SHORTEST: f32 = 0.8f32
+const LONGEST: f32 = 15.0f32
+const QUIET: f32 = 0.02f32
+const PIECE_LIFE: f32 = 240.0f32
+
+@repr(C) @derive(Copy)
+pub struct Limits {
+    api: u32, strands: u32, points: u32, rows: u32, row_verts: u32, pieces: u32, piece_rows: u32, undo_steps: u32
+}
+
+/// What a character's hair is like. Comes from a data file. Lengths are stage points.
+@repr(C) @derive(Copy)
+pub struct Character {
+    head_x: f32, head_y: f32, head_rx: f32, head_ry: f32
+    length: f32, fringe: f32, width: f32, floor_y: f32
+    curl: f32, colour: u32, back: u32, front: u32, seed: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct Point { x: f32, y: f32, px: f32, py: f32 }
+@repr(C) @derive(Copy)
+pub struct Vec2 { x: f32, y: f32 }
+/// The look of one point on a strand. Colour is 0xRRGGBB, curl and wet go from 0 to 1.
+@repr(C) @derive(Copy)
+pub struct Style { curl: f32, wet: f32, colour: u32 }
+@repr(C) @derive(Copy)
+pub struct Piece { x: f32, y: f32, vx: f32, vy: f32, dx: f32, dy: f32, spin: f32, age: f32, floor: f32, colour: u32 }
+
+/// Everything a tool can change, and so everything that undo brings back.
+@repr(C) @derive(Copy)
+pub struct Look { length: [f32; 400], style: [Style; 6400] }
+
+/// The whole game state in one block of memory that the host owns. The host may read it, never write it.
+@repr(C)
+pub struct State {
+    api: u32, strands: u32, back: u32, stroke: u32
+    undo_count: u32, undo_next: u32, next_piece: u32, ticks: u32
+    moving: u32, quiet: u32, changed: u32, pieces_alive: u32
+    width: f32, floor_y: f32
+    look: Look
+    before: Look
+    first: Look
+    point: [Point; 6400]
+    rest: [Vec2; 6400]
+    piece: [Piece; 192]
+    undo: [Look; 24]
+}
+
+/// One vertex in the layout that Qt Quick's vertex colour material takes: premultiplied R, G, B, A bytes.
+@repr(C) @derive(Copy)
+pub struct Vertex { x: f32, y: f32, rgba: u32 }
+
+fn hash(seed: u32, i: u64) -> f32 {
+    let h: u64 = (seed.to_u64() * 7349u64 + i * 7919u64 + 13u64) % 10007u64
+    ((h * h + 31u64 * h) % 1009u64).to_f32() / 1009.0f32
+}
+
+fn clamp(v: f32, lo: f32, hi: f32) -> f32 { if v < lo { lo } else if v > hi { hi } else { v } }
+
+/// False for NaN and infinity too, because every comparison with NaN is false.
+fn sane(v: f32) -> bool { v > -100000.0f32 && v < 100000.0f32 }
+
+fn ready(s: State) -> bool {
+    s.api == API && s.strands.to_u64() <= MAX_STRANDS && s.back <= s.strands
+}
+
+pub fn limits(mut out: Limits) -> i32 {
+    out = Limits {
+        api: API, strands: MAX_STRANDS.to_u32(), points: POINTS.to_u32(), rows: ROWS.to_u32(), row_verts: ROW_VERTS.to_u32()
+        pieces: PIECES.to_u32(), piece_rows: PIECE_ROWS.to_u32(), undo_steps: UNDO_STEPS.to_u32()
+    }
+    OK
+}
+
+/// Where a strand hangs when nothing touches it: out from the scalp first, then down.
+fn hang(c: Character, i: u64, is_back: bool, u: f32) -> (Vec2, Vec2, f32) {
+    let h: f32 = hash(c.seed, i)
+    let g: f32 = hash(c.seed, i + 1000)
+    let lift: f32 = (1.0f32 - u * u * 0.96f32).sqrt()
+    let side: f32 = if u < 0.0f32 { -1.0f32 } else { 1.0f32 }
+    let wide: f32 = u.abs()
+    let root = Vec2 { x: c.head_x + u * c.head_rx * 0.97f32, y: c.head_y - lift * c.head_ry * (0.80f32 + 0.20f32 * h) }
+    if is_back {
+        let end = Vec2 { x: c.head_x + u * c.head_rx * (1.15f32 + 0.15f32 * g), y: root.y + c.length * (0.9f32 + 0.1f32 * h) }
+        return (root, end, 0.35f32)
+    }
+    if wide < 0.42f32 {
+        let end = Vec2 { x: root.x + side * c.head_rx * (0.05f32 + 0.16f32 * g), y: root.y + c.fringe * (0.8f32 + 0.3f32 * h) }
+        return (root, end, 0.5f32)
+    }
+    let end = Vec2 { x: c.head_x + side * c.head_rx * (0.98f32 + 0.28f32 * g), y: root.y + c.length * (0.82f32 + 0.1f32 * h) }
+    (root, end, 0.22f32)
+}
+
+/// Starts a character. Clears everything, undo too.
+pub fn setup(mut s: State, c: Character) -> i32 {
+    let n: u64 = c.back.to_u64() + c.front.to_u64()
+    if n == 0 || n > MAX_STRANDS || c.colour > 0xffffffu32 { return BAD_ARGUMENT }
+    for v in [c.head_x, c.head_y, c.floor_y] { if !sane(v) { return BAD_ARGUMENT } }
+    for v in [c.head_rx, c.head_ry, c.length, c.fringe, c.width] { if !sane(v) || v < 1.0f32 { return BAD_ARGUMENT } }
+    if !(c.curl >= 0.0f32 && c.curl <= 1.0f32) { return BAD_ARGUMENT }
+    s.api = API
+    s.strands = n.to_u32()
+    s.back = c.back
+    s.stroke = 0
+    s.undo_count = 0
+    s.undo_next = 0
+    s.next_piece = 0
+    s.ticks = 0
+    s.moving = 1
+    s.quiet = 0
+    s.changed = 0
+    s.pieces_alive = 0
+    s.width = c.width
+    s.floor_y = c.floor_y
+    for i in 0..PIECES { s.piece[i].age = PIECE_LIFE }
+    for i in 0..MAX_STRANDS { s.look.length[i] = LONGEST }
+    for i in 0..n {
+        let is_back: bool = i < c.back.to_u64()
+        let j: u64 = if is_back { i } else { i - c.back.to_u64() }
+        let of: u64 = if is_back { c.back.to_u64() } else { c.front.to_u64() }
+        let u: f32 = ((j.to_f32() + 0.5f32) / of.to_f32()) * 2.0f32 - 1.0f32
+        let (root, end, bend) = hang(c, i, is_back, u)
+        let last = root
+        for k in 0..POINTS {
+            let t: f32 = k.to_f32() / LONGEST
+            let e: f32 = clamp(t / bend, 0.0f32, 1.0f32)
+            let out: f32 = e * (2.0f32 - e)
+            let at = Vec2 { x: root.x + (end.x - root.x) * out, y: root.y + (end.y - root.y) * t }
+            s.point[i * POINTS + k] = Point { x: at.x, y: at.y, px: at.x, py: at.y }
+            s.rest[i * POINTS + k] = Vec2 { x: at.x - last.x, y: at.y - last.y }
+            s.look.style[i * POINTS + k] = Style { curl: c.curl, wet: 0.0f32, colour: c.colour }
+            last = at
+        }
+    }
+    s.first = s.look
+    s.before = s.look
+    OK
+}
+
+/// One fixed step of 1/60 second. The tool at (x, y) pushes the hair by (dx, dy); radius 0 is no tool.
+/// Afterwards `moving` is 0 when nothing needs another step or another picture.
+pub fn step(mut s: State, x: f32, y: f32, radius: f32, dx: f32, dy: f32) -> i32 {
+    if !ready(s) { return BAD_STATE }
+    for v in [x, y, radius, dx, dy] { if !sane(v) { return BAD_ARGUMENT } }
+    let most: f32 = 0.0f32
+    let r2: f32 = radius * radius
+    let mx: f32 = clamp(dx, -40.0f32, 40.0f32) * 0.5f32
+    let my: f32 = clamp(dy, -40.0f32, 40.0f32) * 0.5f32
+    for i in 0..s.strands.to_u64() {
+        let o: u64 = i * POINTS
+        for k in 1..POINTS {
+            let p: Point = s.point[o + k]
+            let a: Point = s.point[o + k - 1]
+            let rest: Vec2 = s.rest[o + k]
+            let tight: f32 = 1.0f32 - 0.3f32 * s.look.style[o + k].curl
+            let nx: f32 = p.x + (p.x - p.px) * 0.90f32
+            let ny: f32 = p.y + (p.y - p.py) * 0.90f32
+            if r2 > 0.0f32 {
+                let ex: f32 = nx - x
+                let ey: f32 = ny - y
+                let d2: f32 = ex * ex + ey * ey
+                if d2 < r2 {
+                    let w: f32 = 1.0f32 - d2 / r2
+                    nx += mx * w
+                    ny += my * w
+                }
+            }
+            // Bending stiffness: pull towards the resting shape, firmly at the root and softly at the tip.
+            let firm: f32 = 0.30f32 - 0.016f32 * k.to_f32()
+            nx += (a.x + rest.x * tight - nx) * firm
+            ny += (a.y + rest.y * tight - ny) * firm
+            // A strand does not stretch: put the point back at its distance from the one before.
+            let ex: f32 = nx - a.x
+            let ey: f32 = ny - a.y
+            let want: f32 = (rest.x * rest.x + rest.y * rest.y).sqrt() * tight
+            let g: f32 = want / (ex * ex + ey * ey + 0.0001f32).sqrt()
+            let q = Point { x: a.x + ex * g, y: a.y + ey * g, px: p.x, py: p.y }
+            s.point[o + k] = q
+            let m: f32 = (q.x - q.px).abs() + (q.y - q.py).abs()
+            if m > most { most = m }
+        }
+    }
+    let alive: u32 = 0
+    for i in 0..PIECES {
+        let p: Piece = s.piece[i]
+        if p.age >= PIECE_LIFE { continue }
+        alive += 1
+        p.age += 1.0f32
+        if p.y < p.floor {
+            p.vy = (p.vy + 0.35f32) * 0.97f32
+            p.vx = p.vx * 0.98f32
+            p.x += p.vx
+            p.y = std.num.min(p.y + p.vy, p.floor)
+            let tx: f32 = p.dx - p.dy * p.spin
+            p.dy = p.dy + p.dx * p.spin
+            p.dx = tx
+        }
+        s.piece[i] = p
+    }
+    s.pieces_alive = alive
+    s.ticks = (s.ticks + 1u32) & 0x3fffffffu32
+    s.quiet = if most < QUIET { std.num.min(s.quiet + 1u32, 1000u32) } else { 0u32 }
+    s.moving = if alive > 0 || s.quiet < 10 { 1u32 } else { 0u32 }
+    OK
+}
+
+fn wake(mut s: State) { s.moving = 1; s.quiet = 0 }
+
+/// The finger went down with a tool. Everything until salon_end is one undo step.
+pub fn begin(mut s: State) -> i32 {
+    if !ready(s) || s.stroke != 0 { return BAD_STATE }
+    s.before = s.look
+    s.changed = 0
+    s.stroke = 1
+    OK
+}
+
+/// The tool moved from (x0, y0) to (x1, y1). `value` is the colour for COLOUR and is ignored otherwise.
+/// `amount` goes from -1 to 1: how strongly, and for CURL whether it curls or straightens.
+pub fn apply(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32, amount: f32, value: u32) -> i32 {
+    if !ready(s) || s.stroke != 1 { return BAD_STATE }
+    for v in [x0, y0, x1, y1, radius] { if !sane(v) { return BAD_ARGUMENT } }
+    if radius <= 0.0f32 || !(amount >= -1.0f32 && amount <= 1.0f32) || value > 0xffffffu32 { return BAD_ARGUMENT }
+    let done: i32 = if tool == CUT { cut(mut s, x0, y0, x1, y1, radius) }
+        else if tool == COLOUR || tool == CURL || tool == GROW { NOT_BUILT }
+        else { BAD_ARGUMENT }
+    if done == OK { s.changed = 1; wake(mut s) }
+    done
+}
+
+/// The finger went up. Keeps an undo step if anything changed, otherwise returns NOTHING.
+pub fn end(mut s: State) -> i32 {
+    if !ready(s) || s.stroke != 1 { return BAD_STATE }
+    s.stroke = 0
+    if s.changed == 0 { return NOTHING }
+    let at: u64 = s.undo_next.to_u64() % UNDO_STEPS
+    s.undo[at] = s.before
+    s.undo_next = ((at + 1) % UNDO_STEPS).to_u32()
+    s.undo_count = std.num.min(s.undo_count + 1u32, UNDO_STEPS.to_u32())
+    OK
+}
+
+/// The system took the touch away. The stroke never happened and leaves no undo step.
+pub fn cancel(mut s: State) -> i32 {
+    if !ready(s) || s.stroke != 1 { return BAD_STATE }
+    s.look = s.before
+    s.stroke = 0
+    wake(mut s)
+    OK
+}
+
+/// Takes back the last stroke. NOTHING if there is none left.
+pub fn undo(mut s: State) -> i32 {
+    if !ready(s) || s.stroke != 0 { return BAD_STATE }
+    if s.undo_count == 0 { return NOTHING }
+    let at: u64 = (s.undo_next.to_u64() + UNDO_STEPS - 1) % UNDO_STEPS
+    s.look = s.undo[at]
+    s.undo_next = at.to_u32()
+    s.undo_count -= 1
+    wake(mut s)
+    OK
+}
+
+/// Squared distance from (px, py) to the line from (x0, y0) to (x1, y1).
+fn distance2(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32) -> f32 {
+    let lx: f32 = x1 - x0
+    let ly: f32 = y1 - y0
+    let l2: f32 = lx * lx + ly * ly
+    let t: f32 = if l2 > 0.0f32 { clamp(((px - x0) * lx + (py - y0) * ly) / l2, 0.0f32, 1.0f32) } else { 0.0f32 }
+    let ex: f32 = px - x0 - lx * t
+    let ey: f32 = py - y0 - ly * t
+    ex * ex + ey * ey
+}
+
+/// A point on a strand, `q` segments from the root.
+fn along(s: State, o: u64, q: f32) -> Vec2 {
+    let k: u64 = std.num.min(q.to_u64(), POINTS - 2)
+    let f: f32 = q - k.to_f32()
+    let a: Point = s.point[o + k]
+    let b: Point = s.point[o + k + 1]
+    Vec2 { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }
+}
+
+/// Shortens every strand that the scissors touch, at the place nearest its root, and lets the rest fall.
+fn cut(mut s: State, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32) -> i32 {
+    let any: bool = false
+    let r2: f32 = radius * radius
+    for i in 0..s.strands.to_u64() {
+        let o: u64 = i * POINTS
+        let long: f32 = s.look.length[i]
+        let q: f32 = SHORTEST
+        while q < long {
+            let p: Vec2 = along(s, o, q)
+            if distance2(p.x, p.y, x0, y0, x1, y1) < r2 { break }
+            q += 0.25f32
+        }
+        if q + 0.05f32 >= long { continue }
+        drop_piece(mut s, i, q, long)
+        s.look.length[i] = q
+        any = true
+    }
+    if any { OK } else { NOTHING }
+}
+
+fn drop_piece(mut s: State, i: u64, from: f32, to: f32) {
+    let o: u64 = i * POINTS
+    let a: Vec2 = along(s, o, from)
+    let b: Vec2 = along(s, o, to)
+    let h: f32 = hash(s.ticks, i)
+    let at: u64 = s.next_piece.to_u64() % PIECES
+    s.piece[at] = Piece {
+        x: (a.x + b.x) * 0.5f32, y: (a.y + b.y) * 0.5f32
+        vx: (h - 0.5f32) * 2.4f32, vy: 0.0f32
+        dx: (b.x - a.x) * 0.5f32, dy: (b.y - a.y) * 0.5f32
+        spin: (h - 0.5f32) * 0.09f32, age: 0.0f32
+        floor: s.floor_y + hash(s.ticks, i + 500) * 90.0f32
+        colour: s.look.style[o + std.num.min(from.to_u64() + 1, POINTS - 1)].colour
+    }
+    s.next_piece = ((at + 1) % PIECES).to_u32()
+}
+
+/// 0xRRGGBB times `light`, as opaque R, G, B, A bytes.
+fn shade(colour: u32, light: f32) -> u32 {
+    let l: u32 = (light * 256.0f32).to_u32()
+    let r: u32 = std.num.min((((colour >> 16u32) & 0xffu32) * l) >> 8u32, 255u32)
+    let g: u32 = std.num.min((((colour >> 8u32) & 0xffu32) * l) >> 8u32, 255u32)
+    let b: u32 = std.num.min(((colour & 0xffu32) * l) >> 8u32, 255u32)
+    r | (g << 8u32) | (b << 16u32) | 0xff000000u32
+}
+
+fn mix(a: u32, b: u32, f: f32) -> u32 {
+    let t: u32 = (f * 256.0f32).to_u32()
+    let rb: u32 = ((a & 0xff00ffu32) * (256u32 - t) + (b & 0xff00ffu32) * t) >> 8u32
+    let g: u32 = (((a >> 8u32) & 0xffu32) * (256u32 - t) + ((b >> 8u32) & 0xffu32) * t) >> 8u32
+    (rb & 0xff00ffu32) | (g << 8u32)
+}
+
+/// A sine without the maths library, so that every processor gives the same picture.
+fn wave(turns: f32) -> f32 {
+    let t: f32 = (turns - turns.to_u64().to_f32()) * 2.0f32 - 1.0f32
+    4.0f32 * t * (1.0f32 - t.abs())
+}
+
+/// Four vertices across a ribbon: clear, solid, solid, clear. The soft edge does the antialiasing.
+fn across(mut v: [Vertex], at: u64, x: f32, y: f32, nx: f32, ny: f32, half: f32, scale: f32, light: u32, dark: u32) {
+    let h: f32 = half * scale
+    let inner: f32 = std.num.max(h - 0.5f32, 0.0f32)
+    let outer: f32 = h + 0.5f32
+    let cx: f32 = x * scale
+    let cy: f32 = y * scale
+    v[at] = Vertex { x: cx - nx * outer, y: cy - ny * outer, rgba: 0u32 }
+    v[at + 1] = Vertex { x: cx - nx * inner, y: cy - ny * inner, rgba: light }
+    v[at + 2] = Vertex { x: cx + nx * inner, y: cy + ny * inner, rgba: dark }
+    v[at + 3] = Vertex { x: cx + nx * outer, y: cy + ny * outer, rgba: 0u32 }
+}
+
+/// Fills `v` with the ribbons of one layer: 0 behind the head, 1 in front of it.
+/// Needs strands-in-that-layer * rows * row_verts vertices, in device pixels (stage points * scale).
+pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
+    if !ready(s) { return BAD_STATE }
+    let from: u64 = if layer == 0 { 0u64 } else { s.back.to_u64() }
+    let to: u64 = if layer == 0 { s.back.to_u64() } else { s.strands.to_u64() }
+    if layer > 1 || !(scale > 0.01f32 && scale < 100.0f32) || v.len() != (to - from) * ROWS * ROW_VERTS { return BAD_ARGUMENT }
+    for i in from..to {
+        let p: [Point] = s.point[i * POINTS..i * POINTS + POINTS]
+        let st: [Style] = s.look.style[i * POINTS..i * POINTS + POINTS]
+        let long: f32 = s.look.length[i]
+        let tone: f32 = (if layer == 0 { 0.66f32 } else { 0.86f32 }) + 0.20f32 * hash(7u32, i)
+        let phase: f32 = hash(3u32, i)
+        for r in 0..ROWS {
+            let t: f32 = r.to_f32() / 30.0f32
+            let q: f32 = t * long
+            let k: u64 = std.num.min(q.to_u64(), POINTS - 2)
+            let f: f32 = q - k.to_f32()
+            let a: Point = p[if k == 0 { 0u64 } else { k - 1 }]
+            let b: Point = p[k]
+            let c: Point = p[k + 1]
+            let d: Point = p[std.num.min(k + 2, POINTS - 1)]
+            // Catmull-Rom through the points, and its direction
+            let f2: f32 = f * f
+            let f3: f32 = f2 * f
+            let wa: f32 = -0.5f32 * f3 + f2 - 0.5f32 * f
+            let wb: f32 = 1.5f32 * f3 - 2.5f32 * f2 + 1.0f32
+            let wc: f32 = -1.5f32 * f3 + 2.0f32 * f2 + 0.5f32 * f
+            let wd: f32 = 0.5f32 * f3 - 0.5f32 * f2
+            let x: f32 = a.x * wa + b.x * wb + c.x * wc + d.x * wd
+            let y: f32 = a.y * wa + b.y * wb + c.y * wc + d.y * wd
+            let tx: f32 = (c.x - a.x) * (1.0f32 - f) + (d.x - b.x) * f
+            let ty: f32 = (c.y - a.y) * (1.0f32 - f) + (d.y - b.y) * f
+            let inv: f32 = 1.0f32 / (tx * tx + ty * ty + 0.0001f32).sqrt()
+            let nx: f32 = 0.0f32 - ty * inv
+            let ny: f32 = tx * inv
+            let curl: f32 = st[k].curl + (st[k + 1].curl - st[k].curl) * f
+            let sway: f32 = wave(q * 0.28f32 + phase) * curl * s.width * 1.5f32 * clamp(q, 0.0f32, 1.0f32)
+            let half: f32 = s.width * 0.5f32 * (1.0f32 - 0.65f32 * t * t)
+            let colour: u32 = mix(st[k].colour, st[k + 1].colour, f)
+            let lit: f32 = tone + 0.10f32 * wave(q * 0.14f32 + 0.25f32)
+            across(mut v, ((i - from) * ROWS + r) * ROW_VERTS, x + nx * sway, y + ny * sway, nx, ny, half, scale, shade(colour, lit + 0.10f32), shade(colour, lit - 0.06f32))
+        }
+    }
+    OK
+}
+
+/// Fills `v` with the cut hair that falls: pieces * piece_rows * row_verts vertices.
+pub fn mesh_pieces(s: State, scale: f32, mut v: [Vertex]) -> i32 {
+    if !ready(s) { return BAD_STATE }
+    if !(scale > 0.01f32 && scale < 100.0f32) || v.len() != PIECES * PIECE_ROWS * ROW_VERTS { return BAD_ARGUMENT }
+    for i in 0..PIECES {
+        let p: Piece = s.piece[i]
+        let at: u64 = i * PIECE_ROWS * ROW_VERTS
+        if p.age >= PIECE_LIFE {
+            for j in 0..PIECE_ROWS * ROW_VERTS { v[at + j] = Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 } }
+            continue
+        }
+        let inv: f32 = 1.0f32 / (p.dx * p.dx + p.dy * p.dy + 0.0001f32).sqrt()
+        let nx: f32 = 0.0f32 - p.dy * inv
+        let ny: f32 = p.dx * inv
+        let left: f32 = clamp((PIECE_LIFE - p.age) / 60.0f32, 0.0f32, 1.0f32)
+        for r in 0..PIECE_ROWS {
+            let t: f32 = r.to_f32() / 1.5f32 - 1.0f32
+            let bow: f32 = (1.0f32 - t * t) * 5.0f32
+            // Fading makes the piece thinner. That needs no second kind of blending.
+            let half: f32 = s.width * 0.42f32 * (1.0f32 - 0.5f32 * t * t) * left
+            across(mut v, at + r * ROW_VERTS, p.x + p.dx * t + nx * bow, p.y + p.dy * t + ny * bow, nx, ny, half, scale, shade(p.colour, 1.0f32), shade(p.colour, 0.85f32))
+        }
+    }
+    OK
+}
+
+/// For the host's own test only: changes half of something and then crashes.
+pub fn crash_for_test(mut s: State) -> i32 {
+    s.look.length[0] = 1.0f32
+    let at: u64 = MAX_STRANDS + s.api.to_u64()
+    s.look.length[at] = 1.0f32
+    OK
+}

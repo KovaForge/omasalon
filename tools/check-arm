@@ -1,0 +1,8 @@
+#!/bin/bash
+# Counts instructions that an ARMv8.0 processor does not have. Usage: tools/check-arm FILE [ALLOWED]
+set -euo pipefail
+code=$(llvm-objdump -d --mattr=+lse,+dotprod "$1")
+[ "$(grep -cE '[[:space:]]ret$' <<< "$code")" -gt 0 ] || { echo "no ARM code found in $1" >&2; exit 2; }
+n=$(grep -cE '[[:space:]](ldadd|ldclr|ldset|ldeor|cas|casp|swp|sdot|udot)(a|l|al)?[bh]?[[:space:]]' <<< "$code" || true)
+echo "$1: $n newer instructions"
+[ "$n" -le "${2:-0}" ]
