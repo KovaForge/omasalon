@@ -51,6 +51,29 @@ def crop(head, width, out, strands, angles):
     return locks
 
 
+def between(a, b, f=0.5):
+    return [(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f) for p, q in zip(a, b)]
+
+
+def cap(outer, hairline, strands, width):
+    """Combed hair on the head: strands from the top down to a temple, side by side between the outline and the
+    hairline, so that both edges are smooth. Each edge is three points; they meet at the temple."""
+    if outer[0] == hairline[0]:
+        outer, hairline = outer[::-1], hairline[::-1]
+    rows = [[between([outer[k]], [hairline[k]], f)[0] for f in (0.1, 0.5, 0.9)] for k in range(3)]
+    return lock(1, strands, width, rows)
+
+
+def blob(front, root, middle, radius, width, strands, spread=90):
+    """A round bunch whose strands all start at `root`, so that whatever a cut leaves is still joined there."""
+    towards = math.atan2(middle[1] - root[1], middle[0] - root[0])
+    reach = max(radius - width / 2, 0)
+    ends = [(middle[0] + reach * math.cos(towards + t * math.radians(spread)),
+             middle[1] + reach * math.sin(towards + t * math.radians(spread))) for t in (-1, 0, 1)]
+    roots = [(root[0] - 8 * t * math.sin(towards), root[1] + 8 * t * math.cos(towards)) for t in (-1, 0, 1)]
+    return lock(front, strands, width, [roots, between(roots, ends), ends], True)
+
+
 def kofi():
     # Bumps on the same ring as in the drawing, and on the same places along the forehead.
     back = [(280 * math.cos(math.radians(a)), -80 + 275 * math.sin(math.radians(a))) for a in range(140, 401, 26)]
@@ -90,7 +113,23 @@ def juno():
     return {'head': [0, 0, 238, 250], 'width': 18, 'clips': {'star': [188, -175]}, 'locks': locks}
 
 
-for name, hair in (('kofi', kofi()), ('juno', juno())):
+def nell():
+    head = (0, 6, 232, 261)
+    locks = crop(head, 36, 2, 11, (200, 340))
+    clips = {}
+    for side, name in ((-1, 'tie-left'), (1, 'tie-right')):
+        root, middle = (side * 170, -222), (side * 238, -268)
+        puff = [blob(0, root, middle, 128, 150, 6, 60)]
+        puff += [blob(0, root, (middle[0] + 112 * math.cos(math.radians(a)), middle[1] + 112 * math.sin(math.radians(a))), 46, 68, 3)
+                 for a in range(0, 360, 36)]
+        locks += puff  # one width: the whole puff takes one colour, without rays
+        clips[name] = [side * 212, -250, 'back']
+    for s in (-1, 1):
+        locks.append(cap([(s * 228, -14), (s * 190, -218), (-s * 16, -278)], [(s * 228, -14), (s * 150, -158), (-s * 10, -216)], 11, 22))
+    return {'head': list(head), 'width': 18, 'clips': clips, 'locks': locks}
+
+
+for name, hair in (('kofi', kofi()), ('juno', juno()), ('nell', nell())):
     rows = ',\n'.join('    ' + json.dumps(l) for l in hair.pop('locks'))
     head = json.dumps(hair)[1:-1]
     (ROOT / 'data/visitors' / name / 'hair.json').write_text(f'{{{head},\n  "locks": [\n{rows}\n  ]}}\n')
