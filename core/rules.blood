@@ -7,7 +7,7 @@ priv fn empty() -> salon.State {
         api: 0, strands: 0, back: 0, stroke: 0, undo_count: 0, undo_next: 0, next_piece: 0, ticks: 0
         moving: 0, quiet: 0, changed: 0, pieces_alive: 0, width: 0.0f32, floor_y: 0.0f32
         head_x: 0.0f32, head_y: 0.0f32, head_rx: 0.0f32, head_ry: 0.0f32
-        serial: 0, undo_serial: [0u32; 24]
+        serial: 0, undo_serial: [0u32; 24], wide: [0.0f32; 400], round: [0u32; 400]
         look: look, before: look, first: look
         point: [salon.Point { x: 0.0f32, y: 0.0f32, px: 0.0f32, py: 0.0f32 }; 6400]
         rest: [salon.Vec2 { x: 0.0f32, y: 0.0f32 }; 6400]
@@ -383,4 +383,52 @@ test "the arriving hairstyle is the character's data" {
     assert further > 100
     wide.side_bend = 0.0f32
     assert salon.setup(mut s, wide) == salon.BAD_ARGUMENT
+}
+
+/// Two locks: one straight piece hanging behind, one coil in front, both outside the head.
+fn two_locks() -> [salon.Lock; 2] {
+    let back = salon.Lock { front: 0, strands: 6, width: 20.0f32, round: 0, curl: 0.0f32, p: [
+        salon.Vec2 { x: -210.0f32, y: -100.0f32 }, salon.Vec2 { x: -200.0f32, y: -100.0f32 }, salon.Vec2 { x: -190.0f32, y: -100.0f32 }
+        salon.Vec2 { x: -210.0f32, y: 0.0f32 }, salon.Vec2 { x: -200.0f32, y: 0.0f32 }, salon.Vec2 { x: -190.0f32, y: 0.0f32 }
+        salon.Vec2 { x: -210.0f32, y: 100.0f32 }, salon.Vec2 { x: -200.0f32, y: 100.0f32 }, salon.Vec2 { x: -190.0f32, y: 100.0f32 }
+    ] }
+    let front = salon.Lock { front: 1, strands: 4, width: 30.0f32, round: 1, curl: 0.7f32, p: [
+        salon.Vec2 { x: 180.0f32, y: -80.0f32 }, salon.Vec2 { x: 190.0f32, y: -80.0f32 }, salon.Vec2 { x: 200.0f32, y: -80.0f32 }
+        salon.Vec2 { x: 180.0f32, y: -40.0f32 }, salon.Vec2 { x: 190.0f32, y: -40.0f32 }, salon.Vec2 { x: 200.0f32, y: -40.0f32 }
+        salon.Vec2 { x: 180.0f32, y: 0.0f32 }, salon.Vec2 { x: 190.0f32, y: 0.0f32 }, salon.Vec2 { x: 200.0f32, y: 0.0f32 }
+    ] }
+    [front, back]
+}
+
+test "drawn hair rests where it was drawn, the layer behind first, coils too" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+    assert s.strands == 10 && s.back == 6
+    for _ in 0..600 { assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK }
+    assert s.moving == 0
+    assert (s.point[15].y - 100.0f32).abs() < 2.0f32
+    assert (s.point[6 * 16 + 15].y - 0.0f32).abs() < 2.0f32
+}
+
+test "drawn hair is cut and comes back with undo" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, -230.0f32, 0.0f32, -170.0f32, 0.0f32, 9.0f32, 1.0f32, 0) == salon.OK
+    assert salon.end(mut s) == salon.OK
+    assert s.look.length[0] < 8.0f32 && s.look.length[6] == 15.0f32
+    assert salon.undo(mut s) == salon.OK
+    assert s.look.length[0] == 15.0f32
+}
+
+test "a lock that makes no sense is refused" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    locks[0].strands = 401
+    assert salon.setup_locks(mut s, someone(), locks) == salon.BAD_ARGUMENT
+    locks[0].strands = 4
+    locks[1].width = 0.0f32
+    assert salon.setup_locks(mut s, someone(), locks) == salon.BAD_ARGUMENT
 }

@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 #include "salon.h"
 
 // The only file that calls the game core. Every call goes through run(), which tells a crash from a refusal.
@@ -17,6 +18,7 @@ public:
     bool usable() const { return usable_; } // false if the library and this program do not fit together
 
     Result setup(const salon_Character &c);
+    Result setup(const salon_Character &c, const std::vector<salon_Lock> &locks); // hair drawn as locks
     Result step(float x, float y, float radius, float dx, float dy);
     Result begin();
     Result apply(Tool tool, float x0, float y0, float x1, float y1, float radius, float amount, unsigned value);

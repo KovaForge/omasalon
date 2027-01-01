@@ -2,7 +2,7 @@
 
 Core::Core() : now_(std::make_unique<salon_State>()), good_(std::make_unique<salon_State>()) {
     salon_Limits l{};
-    usable_ = salon_limits(&l) == Ok && l.api == 4
+    usable_ = salon_limits(&l) == Ok && l.api == 5
         && l.strands * sizeof(float) == sizeof now_->look.length
         && l.strands * l.points * sizeof(salon_Point) == sizeof now_->point
         && l.pieces * sizeof(salon_Piece) == sizeof now_->piece
@@ -28,6 +28,9 @@ Core::Result Core::keep(Result r) {
 }
 
 Core::Result Core::setup(const salon_Character &c) { return keep(run([&] { return salon_setup(now_.get(), &c); })); }
+Core::Result Core::setup(const salon_Character &c, const std::vector<salon_Lock> &locks) {
+    return keep(run([&] { return salon_setup_locks(now_.get(), &c, locks.data(), locks.size()); }));
+}
 Core::Result Core::step(float x, float y, float radius, float dx, float dy) { return run([&] { return salon_step(now_.get(), x, y, radius, dx, dy); }); }
 Core::Result Core::begin() { return run([&] { return salon_begin(now_.get()); }); }
 Core::Result Core::apply(Tool t, float x0, float y0, float x1, float y1, float radius, float amount, unsigned value) {

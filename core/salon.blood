@@ -2,13 +2,14 @@
 /// The C interface is in api.blood.
 namespace salon
 
-pub const API: u32 = 4
+pub const API: u32 = 5
 
 pub const MAX_STRANDS: u64 = 400
 pub const POINTS: u64 = 16
 pub const MAX_POINTS: u64 = 6400 // MAX_STRANDS * POINTS
 pub const ROWS: u64 = 31
 pub const ROW_VERTS: u64 = 4
+const CAP: u64 = 6 // rows of a round end
 pub const PIECES: u64 = 192
 pub const PIECE_ROWS: u64 = 8
 pub const UNDO_STEPS: u64 = 24
@@ -48,6 +49,16 @@ pub struct Character {
     side_bend: f32, back_bend: f32, fringe_bend: f32 // how far down a strand has turned downwards, from above 0 to 1
 }
 
+/// A lock of a drawn hairstyle. `p` is three rows of three points: where the strands start, where they pass and
+/// where they end, each row from the left to the right. The strands of the lock lie between them.
+@repr(C) @derive(Copy)
+pub struct Lock {
+    front: u32, strands: u32
+    width: f32 // of one strand
+    round: u32 // 1: the ends are round, as of a coil. 0: cut straight, as of a bob
+    curl: f32
+    p: [Vec2; 9]
+}
 @repr(C) @derive(Copy)
 pub struct Point { x: f32, y: f32, px: f32, py: f32 }
 @repr(C) @derive(Copy)
@@ -76,6 +87,8 @@ pub struct State {
     width: f32, floor_y: f32
     head_x: f32, head_y: f32, head_rx: f32, head_ry: f32
     serial: u32, undo_serial: [u32; 24]
+    wide: [f32; 400] // 0 for a strand without a drawn lock: it is as wide as the character's hair and thins out
+    round: [u32; 400]
     look: Look
     before: Look
     first: Look
@@ -131,18 +144,21 @@ fn hang(c: Character, i: u64, is_back: bool, u: f32) -> (Vec2, Vec2, f32) {
     (root, end, c.side_bend)
 }
 
-/// Starts a character. Clears everything, undo too.
-pub fn setup(mut s: State, c: Character) -> i32 {
-    let n: u64 = c.back.to_u64() + c.front.to_u64()
-    if n == 0 || n > MAX_STRANDS || c.colour > 0xffffffu32 { return BAD_ARGUMENT }
-    for v in [c.head_x, c.head_y, c.floor_y] { if !sane(v) { return BAD_ARGUMENT } }
-    for v in [c.head_rx, c.head_ry, c.length, c.fringe, c.width] { if !sane(v) || v < 1.0f32 { return BAD_ARGUMENT } }
-    if !(c.curl >= 0.0f32 && c.curl <= 1.0f32) { return BAD_ARGUMENT }
-    for v in [c.parting, c.side_out, c.back_out] { if !(v >= 0.0f32 && v <= 3.0f32) { return BAD_ARGUMENT } }
-    for v in [c.side_bend, c.back_bend, c.fringe_bend] { if !(v >= 0.05f32 && v <= 1.0f32) { return BAD_ARGUMENT } }
+fn usable(c: Character) -> bool {
+    if c.colour > 0xffffffu32 { return false }
+    for v in [c.head_x, c.head_y, c.floor_y] { if !sane(v) { return false } }
+    for v in [c.head_rx, c.head_ry, c.length, c.fringe, c.width] { if !sane(v) || v < 1.0f32 { return false } }
+    if !(c.curl >= 0.0f32 && c.curl <= 1.0f32) { return false }
+    for v in [c.parting, c.side_out, c.back_out] { if !(v >= 0.0f32 && v <= 3.0f32) { return false } }
+    for v in [c.side_bend, c.back_bend, c.fringe_bend] { if !(v >= 0.05f32 && v <= 1.0f32) { return false } }
+    true
+}
+
+/// Forgets the last character. The strands are laid afterwards.
+fn clear(mut s: State, c: Character, n: u64, back: u64) {
     s.api = API
     s.strands = n.to_u32()
-    s.back = c.back
+    s.back = back.to_u32()
     s.stroke = 0
     s.undo_count = 0
     s.undo_next = 0
@@ -161,7 +177,18 @@ pub fn setup(mut s: State, c: Character) -> i32 {
     for i in 0..PIECES { s.piece[i].state = NONE }
     s.serial = 0
     for i in 0..UNDO_STEPS { s.undo_serial[i] = 0 }
-    for i in 0..MAX_STRANDS { s.look.length[i] = LONGEST }
+    for i in 0..MAX_STRANDS {
+        s.look.length[i] = LONGEST
+        s.wide[i] = 0.0f32
+        s.round[i] = 0
+    }
+}
+
+/// Starts a character. Clears everything, undo too.
+pub fn setup(mut s: State, c: Character) -> i32 {
+    let n: u64 = c.back.to_u64() + c.front.to_u64()
+    if n == 0 || n > MAX_STRANDS || !usable(c) { return BAD_ARGUMENT }
+    clear(mut s, c, n, c.back.to_u64())
     for i in 0..n {
         let is_back: bool = i < c.back.to_u64()
         let j: u64 = if is_back { i } else { i - c.back.to_u64() }
@@ -178,6 +205,68 @@ pub fn setup(mut s: State, c: Character) -> i32 {
             s.rest[i * POINTS + k] = Vec2 { x: at.x - last.x, y: at.y - last.y }
             s.look.style[i * POINTS + k] = Style { curl: c.curl, wet: 0.0f32, colour: c.colour }
             last = at
+        }
+    }
+    s.first = s.look
+    s.before = s.look
+    OK
+}
+
+/// The curve through three points: it starts at `a`, ends at `c`, and at a half it goes through `b`.
+fn through(a: Vec2, b: Vec2, c: Vec2, t: f32) -> Vec2 {
+    let wa: f32 = (1.0f32 - t) * (1.0f32 - 2.0f32 * t)
+    let wb: f32 = 4.0f32 * t * (1.0f32 - t)
+    let wc: f32 = t * (2.0f32 * t - 1.0f32)
+    Vec2 { x: a.x * wa + b.x * wb + c.x * wc, y: a.y * wa + b.y * wb + c.y * wc }
+}
+
+fn allowed(l: Lock) -> bool {
+    if l.front > 1 || l.round > 1 || l.strands == 0 || l.strands.to_u64() > MAX_STRANDS { return false }
+    if !(l.width >= 1.0f32 && l.width <= 200.0f32) || !(l.curl >= 0.0f32 && l.curl <= 1.0f32) { return false }
+    for k in 0u64..9u64 { if !sane(l.p[k].x) || !sane(l.p[k].y) { return false } }
+    true
+}
+
+/// Starts a character whose hair is drawn as locks. `back`, `front`, `curl` and the shape of `c` are not used.
+/// Clears everything, undo too.
+pub fn setup_locks(mut s: State, c: Character, locks: [Lock]) -> i32 {
+    if !usable(c) { return BAD_ARGUMENT }
+    let n: u64 = 0
+    let back: u64 = 0
+    for j in 0..locks.len() {
+        let l: Lock = locks[j]
+        if !allowed(l) { return BAD_ARGUMENT }
+        n += l.strands.to_u64()
+        if l.front == 0 { back += l.strands.to_u64() }
+        if n > MAX_STRANDS { return BAD_ARGUMENT }
+    }
+    if n == 0 { return BAD_ARGUMENT }
+    clear(mut s, c, n, back)
+    let i: u64 = 0
+    // The layer behind the head comes first.
+    for layer in 0u32..2u32 {
+        for j in 0..locks.len() {
+            let l: Lock = locks[j]
+            if l.front != layer { continue }
+            // A coil is shorter than its hair: lay it out so long that it comes to rest as drawn.
+            let stretch: f32 = 1.0f32 / (1.0f32 - 0.3f32 * l.curl)
+            for m in 0..l.strands.to_u64() {
+                let u: f32 = (m.to_f32() + 0.5f32) / l.strands.to_u64().to_f32()
+                let a: Vec2 = through(l.p[0], l.p[1], l.p[2], u)
+                let b: Vec2 = through(l.p[3], l.p[4], l.p[5], u)
+                let e: Vec2 = through(l.p[6], l.p[7], l.p[8], u)
+                let last = a
+                for k in 0..POINTS {
+                    let at: Vec2 = through(a, b, e, k.to_f32() / LONGEST)
+                    s.point[i * POINTS + k] = Point { x: at.x, y: at.y, px: at.x, py: at.y }
+                    s.rest[i * POINTS + k] = Vec2 { x: (at.x - last.x) * stretch, y: (at.y - last.y) * stretch }
+                    s.look.style[i * POINTS + k] = Style { curl: l.curl, wet: 0.0f32, colour: c.colour }
+                    last = at
+                }
+                s.wide[i] = l.width
+                s.round[i] = l.round
+                i += 1
+            }
         }
     }
     s.first = s.look
@@ -483,12 +572,15 @@ fn drop_piece(mut s: State, i: u64, from: f32, to: f32) {
     }
     for k in 0..PIECE_ROWS { shape[k] = Vec2 { x: shape[k].x - cx, y: shape[k].y - cy } }
     let a: f32 = from / long
+    let drawn: bool = s.wide[i] > 0.0f32
+    let thick: f32 = std.num.min(s.wide[i] * 0.3f32, 9.0f32)
     let at: u64 = s.next_piece.to_u64() % PIECES
     s.piece[at] = Piece {
         x: cx, y: cy
         vx: (h - 0.5f32) * 1.6f32, vy: 0.0f32
         spin: (h - 0.5f32) * 0.024f32, drop: hash(s.ticks, i + 500) * 50.0f32
-        head: s.width * 0.5f32 * (1.0f32 - 0.65f32 * a * a), tail: s.width * 0.175f32
+        head: if drawn { thick } else { s.width * 0.5f32 * (1.0f32 - 0.65f32 * a * a) }
+        tail: if drawn { thick } else { s.width * 0.175f32 }
         colour: s.look.style[o + std.num.min(from.to_u64() + 1, POINTS - 1)].colour
         state: FALLING, stroke: s.serial
         shape: shape
@@ -544,8 +636,12 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
         let long: f32 = s.look.length[i]
         let tone: f32 = (if layer == 0 { 0.66f32 } else { 0.86f32 }) + 0.20f32 * hash(7u32, i)
         let phase: f32 = hash(3u32, i)
+        let wide: f32 = s.wide[i]
+        let drawn: bool = wide > 0.0f32
+        // A round end takes the last rows: they go on past the tip as half a circle.
+        let tip: u64 = if s.round[i] == 1u32 { ROWS - 1 - CAP } else { ROWS - 1 }
         for r in 0..ROWS {
-            let t: f32 = r.to_f32() / 30.0f32
+            let t: f32 = std.num.min(r, tip).to_f32() / tip.to_f32()
             let q: f32 = t * long
             let k: u64 = std.num.min(q.to_u64(), POINTS - 2)
             let f: f32 = q - k.to_f32()
@@ -568,11 +664,22 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
             let nx: f32 = 0.0f32 - ty * inv
             let ny: f32 = tx * inv
             let curl: f32 = st[k].curl + (st[k + 1].curl - st[k].curl) * f
-            let sway: f32 = wave(q * 0.28f32 + phase) * curl * s.width * 1.5f32 * clamp(q, 0.0f32, 1.0f32)
-            let half: f32 = s.width * 0.5f32 * (1.0f32 - 0.65f32 * t * t)
+            let reach: f32 = if s.round[i] == 1u32 { 0.25f32 } else { 1.5f32 }
+            let sway: f32 = wave(q * 0.28f32 + phase) * curl * s.width * reach * clamp(q, 0.0f32, 1.0f32)
+            let half: f32 = if drawn { wide * 0.5f32 } else { s.width * 0.5f32 * (1.0f32 - 0.65f32 * t * t) }
+            let past: f32 = 0.0f32
+            if r > tip {
+                // Along a circle without the maths library: `a` goes to 1, across shrinks as the way along grows.
+                let a: f32 = (r - tip).to_f32() / CAP.to_f32()
+                past = half * a * (2.0f32 - a)
+                half = half * std.num.max(1.0f32 - a * a * (2.0f32 - a) * (2.0f32 - a), 0.0f32).sqrt()
+            }
             let colour: u32 = mix(st[k].colour, st[k + 1].colour, f)
             let lit: f32 = tone + 0.10f32 * wave(q * 0.14f32 + 0.25f32)
-            across(mut v, ((i - from) * ROWS + r) * ROW_VERTS, x + nx * sway, y + ny * sway, nx, ny, half, scale, shade(colour, lit + 0.10f32), shade(colour, lit - 0.06f32))
+            // Drawn hair is one flat colour, so that the strands read as one shape.
+            let light: u32 = if drawn { shade(colour, 1.0f32) } else { shade(colour, lit + 0.10f32) }
+            let dark: u32 = if drawn { light } else { shade(colour, lit - 0.06f32) }
+            across(mut v, ((i - from) * ROWS + r) * ROW_VERTS, x + nx * sway + ny * past, y + ny * sway - nx * past, nx, ny, half, scale, light, dark)
         }
     }
     OK
@@ -596,7 +703,10 @@ pub fn mesh_pieces(s: State, scale: f32, mut v: [Vertex]) -> i32 {
             let ty: f32 = after.y - before.y
             let inv: f32 = 1.0f32 / (tx * tx + ty * ty + 0.0001f32).sqrt()
             let t: f32 = r.to_f32() / 7.0f32
-            let half: f32 = p.head + (p.tail - p.head) * t
+            // A piece of a drawn lock is thick along all of itself, so it is rounded off at both ends.
+            let end: u64 = std.num.min(r, PIECE_ROWS - 1 - r)
+            let round: f32 = if p.head != p.tail || end > 1 { 1.0f32 } else if end == 0 { 0.4f32 } else { 0.85f32 }
+            let half: f32 = (p.head + (p.tail - p.head) * t) * round
             across(mut v, at + r * ROW_VERTS, p.x + p.shape[r].x, p.y + p.shape[r].y, 0.0f32 - ty * inv, tx * inv, half, scale, shade(p.colour, 1.0f32), shade(p.colour, 0.85f32))
         }
     }
