@@ -417,7 +417,8 @@ fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f3
             let w: f32 = 1.0f32 - d2 / r2
             let was: Style = s.look.style[o + k]
             if tool == COLOUR {
-                let now: u32 = dyed(was.colour, value, amount * w)
+                // Full strength over the inner part of the brush, so that one stroke already shows its colour.
+                let now: u32 = dyed(was.colour, value, amount * std.num.min(w * 2.0f32, 1.0f32))
                 if now != was.colour { s.look.style[o + k].colour = now; any = true }
             } else if tool == CURL {
                 let now: f32 = clamp(was.curl + amount * w, 0.0f32, 1.0f32)

@@ -69,6 +69,28 @@ private slots:
         QCOMPARE(total(), before);
         QVERIFY(!chair->canUndo());
     }
+    void oneStrokeOfPinkLooksPink() {
+        const QColor pink("#e27d93");
+        chair->setProperty("colour", pink);
+        chair->setProperty("tool", "colour");
+        auto near = [&] {
+            int n = 0;
+            for (unsigned i = 0; i < chair->core().state().strands * 16; i++) {
+                const unsigned c = chair->core().state().look.style[i].colour;
+                n += std::abs(int(c >> 16 & 0xff) - pink.red()) < 40 && std::abs(int(c >> 8 & 0xff) - pink.green()) < 40;
+            }
+            return n;
+        };
+        QCOMPARE(near(), 0);
+        QTest::touchEvent(&w, screen).press(1, QPoint(330, 130));
+        for (int x = 334; x <= 470; x += 4) { // one ordinary stroke of about half a second over the head
+            QTest::qWait(16);
+            QTest::touchEvent(&w, screen).move(1, QPoint(x, 130));
+        }
+        QTest::touchEvent(&w, screen).release(1, QPoint(470, 130));
+        qInfo("points that look pink after one stroke: %d", near());
+        QVERIFY(near() > 150);
+    }
     void aBrushHeldStillGoesOnWorking() {
         chair->setProperty("colour", QColor("#4f9fd6"));
         chair->setProperty("tool", "colour");

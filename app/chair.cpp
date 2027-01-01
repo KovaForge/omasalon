@@ -6,7 +6,7 @@
 static constexpr double Step = 1.0 / 60;
 static constexpr float CutRadius = 9, BrushRadius = 34, PushRadius = 46;
 // How much a brush does in one step of 1/60 second, in its middle. Holding it still goes on working.
-static constexpr float ColourStep = 0.2f, CurlStep = 0.05f, GrowStep = 0.5f;
+static constexpr float ColourStep = 0.5f, CurlStep = 0.05f, GrowStep = 0.5f;
 
 Chair::Chair(QQuickItem *parent) : QQuickItem(parent) {
     setAcceptTouchEvents(true);
