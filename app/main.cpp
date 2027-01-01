@@ -43,7 +43,10 @@ static bool lightSetting() {
 static int warnings = 0;
 static QtMessageHandler before = nullptr;
 static void count(QtMsgType type, const QMessageLogContext &c, const QString &m) {
-    if (type != QtDebugMsg && type != QtInfoMsg)
+    // Not what the desktop says about itself, and none of it the game's: its portal turns Qt away when the game is
+    // not installed (qt.qpa.services), and the theme plugin qtengine finds no settings of its own.
+    const bool desktops = !qstrcmp(c.category, "qt.qpa.services") || !qstrncmp(c.category, "qtengine.", 9);
+    if (type != QtDebugMsg && type != QtInfoMsg && !desktops)
         warnings++;
     before(type, c, m);
 }
