@@ -6,6 +6,7 @@ priv fn empty() -> salon.State {
     salon.State {
         api: 0, strands: 0, back: 0, stroke: 0, undo_count: 0, undo_next: 0, next_piece: 0, ticks: 0
         moving: 0, quiet: 0, changed: 0, pieces_alive: 0, width: 0.0f32, floor_y: 0.0f32
+        head_x: 0.0f32, head_y: 0.0f32, head_rx: 0.0f32, head_ry: 0.0f32
         serial: 0, undo_serial: [0u32; 24]
         look: look, before: look, first: look
         point: [salon.Point { x: 0.0f32, y: 0.0f32, px: 0.0f32, py: 0.0f32 }; 6400]
@@ -317,4 +318,51 @@ test "a brush refuses a wrong amount" {
     assert salon.begin(mut s) == salon.OK
     assert salon.apply(mut s, salon.COLOUR, 0.0f32, 0.0f32, 1.0f32, 1.0f32, 10.0f32, -0.5f32, BLUE) == salon.BAD_ARGUMENT
     assert salon.apply(mut s, salon.GROW, 0.0f32, 0.0f32, 1.0f32, 1.0f32, 10.0f32, -0.5f32, 0) == salon.BAD_ARGUMENT
+}
+
+/// someone()'s head is an ellipse of 165 by 200 around (380, 370).
+priv fn behind_the_face(p: salon.Point) -> bool {
+    let x: f32 = (p.x - 380.0f32) / 165.0f32
+    let y: f32 = (p.y - 370.0f32) / 200.0f32
+    x * x + y * y < 0.9f32
+}
+
+test "trimming the fringe leaves the hair behind the head alone" {
+    let s = start()
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, 300.0f32, 240.0f32, 460.0f32, 240.0f32, 14.0f32, 1.0f32, 0) == salon.OK
+    assert salon.end(mut s) == salon.OK
+    let front: u32 = 0
+    for i in 0..300u64 {
+        if s.look.length[i] < s.first.length[i] {
+            assert i >= 120
+            front += 1
+        }
+    }
+    assert front > 20
+}
+
+test "colour and curl do not reach hair behind the face" {
+    let s = start()
+    let before = s.look
+    for tool in [salon.COLOUR, salon.CURL] {
+        assert salon.begin(mut s) == salon.OK
+        assert salon.apply(mut s, tool, 300.0f32, 300.0f32, 460.0f32, 420.0f32, 60.0f32, 1.0f32, BLUE) == salon.OK
+        assert salon.end(mut s) == salon.OK
+    }
+    for i in 0..1920u64 {
+        if behind_the_face(s.point[i]) {
+            assert s.look.style[i].colour == before.style[i].colour
+            assert s.look.style[i].curl == before.style[i].curl
+        }
+    }
+}
+
+test "hair behind the head is reachable beside the neck" {
+    let s = start()
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, 150.0f32, 600.0f32, 280.0f32, 600.0f32, 14.0f32, 1.0f32, 0) == salon.OK
+    let back: u32 = 0
+    for i in 0..120u64 { if s.look.length[i] < s.first.length[i] { back += 1 } }
+    assert back > 5
 }

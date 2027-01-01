@@ -2,7 +2,7 @@
 /// The C interface is in api.blood.
 namespace salon
 
-pub const API: u32 = 2
+pub const API: u32 = 3
 
 pub const MAX_STRANDS: u64 = 400
 pub const POINTS: u64 = 16
@@ -71,6 +71,7 @@ pub struct State {
     undo_count: u32, undo_next: u32, next_piece: u32, ticks: u32
     moving: u32, quiet: u32, changed: u32, pieces_alive: u32
     width: f32, floor_y: f32
+    head_x: f32, head_y: f32, head_rx: f32, head_ry: f32
     serial: u32, undo_serial: [u32; 24]
     look: Look
     before: Look
@@ -148,6 +149,10 @@ pub fn setup(mut s: State, c: Character) -> i32 {
     s.pieces_alive = 0
     s.width = c.width
     s.floor_y = c.floor_y
+    s.head_x = c.head_x
+    s.head_y = c.head_y
+    s.head_rx = c.head_rx
+    s.head_ry = c.head_ry
     for i in 0..PIECES { s.piece[i].state = NONE }
     s.serial = 0
     for i in 0..UNDO_STEPS { s.undo_serial[i] = 0 }
@@ -385,6 +390,14 @@ fn dyed(from: u32, to: u32, f: f32) -> u32 {
     (r << 16u32) | (g << 8u32) | b
 }
 
+/// Hair of the back layer that the face covers. No tool reaches it: what a child cannot see stays as it is.
+fn hidden(s: State, strand: u64, p: Vec2) -> bool {
+    if strand >= s.back.to_u64() { return false }
+    let x: f32 = (p.x - s.head_x) / s.head_rx
+    let y: f32 = (p.y - s.head_y) / s.head_ry
+    x * x + y * y < 1.0f32
+}
+
 /// Colour, curl and grow-back: they change the hair inside a soft brush, strongest in its middle.
 fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32, amount: f32, value: u32) -> i32 {
     if amount == 0.0f32 { return NOTHING }
@@ -399,7 +412,7 @@ fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f3
             if k.to_f32() >= long + 1.0f32 { break }
             let p: Vec2 = along(s, o, std.num.min(k.to_f32(), long))
             let d2: f32 = distance2(p.x, p.y, x0, y0, x1, y1)
-            if d2 >= r2 { continue }
+            if d2 >= r2 || hidden(s, i, p) { continue }
             touched = true
             let w: f32 = 1.0f32 - d2 / r2
             let was: Style = s.look.style[o + k]
@@ -430,7 +443,7 @@ fn cut(mut s: State, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32) -> i32 {
         let q: f32 = SHORTEST
         while q < long {
             let p: Vec2 = along(s, o, q)
-            if distance2(p.x, p.y, x0, y0, x1, y1) < r2 { break }
+            if distance2(p.x, p.y, x0, y0, x1, y1) < r2 && !hidden(s, i, p) { break }
             q += 0.25f32
         }
         if q + 0.05f32 >= long { continue }

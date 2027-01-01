@@ -77,7 +77,7 @@ int main() {
     std::printf("step p50 %.3f p95 %.3f ms, mesh p50 %.3f p95 %.3f ms, state %zu KB, checksum %016llx\n",
                 sim[300], sim[570], draw[300], draw[570], sizeof(salon_State) / 1024, (unsigned long long)h);
     // The same on x86_64 and aarch64. A change of the hair rules changes it: check both, then put the new one here.
-    const uint64_t want = 0x626067be5932c6b4ull;
+    const uint64_t want = 0x75a388ab2802b3ceull;
     if (h != want) { std::printf("FAILED: checksum is not %016llx\n", (unsigned long long)want); failed++; }
     return failed != 0;
 }
