@@ -49,6 +49,35 @@ class Head:
         ends = [add(to, [(i - 1) * spread, (1 - i) * spread * 0.5, 0]) for i in range(3)]
         self.lock(strands, width, line, passes, ends)
 
+    def sphere(self, theta, phi):
+        """The place (theta, phi) as a direction, before the head's own width, height and depth."""
+        t, p = math.radians(theta), math.radians(phi)
+        return [math.sin(t) * math.sin(p), math.cos(t), math.sin(t) * math.cos(p)]
+
+    def comb(self, count, strands, width, loop, to, far=1.05, spread=7):
+        """Hair combed from a closed-in part of the scalp to one place, along the curve of the head. `loop` is the
+        hairline and parting around that part (theta, phi). All locks run towards the same place, so none crosses
+        another; each lies a little above or below its neighbours, so that they do not cut into each other."""
+        places = [self.sphere(t, p) for t, p in loop]
+        steps = [math.dist(a, b) for a, b in zip(places, places[1:])]
+        goal = unit([to[i] / self.r[i] for i in range(3)])
+
+        def along(share):
+            left = share * sum(steps)
+            for a, b, step in zip(places, places[1:], steps):
+                if left <= step:
+                    return unit(add(a, add(b, a, -1), left / step))
+                left -= step
+            return places[-1]
+
+        for n in range(count):
+            line = [along(max(0.0, min(1.0, (n + k) / count))) for k in (-0.08, 0.5, 1.08)]
+            high = far + 0.01 * (n % 2)
+            shape = lambda v, f: [v[i] * self.r[i] * f for i in range(3)]
+            self.lock(strands, width, [shape(a, high - 0.01) for a in line],
+                      [shape(unit(add(a, goal, 1.0)), high + 0.008) for a in line],
+                      [add(to, [(i - 1) * spread, (1 - i) * spread * 0.5, 0]) for i in range(3)])
+
     def ball(self, middle, radius, axis, parts, strands, width, curl=0.0):
         """A round puff or bun: strands from pole to pole, all around."""
         u = unit(axis)
@@ -88,15 +117,15 @@ class Head:
 def nell(h):
     for s in (-1, 1):
         tie = [s * 86, 103, -6]
-        means = [(40, 50), (62, 92), (78, 122), (80, 150)]
-        # Where the combed hair begins, a little inside the hairline: theta, phi.
-        edge = [(30, 4), (38, 38), (52, 54), (72, 60), (88, 72), (96, 104), (104, 130), (110, 156), (112, 180)]
-        for k, mean in enumerate(means):
-            line = [h.at(t, s * p, 1.045) for t, p in edge[2 * k:2 * k + 3]]
-            h.gather(13, 20, line, h.at(mean[0], s * mean[1], 1.07), tie)
-        h.band(20, 19, [(34, -17 * s), (62, 54 * s), (102, 74 * s)])
-        h.band(18, 19, [(92, 68 * s), (116, 122 * s), (124, 184 * s)])
-        h.band(12, 19, [(34, 4 * s), (46, 66 * s), (42, 92 * s)], 10, 1.12)
+        # Around one half: down the hairline from the parting to the neck, and back over the top along the parting.
+        loop = [(28, 2), (38, 38), (52, 54), (72, 60), (88, 72), (96, 104), (104, 130), (110, 156), (112, 178),
+                (80, 178), (40, 178), (0, 0), (28, 2)]
+        h.comb(8, 10, 24, [(t, s * p) for t, p in loop], tie)
+        h.band(16, 18, [(34, 5 * s), (50, 48 * s), (80, 68 * s)], 10)
+        for p in (20, 44):  # a few strands across the front, from the hairline back
+            h.lock(3, 8, [h.at(35 + p / 5, s * (p + k), 1.085) for k in (-4, 0, 4)],
+                   [h.at(25 + p / 4, s * (p + 16 + k), 1.11) for k in (-4, 0, 4)],
+                   [h.at(30 + p / 3, s * (p + 40 + k), 1.085) for k in (-4, 0, 4)])
         h.ball([s * 118, 136, -8], 43, [s * 0.72, 0.7, 0], 6, 9, 24, 0.35)
     h.cap(14, 8, brow=(26, 30, 44))
 
@@ -216,22 +245,17 @@ def sami(h):
 
 def ruth(h):
     bun = [108, -86, -56]
+    # Two halves, parted at the front: the left is combed back to the middle of the neck, and the right half, which
+    # lies over the ends of the left, into the bun.
+    side = [(28, 6), (40, 42), (54, 56), (72, 60), (88, 68), (96, 104), (104, 128), (110, 154), (112, 180)]
+    h.comb(6, 14, 28, [(t, -p) for t, p in side] + [(80, -180), (40, -180), (0, 0), (28, -2)], h.at(104, 186, 1.03), 1.045)
+    h.comb(7, 14, 28, side[:-1] + [(112, 190), (80, 188), (40, 188), (0, 0), (28, 2)], bun, 1.06, 9)
     for s in (-1, 1):
-        # Where the combed hair begins, a little inside the hairline.
-        edge = [(28, 14), (40, 42), (54, 56), (72, 60), (88, 68), (96, 104), (104, 128), (110, 154), (112, 180)]
-        for k in range(4):
-            line = [h.at(t, s * p, 1.045) for t, p in edge[2 * k:2 * k + 3]]
-            if s > 0:
-                through = h.at(*[(50, 66), (78, 94), (94, 124), (106, 152)][k], 1.075)
-                h.gather(16, 22, line, through, bun, 9)
-            else:
-                through = h.at([56, 80, 96, 108][k], -[80, 104, 130, 156][k], 1.075)
-                h.gather(16, 22, line, through, h.at([90, 96, 104, 110][k], 165, 1.08), 10)
-        h.band(20, 20, [(32, -2 if s > 0 else 15), (60, 56 * s), (100, 76 * s)])
-        h.band(16, 20, [(90, 70 * s), (116, 124 * s), (124, 184 * s)])
-    # From the back of the head to the bun.
-    h.gather(22, 22, [h.at(t, p, 1.04) for t, p in ((12, -90), (14, 180), (12, 90))], h.at(70, 165, 1.09), bun, 9)
-    h.gather(20, 22, [h.at(t, -158, 1.04) for t in (60, 88, 108)], h.at(98, 178, 1.09), bun, 9)
+        h.band(18, 17, [(33, 2 * s), (56, 50 * s), (86, 72 * s)], 14, 1.06)
+    for p in (-50, -24, 22, 48):  # a few strands across the front, from the hairline back
+        h.lock(4, 8, [h.at(34 + abs(p) / 5, p + k, 1.085) for k in (-4, 0, 4)],
+               [h.at(24 + abs(p) / 4, p + 20 + k, 1.11) for k in (-4, 0, 4)],
+               [h.at(34 + abs(p) / 4, p + 46 + k, 1.085) for k in (-4, 0, 4)])
     h.cap(12, 10, brow=(24, 30, 42))
     h.ball(bun, 40, [0.5, -0.2, 1], 7, 11, 18)
 
