@@ -124,6 +124,7 @@ Window {
             anchors.fill: parent
             chair: chair
             folder: window.visitorFolder
+            jars: window.layout.stations.filter(s => s.do === "colour")
             // Walking in and out, to the left, with a small hop at every step.
             away: window.gone * window.layout.away / chair.zoom
             happy: window.delighted || window.cheering

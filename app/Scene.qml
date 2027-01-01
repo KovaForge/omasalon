@@ -14,6 +14,7 @@ Item {
     property bool happy: false
     property point gaze        // where the eyes go, in stage points from the face; else to the tool
     property bool gazing: false
+    property var jars: []      // the stations with a colour: where the jars stand, in the points of the chair
 
     readonly property var about: chair.character
     readonly property url models: folder.toString().replace(/\/visitors\/([^\/]*)$/, "/models/$1")
@@ -137,6 +138,32 @@ Item {
             model: view.salon.filter(p => p.group === "room")
             Part { required property var modelData; about: modelData }
         }
+        // The jars of colour stand on the plane through the middle of the head, each over its place to tap.
+        Repeater3D {
+            model: view.jars
+            Node {
+                id: jar
+                required property var modelData
+                readonly property bool chosen: view.chair.tool === "colour" && Qt.colorEqual(modelData.colour, view.chair.colour)
+                readonly property real far: modelData.size * (chosen ? 1.12 : 1) / 74 / view.chair.zoom // 74: a jar's height
+                position: view.onPlane(modelData.x + modelData.size / 2, modelData.y + modelData.size + (chosen ? -6 : 2), 0)
+                scale: Qt.vector3d(far, far, far)
+                Repeater3D {
+                    model: view.salon.filter(p => p.group === "jar")
+                    Part {
+                        required property var modelData
+                        about: modelData.name === "jar-paint" ? Object.assign({}, modelData, {"colour": jar.modelData.colour}) : modelData
+                    }
+                }
+            }
+        }
+    }
+
+    // A point of the window at the depth z of the salon.
+    function onPlane(x: real, y: real, z: real): vector3d {
+        const eye = chair.eye, k = (eye.z - z) / eye.z
+        const px = (x - chair.origin.x) / chair.zoom, py = (chair.origin.y - y) / chair.zoom
+        return Qt.vector3d(eye.x + (px - eye.x) * k, eye.y + (py - eye.y) * k, z)
     }
 
     View3D {
@@ -150,6 +177,25 @@ Item {
             Repeater3D {
                 model: view.salon.filter(p => p.group === "turn")
                 Part { required property var modelData; about: modelData }
+            }
+        }
+
+        // The tool in hand, where the finger is, a little in front of the head.
+        Node {
+            id: hand
+            readonly property string name: view.chair.tool === "colour" ? "jar" : "tool-" + view.chair.tool
+            readonly property real near: 170
+            visible: view.chair.busy
+            position: view.onPlane(view.chair.origin.x + view.chair.at.x * view.chair.zoom,
+                                   view.chair.origin.y + view.chair.at.y * view.chair.zoom, near)
+            Repeater3D {
+                model: view.salon.filter(p => hand.name === "jar" ? p.group === "jar" : p.name === hand.name)
+                Part {
+                    required property var modelData
+                    about: modelData.name === "jar-paint" ? Object.assign({}, modelData, {"colour": view.chair.colour.toString()}) : modelData
+                    // A jar is tipped over the hair; the other tools are shaped to be held as they are.
+                    eulerRotation.z: hand.name === "jar" ? 125 : 0
+                }
             }
         }
 
