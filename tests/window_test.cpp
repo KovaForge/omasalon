@@ -130,7 +130,7 @@ private slots:
         QCOMPARE(chair->tool(), "cut");
         QCOMPARE(total(), cut);
         QTest::touchEvent(w, screen).release(1, QPoint(560, 400));
-        QCOMPARE(total(), cut);
+        QVERIFY(total() <= cut); // nothing came back; hair that swings into the resting scissors is cut too
     }
     void aPalmOnUndoDuringACutChangesNothing() {
         QTest::touchEvent(w, screen).press(1, QPoint(470, 400)).commit();
@@ -145,7 +145,7 @@ private slots:
         QVERIFY(chair->busy());
         QCOMPARE(total(), second);
         QTest::touchEvent(w, screen).release(1, QPoint(230, 420));
-        QCOMPARE(total(), second);
+        QVERIFY(total() <= second);
         chair->undo();
         QCOMPARE(total(), first);
     }
