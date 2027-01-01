@@ -117,5 +117,27 @@ priv fn beard(w: Who, k: Skin) -> Mesh {
     let forms: Vec<Form> = [jaw, chin]
     forms.push(shave(-60.0f32, 56.0f32, 19.0f32, hair))
     forms.push(hollow(v(0.0f32, -72.0f32, front(k.shape, 0.0f32, -72.0f32) + 4.0f32), v(41.0f32, 20.0f32, 46.0f32), 4.0f32, hair))
-    skin(forms, v(0.0f32 - w.head.x - 20.0f32, 0.0f32 - w.head.y - 48.0f32, -22.0f32), v(w.head.x + 20.0f32, 0.0f32, w.head.z + 30.0f32), 4.5f32)
+    let m = skin(forms, v(0.0f32 - w.head.x - 20.0f32, 0.0f32 - w.head.y - 48.0f32, -22.0f32), v(w.head.x + 20.0f32, 0.0f32, w.head.z + 30.0f32), 4.5f32)
+    // Cut out what the head hides first, so that every triangle that is left is spent on what shows.
+    thinned(outside(m, k.shape, 3.0f32), 4000)
+}
+
+/// `m` without the triangles that lie wholly deeper than `deep` inside `shape`, where nobody can see them.
+priv fn outside(m: Mesh, shape: Vec<Form>, deep: f32) -> Mesh {
+    let out = Mesh.new()
+    let moved: Vec<u32> = Vec.filled<u32>(m.pos.len(), 0xffffffffu32)
+    let hidden: Vec<bool> = []
+    for i in 0..m.pos.len() {
+        let (d, _) = field(shape, m.pos[i])
+        hidden.push(d < 0.0f32 - deep)
+    }
+    for t in 0..m.idx.len() / 3 {
+        if hidden[m.idx[3 * t].to_u64()] && hidden[m.idx[3 * t + 1].to_u64()] && hidden[m.idx[3 * t + 2].to_u64()] { continue }
+        for c in 0..3u64 {
+            let i = m.idx[3 * t + c].to_u64()
+            if moved[i] == 0xffffffffu32 { moved[i] = out.point(m.pos[i], m.col[i]) }
+            out.idx.push(moved[i])
+        }
+    }
+    out
 }

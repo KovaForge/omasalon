@@ -2,12 +2,12 @@
 # and the game core that it built from the same commit.
 pkgname=omasalon
 _commit=COMMIT
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='A calm hair salon game for children'
 arch=('aarch64' 'x86_64')
 url='https://github.com/kovaforge-games/g010-omasalon'
-license=('LicenseRef-none-yet')
+license=('GPL-3.0-only')
 depends=('qt6-base' 'qt6-declarative' 'qt6-quick3d' 'qt6-svg' 'libpipewire' 'zxing-cpp' 'hicolor-icon-theme')
 makedepends=('cmake' 'ninja' 'qt6-shadertools')
 options=('!debug')
@@ -29,4 +29,5 @@ check() {
 
 package() {
     DESTDIR="${pkgdir}" cmake --install build
+    install -Dm644 "omasalon-${_commit}/LICENSE" "${pkgdir}/usr/share/licenses/omasalon/LICENSE"
 }

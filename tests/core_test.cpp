@@ -86,6 +86,32 @@ int main() {
     for (auto &m : v) for (auto &p : m) finite = finite && std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
     CHECK(finite);
 
+    // Round ends: a coil takes one colour from its strands, which the straight cut above never asks for. At rest,
+    // dyed and cut.
+    {
+        std::vector<salon_Lock> round = hairdo();
+        for (salon_Lock &l : round) l.round = 1;
+        Core r;
+        CHECK(r.setup(who, round) == Core::Ok);
+        std::vector<salon_Vertex> m(r.vertices(false));
+        uint64_t k = 1469598103934665603ull;
+        const auto add = [&] {
+            CHECK(r.mesh(false, m.data(), m.size()) == Core::Ok);
+            k = sum(m.data(), m.size() * sizeof m[0], k);
+        };
+        add();
+        CHECK(r.begin() == Core::Ok);
+        CHECK(r.apply(Core::Colour, touch(-130, 20, 0, 110, 34), 0.5f, 0x4f9fd6) == Core::Ok);
+        CHECK(r.end() == Core::Ok);
+        add();
+        CHECK(r.begin() == Core::Ok);
+        CHECK(r.apply(Core::Cut, touch(-170, -40, 170, -40, 9), 1, 0) == Core::Ok);
+        CHECK(r.end() == Core::Ok);
+        add();
+        std::printf("round checksum %016llx\n", (unsigned long long)k);
+        CHECK(k == 0xbfd99cb5fab48e3bull);
+    }
+
     // A crash must look like a crash, and the look must be the last good one afterwards.
     const float length = c.state().look.length[0];
     CHECK(c.crashForTest() == Core::Crashed);
