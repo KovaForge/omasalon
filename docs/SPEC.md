@@ -1,6 +1,6 @@
 # Functional specification
 
-Source: a functional summary that the owner supplied on 1 January 2027. It was written from public store pages. On the same day the owner also supplied six screenshots, which the project lead turned into the functional notes in this file. The pictures themselves are not shared with the people who design and build. This file is the only description of that game that they may use.
+Source: a functional summary that the owner supplied on 1 January 2027. It was written from public store pages. On the same day the owner also supplied six screenshots of it on a phone, which the project lead turned into the functional notes in this file. The pictures themselves are not shared with the people who design and build. This file is the only description of that game that they may use.
 
 ## What it is
 A calm makeover game for young children. Choose a character, wash, cut, style and colour their hair, add make-up and accessories, and take a photo. The heart of it is hair that reacts to touch. There is no timer, no score and no way to lose.
@@ -64,6 +64,7 @@ These are the reasons to play this game and not another one. A feature that weak
 
 ## First class on Omarchy
 - A normal package, `omasalon`, for aarch64 and x86_64, with an icon on the iPad's home screen and in the launcher of other Omarchy computers.
+- **Designed for the iPad, not an enlarged phone game.** The screen is 4:3, 1080 x 810 logical pixels on its side and 810 x 1080 upright. On its side the character stands in the middle or to one side with room for big hair, and the tools use the free width beside them, within reach of the hands that hold the iPad. Upright, the tools go below.
 - Full screen, landscape first, and correct after turning the device. Finger, Apple Pencil and mouse all work.
 - It stops drawing and simulating when it is hidden or the iPad sleeps, and comes back to the same look.
 - Sound goes through the system's volume, and mute works.
