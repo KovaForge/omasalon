@@ -168,7 +168,15 @@ def kofi(h):
         passes = [add(add(h.at(theta, phi, 1.27), side, 13), other, k * 13) for k in (-1, 0, 1)]
         ends = [add(add(h.at(theta, phi, 1.22), side, 27), other, k * 7) for k in (-1, 0, 1)]
         tufts = BUDGET - UNDER
-        h.lock(tufts // len(spots) + (n < tufts % len(spots)), 25, starts, passes, ends, 2, 0.6)
+        many = tufts // len(spots) + (n < tufts % len(spots))
+        if math.cos(math.radians(phi)) < -0.2:
+            many = tufts // len(spots)  # behind, where the curls lie thick, the third strand goes to the sides
+        h.lock(many, 25, starts, passes, ends, 2, 0.6)
+    spare = BUDGET - UNDER - sum(l["strands"] for l in h.locks)
+    for n, s in enumerate((-1, 1)):  # close to the head above the ears, so that no skin shows between the curls
+        row = [s * p for p in (72, 96, 122)]
+        h.lock(spare // 2 + (n < spare % 2), 39, [h.at(40, p, 1.02) for p in row],
+               [h.at(66, p, 1.09) for p in row], [h.at(t, p, 1.03) for t, p in zip((88, 93, 104), row)], 2, 0.25)
     for k in range(4):
         row = [105 + 150 / 4 * (k + i / 2) for i in range(3)]
         h.lock(UNDER // 4, 34, [h.at(50, p) for p in row], [h.at(84, p, 1.12) for p in row],
@@ -196,6 +204,10 @@ def ada(h):
     h.gather(14, 22, line([(16, 70), (28, 100), (42, 130)]), h.at(68, 125, 1.1), nape, 8)
     h.gather(12, 22, line([(84, 74), (98, 106), (110, 140)]), h.at(100, 122, 1.1), nape, 8)
     h.cap(11, 6, brow=(24, 28, 40))
+    # Under the temple on the braid's side, where the swept and the gathered locks part.
+    row = (70, 93, 116)
+    h.lock(11, 30, [h.at(18, p, 1.012) for p in row], [h.at(56, p, 1.018) for p in row],
+           [h.at(t, p, 1.015) for t, p in zip((84, 90, 96), row)])
     # The braid: every lock runs from the nape down the braid and ends in a slant, from the left and from the
     # right in turn. What is cut high up takes all that is below it along.
     spine = [(-30, 106, -30), (-41, 130, 16), (-80, 147, 22), (-124, 156, 24), (-166, 161, 24), (-206, 165, 24),
