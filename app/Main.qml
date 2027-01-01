@@ -58,7 +58,8 @@ Window {
     SequentialAnimation {
         id: goodbye
         ScriptAction { script: { window.mirror = true; if (window.voice) window.voice.look() } }
-        PauseAnimation { duration: 700 * window.pace }
+        // Whoever was turned round looks into the mirror too.
+        NumberAnimation { target: chair; property: "yaw"; to: 0; duration: 700 * window.pace; easing.type: Easing.InOutSine }
         ScriptAction { script: window.delighted = true }
         PauseAnimation { duration: 1100 * window.pace }
         ScriptAction { script: window.mirror = false }
@@ -130,6 +131,7 @@ Window {
             jars: window.layout.stations.filter(s => s.do === "colour")
             // Walking in and out, to the left, with a small hop at every step.
             away: window.gone * window.layout.away / chair.zoom
+            hop: Math.abs(Math.sin(window.gone * 5 * Math.PI)) * 14
             happy: window.delighted || window.cheering
             gazing: window.phase === "goodbye"
             gaze: Qt.point((window.layout.mirror[0] - chair.origin.x) / chair.zoom, (window.layout.mirror[1] - chair.origin.y) / chair.zoom)

@@ -2,7 +2,7 @@
 
 The skeleton is built and has not run on an iPad. Empty rows are not looked at yet. This checklist follows version 0.1 of the [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec).
 
-- **App and version:** OmaSalon 0.0.9, the hair tools with sound, visits one after another, wishes in pictures, and optional AI voices
+- **App and version:** OmaSalon 0.1.0, in 3D: the hair tools with sound, visits one after another, wishes in pictures, and optional AI voices
 - **Devices it was used on:** none. An x86_64 computer, and aarch64 under emulation
 - **Omarchy A version:**
 - **Not tested:** anything on an iPad: speed, memory, touch, rotation, sleep
@@ -88,7 +88,7 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 | PF4 | **Must** draw only when something changes, and stop timers and animations when nothing does | yes | 0 pictures at rest, docs/MEASURING.md |
 | PF5 | **Must** stop drawing, simulating and using devices while the window is hidden, and prove it with a counter in the log | not yet | the clock runs only with pictures. Not checked under labwc |
 | PF6 | **Must** avoid copying full pictures | yes | no pictures are copied with a graphics chip |
-| PF7 | **Must** limit memory on purpose, including undo and caches, and say in the README how much the app uses | yes | the core is 2.2 MB with 24 undo steps |
+| PF7 | **Must** limit memory on purpose, including undo and caches, and say in the README how much the app uses | yes | the core is 5.2 MB with 24 undo steps |
 | PF8 | **Must** measure on the device, before and after a change, idle and in use | no | not measured on the device yet |
 
 ## Graphics
@@ -96,7 +96,7 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 | No. | Rule | Met | Proof |
 |---|---|---|---|
 | GR1 | **Must** draw through Qt's own graphics layer and not call OpenGL or Vulkan directly | yes |  |
-| GR2 | **Must** start and stay usable when the graphics chip is not available and Qt draws on the processor | yes | the window tests draw on the processor |
+| GR2 | **Must** start and stay usable when the graphics chip is not available and Qt draws on the processor | partly | with Mesa's drawing on the processor, as in the tests `faces` and `window_*`. With Qt Quick's own software backend the 3D salon stays empty |
 | GR3 | **Must not** set `QT_QUICK_BACKEND` or other graphics settings in the launcher entry of a packaged app | yes |  |
 | GR4 | **Must not** rely on a depth or stencil buffer | yes |  |
 | GR5 | **Should** keep effects simple: few full-screen layers, little blur, small textures | yes |  |

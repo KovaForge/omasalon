@@ -109,13 +109,13 @@ if(BUILD_TESTING)
       add_test(NAME window_${shape}
         COMMAND ${XVFB_RUN} -a -s "-screen 0 1600x1200x24" $<TARGET_FILE:omasalon>
           --data ${CMAKE_SOURCE_DIR}/data --demo 2 --shape ${shape} --shot ${CMAKE_BINARY_DIR}/${shape}.png)
-      set_tests_properties(window_${shape} PROPERTIES TIMEOUT 120
+      set_tests_properties(window_${shape} PROPERTIES TIMEOUT 120 RESOURCE_LOCK xvfb # two that start together can take the same screen
         ENVIRONMENT "QT_QPA_PLATFORM=xcb;WAYLAND_DISPLAY=;DBUS_SESSION_BUS_ADDRESS=disabled:")
     endforeach()
     # The faces as they are drawn: surprise, delight and blink held, and the picture looked at.
     add_test(NAME faces
       COMMAND ${XVFB_RUN} -a -s "-screen 0 1600x1200x24" $<TARGET_FILE:window_test> everyFaceKeepsItsHeadAndIsItsOwn)
-    set_tests_properties(faces PROPERTIES TIMEOUT 120
+    set_tests_properties(faces PROPERTIES TIMEOUT 120 RESOURCE_LOCK xvfb
       ENVIRONMENT "QT_QPA_PLATFORM=xcb;WAYLAND_DISPLAY=;DBUS_SESSION_BUS_ADDRESS=disabled:")
   else()
     message(WARNING "no xvfb-run: the tests window_landscape, window_portrait and faces are left out")

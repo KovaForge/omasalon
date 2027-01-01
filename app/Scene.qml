@@ -12,6 +12,7 @@ Item {
     property bool light: false // no edge smoothing and no moving shadows
     property url folder        // data/visitors/<name>, beside whose parent data/models lies
     property real away: 0      // how far the visitor stands to the side of the chair, in stage points
+    property real hop: 0       // and how high, in the middle of a step
     property bool happy: false
     property point gaze        // where the eyes go, in stage points from the face; else to the tool
     property bool gazing: false
@@ -308,7 +309,9 @@ Item {
         }
 
         Node {
+            objectName: "visitor"
             x: view.away
+            y: view.hop
             eulerRotation.y: view.chair.yaw
 
             Repeater3D {
@@ -329,7 +332,10 @@ Item {
                         NumberAnimation { duration: 600; easing.type: Easing.InQuad }
                     }
                     visible: !(gone && clip[3] === "vanish")
-                    position: Qt.vector3d(pivot.x, pivot.y + (clip && clip[3] !== "vanish" ? fallen : 0), pivot.z)
+                    // On the floor it stays where it is when the visitor, who then faces the front, walks out.
+                    readonly property bool dropped: gone && clip[3] !== "vanish"
+                    position: Qt.vector3d(pivot.x - (dropped ? view.away : 0),
+                                          pivot.y + (clip && clip[3] !== "vanish" ? fallen : 0) - (dropped ? view.hop : 0), pivot.z)
                     // The eyes turn a little towards the tool.
                     eulerRotation: eye ? Qt.vector3d(Math.max(-14, Math.min(14, view.lookY / 14)),
                                                      Math.max(-18, Math.min(18, view.lookX / 14)), 0)
@@ -348,10 +354,13 @@ Item {
                 geometry: Hair { chair: view.chair; light: view.light }
                 materials: hairMaterial
             }
-            Model {
-                geometry: Hair { chair: view.chair; pieces: true }
-                materials: hairMaterial
-            }
+        }
+
+        Model { // the cut hair stays on the floor when the visitor walks out
+            objectName: "cut-hair"
+            eulerRotation.y: view.chair.yaw
+            geometry: Hair { chair: view.chair; pieces: true }
+            materials: hairMaterial
         }
 
         CustomMaterial {

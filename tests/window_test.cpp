@@ -11,6 +11,7 @@
 #include "chair.h"
 #include "door.h"
 #include "pace.h"
+#include "shape.h"
 #include "standin.h"
 #include "voice.h"
 #include "sounds.h"
@@ -296,6 +297,45 @@ private slots:
         qWarning() << "busy" << chair->busy() << total() << chair->tool() << chair->at() << lying();
         lift(QPoint(600, 320));
         QVERIFY(chair->canUndo());
+    }
+    void aTurnedVisitorLooksInTheMirrorAndLeavesTheCutHair() {
+        QObject *visitor = w->findChild<QObject *>("visitor"), *cut = w->findChild<QObject *>("cut-hair");
+        QVERIFY(visitor && cut);
+        stroke("cut", QPoint(470, 320), QPoint(600, 320));
+        lift(QPoint(600, 320));
+        QVERIFY(lying() > 0);
+        chair->setYaw(150);
+        tap("done");
+        QTRY_COMPARE(phase(), "goodbye");
+        QTRY_VERIFY_WITH_TIMEOUT(w->property("delighted").toBool(), 10000);
+        QCOMPARE(chair->yaw(), 0.0); // the face, not the back of the head
+        QTRY_VERIFY_WITH_TIMEOUT(w->property("gone").toDouble() > 0.1, 10000);
+        QVERIFY(visitor->property("x").toDouble() < -50);
+        QCOMPARE(cut->property("x").toDouble(), 0.0);
+        QVERIFY(lying() > 0);
+    }
+    void aDamagedMeshIsRefused() {
+        QFile good(DATA "/models/juno/head.mesh");
+        QVERIFY(good.open(QIODevice::ReadOnly));
+        const QByteArray all = good.readAll();
+        quint32 vertices = 0;
+        std::memcpy(&vertices, all.constData() + 4, 4);
+        QByteArray wrong = all;
+        const quint32 none = vertices; // one past the last corner
+        std::memcpy(wrong.data() + 40 + vertices * 40 + 12, &none, 4);
+        QTemporaryDir dir;
+        int n = 0;
+        for (const QByteArray &bytes : {all, all.left(all.size() / 2), wrong}) {
+            QFile f(dir.filePath(QString::number(n)));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(bytes);
+            f.close();
+            if (n)
+                QTest::ignoreMessage(QtWarningMsg, QRegularExpression("^not a mesh: "));
+            Shape shape;
+            shape.setSource(QUrl::fromLocalFile(f.fileName()));
+            QCOMPARE(shape.vertexData().isEmpty(), n++ > 0);
+        }
     }
     void undoDuringTheGoodbyeBringsThemBack() {
         stroke("cut", QPoint(470, 320), QPoint(600, 320));

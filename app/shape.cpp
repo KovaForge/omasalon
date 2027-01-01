@@ -37,7 +37,13 @@ void Shape::load() {
         std::memcpy(box, all.constData() + 16, sizeof box);
     }
     const qsizetype body = Header + vertices * Vertex + indices * qsizetype(4);
-    if (!vertices || targets > 8 || all.size() != body + targets * (Name + vertices * Other)) {
+    bool whole = vertices && indices % 3 == 0 && targets <= 8 && all.size() == body + targets * (Name + vertices * Other);
+    for (qsizetype at = Header + vertices * Vertex; whole && at < body; at += 4) { // no corner that is not there
+        quint32 n;
+        std::memcpy(&n, all.constData() + at, 4);
+        whole = n < vertices;
+    }
+    if (!whole) {
         if (!source_.isEmpty())
             qWarning("not a mesh: %s", qPrintable(source_.toString()));
     } else {
