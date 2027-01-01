@@ -16,39 +16,56 @@ def lock(front, strands, width, rows, round_ends=False, curl=0.0):
             'p': [[round(x), round(y)] for row in rows for x, y in row]}
 
 
-def coil(front, strands, width, middle, radius, root):
-    """Short curls from `root` into one round tuft of the outline."""
-    dx, dy = middle[0] - root[0], middle[1] - root[1]
-    far = math.hypot(dx, dy)
-    ux, uy = dx / far, dy / far
-    off = radius - width / 2
-    def row(x, y, across, out):
-        return [(x - uy * -across, y + ux * -across), (x + ux * out, y + uy * out), (x - uy * across, y + ux * across)]
-    return lock(front, strands, width,
-                [row(root[0], root[1], off * 0.6, 0), row((root[0] + middle[0]) / 2, (root[1] + middle[1]) / 2, off * 0.9, off * 0.5),
-                 row(middle[0], middle[1], off, off)], True, 0.7)
+def coil(front, strands, middle, radius, root):
+    """One round tuft of the outline: wide strands with round ends that fan out from `root` and fill a circle."""
+    width = radius * 1.08
+    reach = radius - width / 2
+    ux, uy = middle[0] - root[0], middle[1] - root[1]
+    far = math.hypot(ux, uy)
+    towards = math.atan2(uy, ux)
+    rows = [[], [], []]
+    for turn in (-1, 0, 1):  # the left, middle and right strand of the lock
+        at = towards + turn * math.radians(125)
+        end = (middle[0] + reach * math.cos(at), middle[1] + reach * math.sin(at))
+        # The roots are close behind the tuft: a long straight side would make the round bump angular.
+        back = (middle[0] - ux / far * radius * 0.45, middle[1] - uy / far * radius * 0.45)
+        start = (back[0] - uy / far * turn * radius * 0.2, back[1] + ux / far * turn * radius * 0.2)
+        rows[0].append(start)
+        rows[1].append((middle[0] + reach * 0.55 * math.cos(at), middle[1] + reach * 0.55 * math.sin(at)))
+        rows[2].append(end)
+    return lock(front, strands, round(width), rows, True)
 
 
 def kofi():
-    back = [(-218, 103), (-277, -11), (-279, -139), (-225, -255), (-125, -336), (0, -365),
-            (125, -336), (225, -255), (279, -139), (277, -11), (218, 103)]
+    # Bumps on the same ring as in the drawing, and on the same places along the forehead.
+    back = [(280 * math.cos(math.radians(a)), -80 + 275 * math.sin(math.radians(a))) for a in range(140, 401, 26)]
     front = [(-200, -150), (-125, -200), (-42, -222), (42, -222), (125, -200), (200, -150)]
-    locks = [coil(0, 9, 72, at, 82, (at[0] * 0.55, -80 + (at[1] + 80) * 0.55)) for at in back]
-    locks += [coil(1, 7, 58, at, 66, (at[0] * 0.8, at[1] - 75)) for at in front]
+    # The middle of the cloud, behind the head and inside the ring of tufts.
+    locks = [lock(0, 20, 100, [[(-40, -312), (0, -322), (40, -312)], [(-230, -215), (0, -180), (230, -215)],
+                               [(-240, 60), (0, 20), (240, 60)]], True)]
+    locks += [coil(0, 9, at, 90, (at[0] * 0.5, -80 + (at[1] + 80) * 0.5)) for at in back]
+    locks += [coil(1, 7, at, 70, (at[0] * 0.8, at[1] - 70)) for at in front]
     return {'head': [0, 5, 250, 252], 'width': 18, 'locks': locks}
 
 
 def juno():
     def side(s):
-        rows = [[(s * 265, -150), (s * 250, -165), (s * 235, -180)], [(s * 286, 30), (s * 262, 35), (s * 240, 40)],
-                [(s * 284, 248), (s * 259, 248), (s * 233, 248)]]
-        return lock(1, 7, 56, rows if s < 0 else [row[::-1] for row in rows])
+        rows = [[(s * 252, -150), (s * 240, -162), (s * 222, -174)], [(s * 282, 30), (s * 260, 35), (s * 240, 40)],
+                [(s * 288, 249), (s * 261, 249), (s * 233, 249)]]
+        return lock(1, 9, 50, rows if s < 0 else [row[::-1] for row in rows])
+
+    def rim(s):
+        """One strand along each side of the outline, from the crown to the hem: it makes the edge one curve."""
+        three = [(s * -14, -302), (s * 262, -175), (s * 307, 249)]
+        return lock(0, 1, 40 if s < 0 else 41, [[point] * 3 for point in three])  # unlike widths: no shared colour edge
+
     locks = [
-        lock(0, 28, 62, [[(-36, -286), (0, -316), (36, -286)], [(-274, -150), (0, -30), (274, -150)],
-                         [(-297, 248), (0, 248), (297, 248)]]),
+        lock(0, 30, 60, [[(-40, -268), (0, -280), (40, -268)], [(-232, -140), (0, -30), (232, -140)],
+                         [(-296, 249), (0, 249), (296, 249)]]),
+        rim(-1), rim(1),
         side(-1), side(1),
-        lock(1, 22, 60, [[(-228, -232), (0, -312), (228, -232)], [(-250, -170), (0, -215), (250, -170)],
-                         [(-234, -98), (0, -121), (234, -98)]]),
+        lock(1, 24, 56, [[(-205, -235), (0, -294), (205, -235)], [(-232, -175), (0, -210), (232, -175)],
+                         [(-236, -96), (0, -121), (236, -96)]]),
     ]
     return {'head': [0, 0, 238, 250], 'width': 18, 'clips': {'star': [188, -175]}, 'locks': locks}
 
