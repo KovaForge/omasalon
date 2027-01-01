@@ -1,0 +1,35 @@
+# Decisions, hardware facts and clean room log
+
+## Status
+- The repository is public. It has no licence yet, so the code and art may be read but not reused.
+- First target: the iPad 7 (A10, 3 GB memory, 1620x2160 screen) with Omarchy A. Packages use the suffix `+kovaforge.N`.
+
+## Framework: Blood for the game, Qt Quick for the window
+
+The owner left the choice to the team on 1 January 2027. This is the decision. It changes only if the proof below fails.
+
+| Part | Choice | Why |
+|---|---|---|
+| Hair simulation, tools, undo, saves, game content | Blood, as a static library with a C interface | Predictable memory use, and it can be tested without a screen. Our new tools are built in Blood |
+| Sound effects | Blood's `audio` package, rendered ahead of time to files | It makes sounds in Blood without outside recordings |
+| Window, touch, drawing and sound output | Qt Quick, as in the iPad's other apps | Blood's own `ui` package is not ready for this device, see below |
+
+Why not Blood's `ui` package now, read in the source at `6d06fcc00` on 1 January 2027:
+- Its Wayland window asks for a pointer and a keyboard, and does not ask for touch (`pkg/ui/linux/wayland_linux.c`).
+- Its README says that triangle edges are not antialiased on Linux, which would show on hair.
+- It needs `wgpu-native` v29. Whether that runs on this iPad was not checked.
+
+Touch in Blood's Linux window would be a useful improvement in Blood itself. It does not hold up this game.
+
+**To prove first:** a Blood library built with an explicit CPU setting runs on the iPad and is fast enough for the hair. If it does not, the core is C++ behind the same interface, and work goes on without another decision.
+
+## Hardware facts, checked on 1 January 2027
+- The chip is ARMv8.0 without LSE atomics or dot product. Blood's default for Linux arm64 is ARMv8.2 with both, so default builds will not run here. `BLOOD_CPU` changes that.
+- The desktop is labwc on Wayland with Qt 6.12. OpenGL runs through Zink on the chip's Vulkan driver.
+- 3 GB of memory is shared with the whole desktop.
+
+## Clean room log
+
+| Date | Source | Read by | Role |
+|---|---|---|---|
+| 1 Jan 2027 | A functional summary of an existing children's salon game, made from public store pages only | Project lead | Wrote docs/SPEC.md from it. Did not open the game, its store pages, screenshots or website. Does not write code or make art here |
