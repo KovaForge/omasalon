@@ -96,19 +96,25 @@ Item {
         property bool shadows: false
         DirectionalLight {
             castsShadow: parent.shadows
-            shadowFactor: 45
+            shadowFactor: 30
             shadowMapQuality: Light.ShadowMapQualityHigh
             softShadowQuality: Light.PCF16
             shadowMapFar: 6000
             shadowBias: 12
             pcfFactor: 6
             eulerRotation: Qt.vector3d(-38, 28, 0)
-            brightness: 0.85
-            ambientColor: Qt.rgba(0.42, 0.39, 0.37, 1)
+            brightness: 0.75
+            // The fill of the room: the key is never more than about twice as much, see docs/design/3d.
+            ambientColor: Qt.rgba(0.55, 0.51, 0.48, 1)
         }
         DirectionalLight {
             eulerRotation: Qt.vector3d(-10, -120, 0)
-            brightness: 0.25
+            brightness: 0.2
+        }
+        DirectionalLight { // what the floor and the cloth throw back up, under chins and brims
+            eulerRotation: Qt.vector3d(40, -10, 0)
+            brightness: 0.3
+            color: "#ffe6cf"
         }
     }
     component Form: MorphTarget {
