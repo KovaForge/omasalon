@@ -65,7 +65,6 @@ void Chair::setCharacter(const QVariantMap &c) {
     character_ = c;
     emit characterChanged();
     emit lookChanged();
-    emit crownChanged();
     wake();
 }
 
@@ -84,7 +83,6 @@ void Chair::undo() {
     if (r == Core::Ok)
         emit undone();
     emit lookChanged();
-    emit crownChanged();
     wake();
 }
 
@@ -99,8 +97,6 @@ void Chair::setFloor(qreal y) {
     wake();
 }
 
-// Nine colours across the head, each the average of the roots there. The cap under the strands is painted with them,
-// so that a colour reaches the scalp.
 // Every part of a visitor is drawn in one frame, most of it empty. Keeping only what has something on it
 // saves hundreds of megabytes of pictures.
 QRectF Chair::inkBox(const QUrl &drawing) {
@@ -133,29 +129,6 @@ bool Chair::hairAt(qreal x, qreal y, bool behind) const {
                 return true;
         }
     return false;
-}
-
-QVariantList Chair::crown() const {
-    static constexpr int Bins = 9;
-    const salon_State &s = core_.state();
-    const float half = character_.value("hair").toMap().value("head").toList().value(2).toFloat();
-    double sum[Bins][4] = {};
-    for (unsigned i = s.back; i < s.strands && half > 0; i++) {
-        const unsigned colour = s.look.style[i * 16].colour;
-        const int bin = std::clamp(int((s.point[i * 16].x / half + 1) * 0.5f * Bins), 0, Bins - 1);
-        sum[bin][0] += colour >> 16 & 0xff;
-        sum[bin][1] += colour >> 8 & 0xff;
-        sum[bin][2] += colour & 0xff;
-        sum[bin][3] += 1;
-    }
-    QVariantList out;
-    QColor last(0, 0, 0, 0);
-    for (auto &b : sum) {
-        if (b[3] > 0) // a little darker than the strands: it is the hair underneath
-            last = QColor(int(b[0] / b[3] * 0.8), int(b[1] / b[3] * 0.8), int(b[2] / b[3] * 0.8));
-        out.append(last);
-    }
-    return out;
 }
 
 void Chair::check(Core::Result r) {
@@ -202,8 +175,6 @@ void Chair::use(bool first) {
     emit used(tool_, first, r == Core::Ok ? cut : -1, std::hypot(way.x(), way.y()));
     if (r != Core::Ok)
         return;
-    if (t == Core::Colour)
-        emit crownChanged();
     wake();
 }
 
@@ -218,7 +189,6 @@ void Chair::release(bool cancelled) {
     emit stopped(tool_, cancelled);
     emit busyChanged();
     emit lookChanged();
-    emit crownChanged();
     wake();
 }
 

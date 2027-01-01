@@ -38,12 +38,14 @@ class WindowTest : public QObject {
 private slots:
     void init() {
         const QDir data(DATA);
-        const QString look = data.absoluteFilePath("looks/workshop"), who = data.absoluteFilePath("characters/first");
+        const QString look = data.absoluteFilePath("looks/workshop"), who = data.absoluteFilePath("visitors/juno");
         const QVariantMap l = read(look + "/look.json");
+        QVariantMap person = read(who + ".json");
+        person["hair"] = read(who + "/hair.json");
         stations = l.value("layouts").toMap().value("landscape").toMap().value("stations").toList();
         sounds.reset(new Sounds(data.absoluteFilePath("sounds"))); // never opened: nothing is heard
         engine.reset(new QQmlApplicationEngine);
-        engine->setInitialProperties({{"look", l}, {"visitor", read(who + ".json")},
+        engine->setInitialProperties({{"look", l}, {"visitor", person},
             {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(who)},
             {"sounds", QVariant::fromValue<QObject *>(sounds.data())}});
         engine->loadFromModule("OmaSalon", "Main");
@@ -79,7 +81,7 @@ private slots:
     void lift(QPoint at) { QTest::touchEvent(w, screen).release(1, at); }
 
     void everyToolHasItsOwnSound() {
-        const QPoint a(470, 400), b(600, 400), top(330, 130), along(470, 130);
+        const QPoint a(470, 320), b(600, 320), top(330, 130), along(470, 130);
         stroke("cut", a, b);
         QVERIFY(heard().contains("snip"));
         lift(b);
@@ -110,8 +112,8 @@ private slots:
         QTest::touchEvent(w, screen).release(1, tile("sound"));
         QTRY_VERIFY(sounds->muted());
         const float before = total();
-        stroke("cut", QPoint(470, 400), QPoint(600, 400));
-        lift(QPoint(600, 400));
+        stroke("cut", QPoint(470, 320), QPoint(600, 320));
+        lift(QPoint(600, 320));
         QVERIFY(heard().isEmpty());
         QVERIFY(total() < before); // and the game goes on
         QTest::touchEvent(w, screen).press(1, tile("sound"));
@@ -120,8 +122,8 @@ private slots:
     }
     void aPalmOnAToolDuringACutChangesNothing() {
         const float before = total();
-        QTest::touchEvent(w, screen).press(1, QPoint(470, 400));
-        QTest::touchEvent(w, screen).move(1, QPoint(560, 400));
+        QTest::touchEvent(w, screen).press(1, QPoint(470, 320));
+        QTest::touchEvent(w, screen).move(1, QPoint(560, 320));
         const float cut = total();
         QVERIFY(cut < before);
         QTest::touchEvent(w, screen).stationary(1).press(2, tile("curl"));
@@ -129,11 +131,11 @@ private slots:
         QVERIFY(chair->busy());
         QCOMPARE(chair->tool(), "cut");
         QCOMPARE(total(), cut);
-        QTest::touchEvent(w, screen).release(1, QPoint(560, 400));
+        QTest::touchEvent(w, screen).release(1, QPoint(560, 320));
         QVERIFY(total() <= cut); // nothing came back; hair that swings into the resting scissors is cut too
     }
     void everyVisitorWithHairLoads() {
-        for (const QString name : {"kofi", "juno"}) {
+        for (const QString name : {"nell", "juno", "kofi", "ada", "sami", "ruth"}) {
             auto read = [&](const QString &path) {
                 QFile f(QStringLiteral(DATA "/visitors/") + path);
                 return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).toVariant().toMap() : QVariantMap();
@@ -148,18 +150,18 @@ private slots:
         }
     }
     void aPalmOnUndoDuringACutChangesNothing() {
-        QTest::touchEvent(w, screen).press(1, QPoint(470, 400)).commit();
-        QTest::touchEvent(w, screen).release(1, QPoint(560, 400));
+        QTest::touchEvent(w, screen).press(1, QPoint(470, 320)).commit();
+        QTest::touchEvent(w, screen).release(1, QPoint(560, 320));
         const float first = total();
-        QTest::touchEvent(w, screen).press(1, QPoint(300, 420));
-        QTest::touchEvent(w, screen).move(1, QPoint(230, 420));
+        QTest::touchEvent(w, screen).press(1, QPoint(300, 340));
+        QTest::touchEvent(w, screen).move(1, QPoint(230, 340));
         const float second = total();
         QVERIFY(second < first);
         QTest::touchEvent(w, screen).stationary(1).press(2, tile("undo"));
         QTest::touchEvent(w, screen).stationary(1).release(2, tile("undo"));
         QVERIFY(chair->busy());
         QCOMPARE(total(), second);
-        QTest::touchEvent(w, screen).release(1, QPoint(230, 420));
+        QTest::touchEvent(w, screen).release(1, QPoint(230, 340));
         QVERIFY(total() <= second);
         chair->undo();
         QCOMPARE(total(), first);

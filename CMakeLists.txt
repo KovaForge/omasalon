@@ -47,7 +47,7 @@ target_include_directories(sound PUBLIC app)
 qt_add_executable(omasalon app/main.cpp)
 qt_add_qml_module(omasalon
   URI OmaSalon
-  QML_FILES app/Main.qml app/Character.qml app/Visitor.qml app/Station.qml
+  QML_FILES app/Main.qml app/Visitor.qml app/Station.qml
   SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
@@ -59,7 +59,7 @@ target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
 
 include(GNUInstallDirs)
 install(TARGETS omasalon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY data/characters data/looks data/sounds data/visitors DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
+install(DIRECTORY data/looks data/sounds data/visitors DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
 install(FILES packaging/${APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/${APP_ID}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 
@@ -70,7 +70,7 @@ if(BUILD_TESTING)
   add_test(NAME core COMMAND core_test)
   find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
   qt_add_executable(touch_test tests/touch_test.cpp app/chair.cpp app/chair.h)
-  target_compile_definitions(touch_test PRIVATE CHARACTER="${CMAKE_SOURCE_DIR}/data/characters/first.json")
+  target_compile_definitions(touch_test PRIVATE VISITOR="${CMAKE_SOURCE_DIR}/data/visitors/juno")
   target_link_libraries(touch_test PRIVATE engine Qt6::Quick Qt6::Test)
   add_test(NAME touch COMMAND touch_test)
   set_tests_properties(touch PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
@@ -79,7 +79,7 @@ if(BUILD_TESTING)
   qt_add_qml_module(window_test
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
-    QML_FILES app/Main.qml app/Character.qml app/Visitor.qml app/Station.qml
+    QML_FILES app/Main.qml app/Visitor.qml app/Station.qml
     SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h)
   target_include_directories(window_test PRIVATE app)
   target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")

@@ -22,14 +22,20 @@ class TouchTest : public QObject {
     }
 private slots:
     void init() {
-        QFile f(CHARACTER);
-        QVERIFY(f.open(QIODevice::ReadOnly));
+        auto read = [](const QString &path) {
+            QFile f(path);
+            return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).toVariant().toMap() : QVariantMap();
+        };
+        QVariantMap who = read(VISITOR ".json");
+        who["hair"] = read(VISITOR "/hair.json");
+        QVERIFY(!who.value("name").toString().isEmpty());
         w.resize(1080, 810);
         chair = new Chair;
         chair->setParentItem(w.contentItem()); // after it exists, as QML does it: then it hears of the window
         chair->setSize(w.size());
-        chair->setProperty("origin", QPointF(390, 242));
-        chair->setCharacter(QJsonDocument::fromJson(f.readAll()).toVariant().toMap());
+        chair->setProperty("origin", QPointF(390, 242)); // where the landscape picture has them
+        chair->setProperty("zoom", 1.29);
+        chair->setCharacter(who);
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
     }
@@ -37,10 +43,10 @@ private slots:
 
     void aFingerCuts() {
         const float before = total();
-        QTest::touchEvent(&w, screen).press(1, QPoint(470, 400));
-        QTest::touchEvent(&w, screen).move(1, QPoint(600, 400));
+        QTest::touchEvent(&w, screen).press(1, QPoint(470, 320));
+        QTest::touchEvent(&w, screen).move(1, QPoint(600, 320));
         QVERIFY(chair->busy());
-        QTest::touchEvent(&w, screen).release(1, QPoint(600, 400));
+        QTest::touchEvent(&w, screen).release(1, QPoint(600, 320));
         QVERIFY(!chair->busy());
         QVERIFY(total() < before);
         QVERIFY(chair->canUndo());
@@ -50,9 +56,9 @@ private slots:
     void aSecondFingerChangesNothing() {
         QTest::touchEvent(&w, screen).press(1, QPoint(800, 100));
         const float before = total();
-        QTest::touchEvent(&w, screen).stationary(1).press(2, QPoint(470, 400));
-        QTest::touchEvent(&w, screen).stationary(1).move(2, QPoint(600, 400));
-        QTest::touchEvent(&w, screen).stationary(1).release(2, QPoint(600, 400));
+        QTest::touchEvent(&w, screen).stationary(1).press(2, QPoint(470, 320));
+        QTest::touchEvent(&w, screen).stationary(1).move(2, QPoint(600, 320));
+        QTest::touchEvent(&w, screen).stationary(1).release(2, QPoint(600, 320));
         QVERIFY(chair->busy());
         QCOMPARE(total(), before);
         QTest::touchEvent(&w, screen).release(1, QPoint(800, 100));
@@ -60,9 +66,9 @@ private slots:
     }
     void aTouchThatIsTakenAwayLeavesNothing() {
         const float before = total();
-        QTest::touchEvent(&w, screen).press(1, QPoint(470, 400));
-        QTest::touchEvent(&w, screen).move(1, QPoint(600, 400));
-        QVERIFY(total() < before);
+        QTest::touchEvent(&w, screen).press(1, QPoint(470, 320));
+        QTest::touchEvent(&w, screen).move(1, QPoint(600, 320));
+        QTRY_VERIFY(total() < before); // a move reaches the window with the next picture
         QTouchEvent cancel(QEvent::TouchCancel, screen);
         QCoreApplication::sendEvent(&w, &cancel);
         QVERIFY(!chair->busy());
@@ -94,14 +100,13 @@ private slots:
     void aBrushHeldStillGoesOnWorking() {
         chair->setProperty("colour", QColor("#4f9fd6"));
         chair->setProperty("tool", "colour");
-        const QVariantList before = chair->crown();
+        const unsigned before = blueness();
         QTest::touchEvent(&w, screen).press(1, QPoint(470, 120)); // on top of the head
         const unsigned first = blueness();
         QTRY_VERIFY(blueness() > first + 3000);
         QTest::touchEvent(&w, screen).release(1, QPoint(470, 120));
-        QVERIFY(chair->crown() != before); // the scalp takes the colour too
         chair->undo();
-        QCOMPARE(chair->crown(), before);
+        QCOMPARE(blueness(), before);
     }
 };
 QTEST_MAIN(TouchTest)

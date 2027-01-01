@@ -23,7 +23,6 @@ class Chair : public QQuickItem {
     Q_PROPERTY(QPointF at READ at NOTIFY atChanged)             // where the tool is, for the eyes
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY lookChanged)
     Q_PROPERTY(qreal floor READ floor WRITE setFloor NOTIFY floorChanged) // from the face down, where cut hair lands
-    Q_PROPERTY(QVariantList crown READ crown NOTIFY crownChanged)         // the colours at the roots, left to right
 public:
     explicit Chair(QQuickItem *parent = nullptr);
 
@@ -37,7 +36,6 @@ public:
     const Core &core() const { return core_; }
     qreal floor() const { return floor_; }
     void setFloor(qreal y);
-    QVariantList crown() const;
 
     Q_INVOKABLE void undo();
     // Whether hair in front of the head is still there, for what is clipped to it.
@@ -63,7 +61,6 @@ signals:
     void atChanged();
     void lookChanged();
     void floorChanged();
-    void crownChanged();
     // What the sounds follow. `first` is the touch itself; `strands` is how many strands a cut took, 0 for
     // another tool that changed hair and -1 for one that changed none; `moved` is the way since the last time.
     void used(const QString &tool, bool first, int strands, qreal moved);

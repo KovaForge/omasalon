@@ -118,10 +118,9 @@ int main(int argc, char **argv) {
 
     const QDir data(args.value("data"));
     const QString look = data.absoluteFilePath("looks/workshop"), who = args.value("visitor"),
-                  visitor = data.absoluteFilePath((who == "first" ? "characters/" : "visitors/") + who);
+                  visitor = data.absoluteFilePath("visitors/" + who);
     QVariantMap person = read(visitor + ".json");
-    if (who != "first")
-        person["hair"] = read(visitor + "/hair.json");
+    person["hair"] = read(visitor + "/hair.json");
     Sounds sounds(data.absoluteFilePath("sounds"));
     QQmlApplicationEngine engine;
     engine.addImageProvider("part", new Parts); // the engine owns it

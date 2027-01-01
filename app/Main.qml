@@ -4,7 +4,7 @@ import OmaSalon
 Window {
     id: window
     required property var look        // data/looks/<name>/look.json
-    required property var visitor     // data/characters/<name>.json
+    required property var visitor     // data/visitors/<name>.json
     required property url lookFolder
     required property url visitorFolder
     property alias chair: chair
@@ -48,29 +48,15 @@ Window {
             floor: (window.layout.hairAt - origin.y) / window.layout.zoom
         }
 
-        Loader { // a visitor is drawn in parts with four faces; the first character is not
+        Visitor {
             x: chair.origin.x
             y: chair.origin.y
             scale: chair.zoom
             transformOrigin: Item.TopLeft
-            sourceComponent: window.visitor.layers ? drawn : first
-            Component {
-                id: drawn
-                Visitor {
-                    chair: window.chair
-                    folder: window.visitorFolder
-                    pixels: window.fit * window.chair.zoom * Screen.devicePixelRatio
-                    ground: litter
-                }
-            }
-            Component {
-                id: first
-                Character {
-                    chair: window.chair
-                    folder: window.visitorFolder
-                    pixels: window.fit * window.chair.zoom * Screen.devicePixelRatio
-                }
-            }
+            chair: window.chair
+            folder: window.visitorFolder
+            pixels: window.fit * window.chair.zoom * Screen.devicePixelRatio
+            ground: litter
         }
 
         Image { // what stands in front of the chair
