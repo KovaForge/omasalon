@@ -13,6 +13,7 @@ void MAIN()
     side /= max(length(side), 0.001);
     place = vec2(sign(UV0.x), UV0.y);
     tint = COLOR;
-    world += side * UV0.x;
+    // The tip runs to a point: narrower ribbons, so nothing has to be cut out or blended.
+    world += side * UV0.x * (1.0 - 0.92 * smoothstep(0.82, 1.0, UV0.y));
     POSITION = VIEWPROJECTION_MATRIX * vec4(world, 1.0);
 }
