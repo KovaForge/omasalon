@@ -12,6 +12,7 @@
 #include "chair.h"
 #include "door.h"
 #include "pace.h"
+#include "scanner.h"
 #include "shape.h"
 #include "standin.h"
 #include "voice.h"
@@ -198,6 +199,43 @@ class WindowTest : public QObject {
         chair->release(false);
     }
 private slots:
+    // The key scanner's picture on the iPad, in all four positions. Both of its cameras say 270. A camera picture with a
+    // red top left and a blue top right corner is drawn, and the corners are looked for on the screen.
+    void theScannersPictureStandsUprightInEveryPosition() {
+        QImage seen(160, 90, QImage::Format_RGB32);
+        seen.fill(Qt::gray);
+        {
+            QPainter p(&seen);
+            p.fillRect(0, 0, 30, 30, Qt::red);
+            p.fillRect(130, 0, 30, 30, Qt::blue);
+        }
+        // Clockwise turns, for the screen turned by 0, 90, 180 and 270.
+        const struct { CameraMount camera; int turn[4]; bool mirrored; } cameras[] = {
+            {{CameraMount::Front, 270}, {90, 0, 270, 180}, true},
+            {{CameraMount::Back, 270}, {90, 180, 270, 0}, false},
+            {{CameraMount::Unknown, 0}, {0, 0, 0, 0}, true}};
+        for (const auto &c : cameras)
+            for (int i = 0; i < 4; i++) {
+                QImage screenful(200, 200, QImage::Format_RGB32);
+                screenful.fill(Qt::black);
+                QPainter p(&screenful);
+                drawCamera(&p, screenful.size(), seen, c.camera, i * 90);
+                p.end();
+                // Where the corners should be: turn the picture, then mirror it.
+                QImage wanted = seen.transformed(QTransform().rotate(c.turn[i]));
+                if (c.mirrored)
+                    wanted = wanted.mirrored(true, false);
+                wanted = wanted.scaled(200, 200, Qt::KeepAspectRatio);
+                const QPoint at((200 - wanted.width()) / 2, (200 - wanted.height()) / 2);
+                for (int y = 6; y < wanted.height(); y += 12)
+                    for (int x = 6; x < wanted.width(); x += 12) {
+                        const QColor a = screenful.pixelColor(at + QPoint(x, y)), b = wanted.pixelColor(x, y);
+                        if (b == QColor(Qt::red) || b == QColor(Qt::blue) || b == QColor(Qt::gray))
+                            QVERIFY2(a == b, qPrintable(QStringLiteral("camera %1, screen %2, at %3,%4: %5 not %6")
+                                     .arg(c.camera.facing).arg(i * 90).arg(x).arg(y).arg(a.name(), b.name())));
+                    }
+            }
+    }
     void init() {
         const QDir data(DATA);
         const QString look = data.absoluteFilePath("looks/workshop"), who = data.absoluteFilePath("visitors/juno");
