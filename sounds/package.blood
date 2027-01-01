@@ -1,0 +1,8 @@
+/// Makes every sound of the game. The files it writes are in data/sounds; the game does not need Blood to use them.
+Package {
+    name: "salon_sounds"
+    toolchain: "0.0.25"
+    caps: [.Fs, .Env]
+    entry: "salon_sounds.main"
+    deps: [Dep { name: "audio", source: .Blood, caps: [.Fs] }]
+}
