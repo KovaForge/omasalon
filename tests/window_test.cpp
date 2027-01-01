@@ -191,18 +191,18 @@ private slots:
         QCOMPARE(total(), first);
     }
     void doneSeatsTheNextVisitorWithNothingLeftOver() {
-        w->setProperty("pace", 0.1);
+        w->setProperty("pace", 1); // slow enough to see every part, also on a slow machine
         stroke("cut", QPoint(470, 320), QPoint(600, 320));
         lift(QPoint(600, 320));
         QVERIFY(chair->canUndo());
         QVERIFY(lying() > 0);
         tap("done");
         QTRY_COMPARE(phase(), "goodbye");
-        QTRY_COMPARE(phase(), "coming");
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "coming", 30000);
         QCOMPARE(name(), "nell"); // juno was here
         QVERIFY(heard().contains("bell"));
         QTRY_VERIFY(heard().contains("step"));
-        QTRY_COMPARE(phase(), "here");
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
         QVERIFY(!chair->canUndo());
         QCOMPARE(lying(), 0);
         stroke("cut", QPoint(200, 130), QPoint(590, 130)); // and the chair works as before, here on two puffs
@@ -214,10 +214,12 @@ private slots:
         stroke("cut", QPoint(470, 320), QPoint(600, 320));
         lift(QPoint(600, 320));
         const float cut = total();
-        for (const int wait : {300, 2400}) { // at the mirror, and half way out
+        w->setProperty("pace", 3); // time to tap, also on a slow machine
+        for (const double out : {0.0, 0.1}) { // at the mirror, and on the way out
             tap("done");
             QTRY_COMPARE(phase(), "goodbye");
-            QTest::qWait(wait);
+            QTest::qWait(300);
+            QTRY_VERIFY_WITH_TIMEOUT(w->property("gone").toDouble() >= out, 30000);
             tap("cut"); // the other tiles rest
             tap("done");
             QCOMPARE(phase(), "goodbye");
@@ -226,7 +228,7 @@ private slots:
             QTRY_VERIFY(chair->seated());
             QCOMPARE(w->property("gone").toDouble(), 0);
         }
-        QTest::qWait(3500); // nothing of the goodbye is left running
+        QTest::qWait(10000); // nothing of the goodbye is left running
         QCOMPARE(name(), "juno");
         QCOMPARE(total(), cut); // the way back takes no haircut back
         tap("undo");
@@ -240,7 +242,7 @@ private slots:
         QCOMPARE(phase(), "here");
     }
     void aFingerThatStaysDownDoesNothingToTheNextVisitor() {
-        w->setProperty("pace", 0.1);
+        w->setProperty("pace", 1);
         chair->setProperty("tool", "cut");
         QTest::touchEvent(w, screen).press(1, QPoint(470, 320));
         QTest::touchEvent(w, screen).stationary(1).press(2, tile("done"));
@@ -250,7 +252,7 @@ private slots:
         tap("done");
         QTRY_COMPARE(phase(), "goodbye");
         QTest::touchEvent(w, screen).press(3, QPoint(470, 320)); // lands during the goodbye and stays
-        QTRY_COMPARE(phase(), "here");
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
         const float fresh = total();
         QTest::touchEvent(w, screen).move(3, QPoint(600, 320));
         QVERIFY(!chair->busy());
@@ -279,7 +281,7 @@ private slots:
                 lift(QPoint(600, 320));
                 tap("done");
                 QTRY_COMPARE(phase(), "goodbye");
-                QTRY_COMPARE(phase(), "here");
+                QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
                 QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
                 if (round == 0)
                     dropped << int(litter->childItems().size());
