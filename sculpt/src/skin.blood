@@ -23,8 +23,9 @@ pub fn ball(at: V3, r: V3, blend: f32, colour: V3) -> Form { Form { kind: 0u32, 
 pub fn hollow(at: V3, r: V3, blend: f32, colour: V3) -> Form { Form { kind: 0u32, a: at, b: at, r, taper: 0.0f32, jaw: 2.0f32, blend, cut: true, colour } }
 pub fn limb(a: V3, b: V3, from: f32, to: f32, blend: f32, colour: V3) -> Form { Form { kind: 1u32, a, b, r: v(from, to, 0.0f32), taper: 0.0f32, jaw: 2.0f32, blend, cut: false, colour } }
 pub fn skull(at: V3, r: V3, taper: f32, jaw: f32, colour: V3) -> Form { Form { kind: 2u32, a: at, b: at, r, taper, jaw, blend: 1.0f32, cut: false, colour } }
-/// Takes away all that lies above the top edge of a beard: at `a.y` in the middle, rising by `r.y` towards the sides.
-pub fn shave(middle: f32, rise: f32, colour: V3) -> Form { Form { kind: 3u32, a: v(0.0f32, middle, 0.0f32), b: v(0.0f32, middle, 0.0f32), r: v(1.0f32, rise, 1.0f32), taper: 0.0f32, jaw: 2.0f32, blend: 3.0f32, cut: true, colour } }
+/// Takes away all that lies above the top edge of a beard: lowest on the cheeks at `low`, rising by `rise` up to
+/// the ears and by `lip` to the moustache.
+pub fn shave(low: f32, rise: f32, lip: f32, colour: V3) -> Form { Form { kind: 3u32, a: v(0.0f32, low, 0.0f32), b: v(0.0f32, low, 0.0f32), r: v(1.0f32, rise, 1.0f32), taper: lip, jaw: 2.0f32, blend: 3.0f32, cut: true, colour } }
 
 priv fn oval(p: V3, r: V3) -> f32 {
     let k0 = len(v(p.x / r.x, p.y / r.y, p.z / r.z))
@@ -39,7 +40,9 @@ priv fn Form.distance(f: Form, p: V3) -> f32 {
         return len(sub(p, add(f.a, scale(ab, t)))) - (f.r.x + (f.r.y - f.r.x) * t)
     }
     if f.kind == 3u32 {
-        let edge = f.a.y + f.r.y * smooth(38.0f32, 96.0f32, std.f32.abs(p.x))
+        // Lowest on the cheeks: up to the ears outside, and up to the moustache under the nose.
+        let side = std.f32.abs(p.x)
+        let edge = f.a.y + f.r.y * smooth(50.0f32, 114.0f32, side) + f.taper * (1.0f32 - smooth(14.0f32, 58.0f32, side))
         return std.f32.max(edge - p.y, -10.0f32 - p.z) * (if p.z < -10.0f32 { -1.0f32 } else { 1.0f32 })
     }
     let q = sub(p, f.a)

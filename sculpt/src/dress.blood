@@ -115,7 +115,7 @@ priv fn beard(w: Who, k: Skin) -> Mesh {
     let jaw = skull(v(0.0f32, -2.0f32, 1.0f32), v(w.head.x + thick, w.head.y + thick, w.head.z + thick), w.taper, w.jaw, hair)
     let chin = ball(v(0.0f32, 0.0f32 - w.head.y - 6.0f32, w.head.z * 0.42f32), v(58.0f32, 34.0f32, 40.0f32), 26.0f32, hair)
     let forms: Vec<Form> = [jaw, chin]
-    forms.push(shave(-46.0f32, 30.0f32, hair))
+    forms.push(shave(-60.0f32, 56.0f32, 19.0f32, hair))
     forms.push(hollow(v(0.0f32, -72.0f32, front(k.shape, 0.0f32, -72.0f32) + 4.0f32), v(41.0f32, 20.0f32, 46.0f32), 4.0f32, hair))
-    skin(forms, v(0.0f32 - w.head.x - 20.0f32, 0.0f32 - w.head.y - 48.0f32, -22.0f32), v(w.head.x + 20.0f32, 0.0f32, w.head.z + 30.0f32), 6.0f32)
+    skin(forms, v(0.0f32 - w.head.x - 20.0f32, 0.0f32 - w.head.y - 48.0f32, -22.0f32), v(w.head.x + 20.0f32, 0.0f32, w.head.z + 30.0f32), 4.5f32)
 }
