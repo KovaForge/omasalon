@@ -14,7 +14,7 @@
 #include <sys/resource.h>
 #include "chair.h"
 #include "door.h"
-#include "parts.h"
+#include <QQuick3D>
 #include "sounds.h"
 #include "voice.h"
 #include "steadyclock.h"
@@ -75,6 +75,7 @@ int main(int argc, char **argv) {
     if (qgetenv("OMASALON_STEADY") != "0")
         steadyClock(600);
     QGuiApplication app(argc, argv);
+    QSurfaceFormat::setDefaultFormat(QQuick3D::idealSurfaceFormat(4));
     app.setApplicationName("omasalon");
     app.setApplicationVersion(APP_VERSION);
     app.setDesktopFileName(APP_ID);
@@ -118,7 +119,6 @@ int main(int argc, char **argv) {
     const QVariantMap first = entrance.visitor();
     Sounds sounds(data.absoluteFilePath("sounds"));
     QQmlApplicationEngine engine;
-    engine.addImageProvider("part", new Parts); // the engine owns it
     engine.setInitialProperties({{"look", Door::read(look + "/look.json")}, {"visitor", first.value("visitor")},
                                  {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", first.value("folder")},
                                  {"door", QVariant::fromValue<QObject *>(&entrance)},

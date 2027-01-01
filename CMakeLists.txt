@@ -10,7 +10,7 @@ endif()
 # The name sits here and nowhere else in the build.
 set(APP_ID io.github.kovaforge.omasalon)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Svg Network)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Quick3D ShaderTools Svg Network)
 qt_standard_project_setup(REQUIRES 6.8)
 find_package(ZXing 3 REQUIRED) # the QR code that holds the voice's key
 
@@ -48,14 +48,15 @@ target_include_directories(sound PUBLIC app)
 qt_add_executable(omasalon app/main.cpp)
 qt_add_qml_module(omasalon
   URI OmaSalon
-  QML_FILES app/Main.qml app/Visitor.qml app/Station.qml app/Bubble.qml app/Grownups.qml
-  SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
+  QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml
+  RESOURCES app/hair.vert app/hair.frag
+  SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
       app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
   APP_ID="${APP_ID}" APP_VERSION="${PROJECT_VERSION}"
   DATA_DIR="${CMAKE_INSTALL_PREFIX}/share/omasalon")
-target_link_libraries(omasalon PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Svg Qt6::Network)
+target_link_libraries(omasalon PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Quick3D Qt6::Svg Qt6::Network)
 # The iPad has 16 KB memory pages.
 target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
 
@@ -74,7 +75,7 @@ if(BUILD_TESTING)
   find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
   qt_add_executable(touch_test tests/touch_test.cpp app/chair.cpp app/chair.h)
   target_compile_definitions(touch_test PRIVATE VISITOR="${CMAKE_SOURCE_DIR}/data/visitors/juno")
-  target_link_libraries(touch_test PRIVATE engine Qt6::Quick Qt6::Test)
+  target_link_libraries(touch_test PRIVATE engine Qt6::Quick Qt6::Quick3D Qt6::Test)
   add_test(NAME touch COMMAND touch_test)
   set_tests_properties(touch PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
   # The same window as the program's, with its tiles.
@@ -82,12 +83,13 @@ if(BUILD_TESTING)
   qt_add_qml_module(window_test
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
-    QML_FILES app/Main.qml app/Visitor.qml app/Station.qml app/Bubble.qml app/Grownups.qml
-    SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
-      app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h)
+    QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml
+    SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
+      app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h
+    RESOURCES app/hair.vert app/hair.frag)
   target_include_directories(window_test PRIVATE app)
   target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
-  target_link_libraries(window_test PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Svg Qt6::Network Qt6::Test)
+  target_link_libraries(window_test PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Quick3D Qt6::Svg Qt6::Network Qt6::Test)
   add_test(NAME tiles COMMAND window_test)
   set_tests_properties(tiles PROPERTIES TIMEOUT 600 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
   qt_add_executable(voice_test tests/voice_test.cpp app/speaker.cpp app/speaker.h app/talk.cpp app/talk.h app/qr.cpp app/qr.h)

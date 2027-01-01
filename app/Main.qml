@@ -47,11 +47,9 @@ Window {
         const next = door.next()
         if (sounds)
             sounds.hush()
-        seat.active = false // nothing of the last visitor stays: not the drawings, not what lay on the floor
         visitorFolder = next.folder
         visitor = next.visitor
         delighted = false
-        seat.active = true
         phase = "coming"
         arrival.start()
     }
@@ -82,8 +80,12 @@ Window {
         colours: window.layout.stations.filter(s => s.do === "colour").map(s => s.colour)
         awake: window.phase === "here"
         pace: window.pace
-        onFulfilled: if (seat.item) seat.item.react("delight", 1)
+        onFulfilled: window.cheer()
     }
+
+    property bool cheering: false
+    function cheer() { cheering = true; cheered.restart() }
+    Timer { id: cheered; interval: 1400; onTriggered: window.cheering = false }
 
     // The window decides, not the device: the same program runs on other computers.
     readonly property var layout: width >= height ? look.layouts.landscape : look.layouts.portrait
@@ -125,41 +127,21 @@ Window {
             seated: window.phase === "here" && window.gone === 0 && !grownups.open
         }
 
-        Loader {
+        Scene {
             id: seat
-            // Walking in and out, from the left, with a small hop at every step.
-            x: chair.origin.x + window.gone * window.layout.away
-            y: chair.origin.y - Math.abs(Math.sin(window.gone * 5 * Math.PI)) * 14
-            scale: chair.zoom
-            transformOrigin: Item.TopLeft
-            opacity: Math.min(1, (1 - window.gone) * 5)
-            sourceComponent: Visitor {
-                chair: window.chair
-                folder: window.visitorFolder
-                pixels: window.fit * window.chair.zoom * Screen.devicePixelRatio
-                ground: litter
-                width: 1 // the mirror shows nothing of an item without a size
-                height: 1
-                gazing: window.phase === "goodbye"
-                pleased: window.delighted
-                gaze: Qt.point((window.layout.mirror[0] - chair.origin.x) / chair.zoom, (window.layout.mirror[1] - chair.origin.y) / chair.zoom)
-            }
+            anchors.fill: parent
+            chair: chair
+            // Walking in and out, to the left, with a small hop at every step.
+            away: window.gone * window.layout.away / chair.zoom
+            happy: window.delighted || window.cheering
+            gazing: window.phase === "goodbye"
+            gaze: Qt.point((window.layout.mirror[0] - chair.origin.x) / chair.zoom, (window.layout.mirror[1] - chair.origin.y) / chair.zoom)
         }
 
         Image { // what stands in front of the chair
             anchors.fill: parent
             source: window.layout.front ? window.lookFolder + "/" + window.layout.front : ""
             sourceSize: room.sourceSize
-        }
-
-        Item { // what fell off lies in front of the table, placed as the visitor is
-            id: litter
-            objectName: "litter"
-            x: chair.origin.x
-            y: chair.origin.y
-            scale: chair.zoom
-            transformOrigin: Item.TopLeft
-            opacity: window.phase === "goodbye" ? 1 - window.gone : 1
         }
 
         Item {
@@ -233,9 +215,9 @@ Window {
             ShaderEffectSource {
                 anchors.fill: parent
                 anchors.margins: 16
-                sourceItem: glass.visible ? seat.item : null
+                sourceItem: glass.visible ? seat : null
                 // Around the face, as wide as the glass is for its height.
-                sourceRect: Qt.rect(-210, -230, 420, 420 * height / Math.max(width, 1))
+                sourceRect: Qt.rect(chair.origin.x - 210 * chair.zoom, chair.origin.y - 230 * chair.zoom, 420 * chair.zoom, 420 * chair.zoom * height / Math.max(width, 1))
                 textureSize: Qt.size(width * window.fit * Screen.devicePixelRatio, height * window.fit * Screen.devicePixelRatio)
                 transform: Scale { origin.x: (glass.width - 32) / 2; xScale: -1 }
             }

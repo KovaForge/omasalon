@@ -12,9 +12,9 @@
 #include "qr.h"
 #include "talk.h"
 
-// Plain V4L2 with mapped buffers, as the camera app of Omarchy A does it: the iPad's camera gives NV12 through
-// the multi-planar interface, a webcam gives YUYV or NV12 through the single-planar one. Only the brightness is
-// read.
+// Plain V4L2 with mapped buffers, as the camera app of Omarchy A does it. The iPad's camera gives NV12 through
+// the single-planar interface, a webcam YUYV or NV12. Cameras with the multi-planar interface work too. Only the
+// brightness is read.
 namespace {
 
 int xioctl(int fd, unsigned long request, void *arg) {
