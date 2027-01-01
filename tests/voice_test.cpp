@@ -446,6 +446,25 @@ private slots:
             {"I've got a lily in my garden", V::Send, "got a in my garden"},
             {"Will you come back?", V::Send, "will you come back"},
             {"I am 5", V::Private, ""},
+            // What a grown-up says about a child.
+            {"My daughter is five years old", V::Private, ""},
+            {"My son is four", V::Private, ""},
+            {"This little girl is six and she wants to make it pink", V::Private, ""},
+            {"She just turned five", V::Private, ""},
+            {"The kids are four and six", V::Private, ""},
+            {"Mia is five years old", V::Private, ""},
+            {"My four-year-old wants pink", V::Private, ""},
+            {"She is one year old", V::Private, ""},
+            {"He's only just about three", V::Private, ""},
+            {"Our house is number twelve", V::Private, ""},
+            {"There are two curls", V::Send, "there are two curls"},
+            {"Rose, look at her hair", V::Send, "look at her hair"},
+            {"Grace can cut it", V::Send, "can cut it"},
+            {"Will is my brother", V::Send, "is my brother"},
+            // A "no" that would be lost must not turn the rest into a wish.
+            {"Pink? Nah.", V::Nothing, ""},
+            {"Cut it? Stop!", V::Nothing, ""},
+            {"Cut it? Nobody wants that", V::Nothing, ""},
             {"Zzyzx Qwerty Blorp", V::Nothing, ""},
             {"", V::Nothing, ""},
         };
@@ -458,6 +477,7 @@ private slots:
         QCOMPARE(heard::check("I'd love my hair brushed and colored yellow, please", known).text,
                  "i'd love my hair brushed and colored yellow please");
         QCOMPARE(heard::check(QString("pink ").repeated(40), known).text.split(' ').size(), 25);
+        QCOMPARE(heard::check(QString("pink ").repeated(30) + "but not that", known).verdict, V::Nothing); // the "no" is cut off
         QCOMPARE(heard::check("do you want pink", {}).verdict, V::Nothing); // without the list nothing goes
     }
     void talkingCanChangeTheWish() {
@@ -470,6 +490,8 @@ private slots:
         QCOMPARE(w("gold curls"), QStringList({"curly", "#dc9a30"}));
         QCOMPARE(w("no pink"), QStringList());
         QCOMPARE(w("not short"), QStringList());
+        QCOMPARE(w("i like it without curls"), QStringList());
+        QCOMPARE(w("nobody wants it short"), QStringList());
         QCOMPARE(w("straight"), QStringList()); // not on offer for this hair
         QCOMPARE(w("yes", "Would pink suit me?"), QStringList{"#e27d93"});
         QCOMPARE(w("okay", "Is my fringe short enough?"), QStringList{"shorter"});

@@ -33,7 +33,9 @@ Checked check(const QString &said, const QSet<QString> &known) {
         "rose lily grace will mark jack ruby amber daisy ivy hope faith joy bill bob frank grant max dean iris summer "
         "autumn june april may jade pearl olive violet hazel chase hunter mason carter tom john james mary ann anna emma "
         "charlotte oliver noah leo ella mia ava sue pat nick gene ray art guy drew sky penny dawn crystal angel rusty");
-    // What follows a first name at the start of a sentence: "Grace is my sister", but not "Will you come back?".
+    // These begin many sentences that have no name in them: "Will you come back?". They count as a name only before one
+    // of `told`, as in "Will is my brother". Every other name is left out where a sentence begins.
+    static const QSet<QString> common = set("will may hope");
     static const QSet<QString> told = set("is and has was says said likes loves wants");
     static const QSet<QString> numbers = set(
         "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
@@ -49,10 +51,14 @@ Checked check(const QString &said, const QSet<QString> &known) {
         "email)\\b|\\b(i|we) live\\b|\\bcall(ed)? me\\b|\\b(street|road|avenue|suburb|postcode|email|password|dot com)\\b|"
         "\\bphone number\\b|"
         // How old a child is. "Are you three years old?" asks the visitor.
-        "\\b(i'm|im|i am|he's|she's|he is|she is|(brother|sister|friend|cousin|baby|twin)( \\S+)? is) "
-        "((only|almost|nearly|just|about|already|turning) )?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-        "thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\\b|"
-        "\\bi'm one\\b|\\bi am one\\b"));
+        "(\\b(am|im|is|(?<!there )are|was|were|be|turn(s|ed|ing)?|aged?)|'(m|s|re)) "
+        "((a|only|almost|nearly|just|about|already|now|turning|to be) ){0,3}(%1)\\b|"
+        // "My four year old", "Mia, one year old", and a house by its number.
+        "(?<!you )\\b(one|%1) (years?|months?|and a half)( old)?\\b|"
+        "\\bnumber (%1)\\b|\\b(lane|crescent|highway)\\b|"
+        "\\bi'm one\\b|\\bi am one\\b").arg(QStringLiteral(
+        "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|"
+        "eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety")));
     static const QRegularExpression word(QStringLiteral("[\\p{L}\\p{M}']+|\\p{N}+"));
     static const QRegularExpression digit(QStringLiteral("\\p{N}"));
 
@@ -84,14 +90,14 @@ Checked check(const QString &said, const QSet<QString> &known) {
     // These keep their place where a sentence begins, although they have a capital there.
     static const QSet<QString> openers = set(
         "don't do not no can pink red blue green yellow purple orange turquoise gold golden brown light dark");
-    static const QSet<QString> noes = set("no not nope never cannot");
+    static const QSet<QString> noes = set("no not nope never cannot nah none nobody nothing neither nor without stop hardly dont");
     QStringList kept;
     int gone = 0;
     for (int i = 0; i < low.size(); i++) {
         const QString &w = low[i];
         const bool capital = i > 0 && raw[i].at(0).isUpper() && !me.contains(w) && !(begins[i] && openers.contains(w));
         const bool name = names.contains(w)
-            && (i > 0 ? naming.contains(low[i - 1]) : low.size() == 1 || told.contains(low[1]));
+            && (i > 0 ? naming.contains(low[i - 1]) : !common.contains(w) || low.size() == 1 || told.contains(low[1]));
         if (visitors.contains(w) || (known.contains(w) && !capital && !name))
             kept << w;
         else if (noes.contains(w) || w.endsWith("n't"))
@@ -101,6 +107,9 @@ Checked check(const QString &said, const QSet<QString> &known) {
     }
     if (kept.isEmpty() || gone > kept.size())
         return {Verdict::Nothing, {}};
+    for (const QString &w : kept.mid(Most))
+        if (noes.contains(w) || w.endsWith("n't"))
+            return {Verdict::Nothing, {}};
     return {Verdict::Send, kept.mid(0, Most).join(' ')};
 }
 
@@ -157,7 +166,7 @@ static QStringList named(const QString &from, const QStringList &offers) {
 }
 
 QStringList wishes(const QString &sent, const QString &visitorLast, const QStringList &offers) {
-    if (says(sent, "no|not|nope|never|cannot|\\w+n't"))
+    if (says(sent, "no|not|nope|never|cannot|none|nobody|nothing|neither|nor|without|stop|hardly|\\w+n't"))
         return {};
     const QStringList own = named(sent, offers);
     static const QRegularExpression yes(QStringLiteral("^(yes|yeah|yep|okay|ok)\\b"));

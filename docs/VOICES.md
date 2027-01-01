@@ -31,8 +31,8 @@ It is started when talking is on and a visitor sits, and ended when talking is s
 A list of bad words would miss names. So it works the other way round: **only words on a list of common words are sent** (`app/heard.cpp`, `data/words.txt`).
 
 1. **Worrying words** (hurt, scared, secret, blood, burnt, "cut my finger" and so on): nothing is sent. The visitor says "Oh! Please tell your grown-up."
-2. **Private sentences** (my name is, I live, call me, street, phone number, email, "I am five", three numbers in a row, any digit): nothing is sent. The visitor says "Hee hee! I love talking about my hair!"
-3. **Otherwise word by word:** a word is left out if it is not on the list, has a capital letter in mid-sentence (don't, do, not, no, can and the colours may begin a second sentence), or is a first name that is also a common word ("Rose") after "I'm" or "is", on its own, or at the start as in "Rose is my sister".
+2. **Private sentences** (my name is, I live, call me, street, phone number, email, "I am five", "my daughter is four", "my four year old", "number twelve", three numbers in a row, any digit): nothing is sent. The visitor says "Hee hee! I love talking about my hair!"
+3. **Otherwise word by word:** a word is left out if it is not on the list, has a capital letter in mid-sentence (don't, do, not, no, can and the colours may begin a second sentence), or is a first name that is also a common word ("Rose") after "I'm" or "is", on its own, or at the start as in "Rose, look at this" (will, may and hope only as in "Will is my brother").
 4. **A "no" left out** (no, not, never, or a word like "doesn't"), **nothing left, or more left out than kept:** nothing is sent, as "Don't cut it" must not arrive as "cut it". "Pardon? Say it again, please!"
 
 The list is SCOWL sizes 10 and 20, British, Australian and American, as the speech model writes American spellings (notice in `data/words.LICENSE`), and about 180 words of children and of the salon, about 12,900 in all, written by `tools/make_words.py`. The six visitors' names are allowed. It cannot catch private things said in ordinary words, or every name that is also a common word.
@@ -41,7 +41,7 @@ The list is SCOWL sizes 10 and 20, British, Australian and American, as the spee
 Its [privacy policy](https://platform.minimax.io/protocol/privacy-policy) of 2 December 2026 says that the service is not intended for children under 16, that nobody under 16 may give it personal information, and that data is stored in the United States. Its [terms](https://platform.minimax.io/protocol/terms-of-service) of 20 December 2026 let it use what is sent to improve its services. The panel tells the grown-up so beside the switch. **Before the game is released with talking, this has to be settled:** MiniMax's written agreement, another service, or a release without talking.
 
 ### Talking changes the wish
-Words in the checked text become wishes (a colour, short or cut, curl, straight, brush), only those that this hair can have. "No", "not" or "don't" gives none. The spoken words come first: "Yes, make it blue" means blue. Only after a "yes", "yeah" or "okay" that names nothing is the visitor's last sentence read. If the accepted answer names another wish than the present one, the bubble changes to it.
+Words in the checked text become wishes (a colour, short or cut, curl, straight, brush), only those that this hair can have. "No", "not", "don't", "without", "nobody" and the like give none, and a sentence that loses such a word is not sent at all. The spoken words come first: "Yes, make it blue" means blue. Only after a "yes", "yeah" or "okay" that names nothing is the visitor's last sentence read. If the accepted answer names another wish than the present one, the bubble changes to it.
 
 ## When a sentence is heard
 - Never two at once. Ten seconds lie between remarks. The hello, "done", the mirror and the goodbye belong to the visit and wait only for the sentence before them.
