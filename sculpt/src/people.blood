@@ -1,0 +1,294 @@
+/// The six visitors. The round bodies are those the hair lies on (data/visitors/*/hair3d.json); faces, colours and
+/// accessories follow docs/design/VISITORS.md. One unit of a drawing there is half a unit here, times the visitor's scale.
+namespace sculpt
+
+pub struct Who {
+    pub name: str
+    pub head: V3
+    pub neck_at: V3
+    pub neck: V3
+    pub chest_at: V3
+    pub chest: V3
+    /// How the lower half of the head narrows (below 0) or widens.
+    pub taper: f32
+    pub s: f32
+    pub skin: u32
+    pub hair: u32
+    pub brow: u32
+    pub iris: u32
+    pub lip: u32
+    pub eye_x: f32
+    pub top: u32
+    pub trim: u32
+    pub trousers: u32
+}
+
+priv fn grown(name: str, head: V3, taper: f32, drop: f32, skin: u32, hair: u32, brow: u32, iris: u32, eye_x: f32, top: u32, trim: u32, trousers: u32) -> Who {
+    Who { name: name.clone(), head, neck_at: v(0.0f32, 0.0f32 - drop, -10.0f32), neck: v(46.0f32, 60.0f32, 46.0f32), chest_at: v(0.0f32, 0.0f32 - drop - 120.0f32, -20.0f32),
+        chest: v(175.0f32, 85.0f32, 95.0f32), taper, s: 1.0f32, skin, hair, brow, iris, lip: 0xa9524d, eye_x, top, trim, trousers }
+}
+priv fn child(name: str, head: V3, taper: f32, drop: f32, skin: u32, hair: u32, brow: u32, iris: u32, eye_x: f32, top: u32, trim: u32, trousers: u32) -> Who {
+    Who { name: name.clone(), head, neck_at: v(0.0f32, 0.0f32 - drop, -8.0f32), neck: v(38.0f32, 50.0f32, 38.0f32), chest_at: v(0.0f32, 0.0f32 - drop - 100.0f32, -17.0f32),
+        chest: v(145.0f32, 71.0f32, 79.0f32), taper, s: 0.83f32, skin, hair, brow, iris, lip: 0xb4605a, eye_x: eye_x * 0.83f32, top, trim, trousers }
+}
+
+pub fn visitors() -> Vec<Who> {
+    [
+        grown("ada", v(104.0f32, 142.0f32, 101.0f32), -0.06f32, 150.0f32, 0xa9704c, 0x4a2a20, 0x4f3025, 0x3b2216, 41.0f32, 0x7e4a7b, 0xf0c36a, 0x3f3a55),
+        child("juno", v(99.0f32, 104.0f32, 96.0f32), 0.02f32, 110.0f32, 0xe0ab7e, 0x241c22, 0x4a3a42, 0x3a2418, 46.0f32, 0x33527a, 0xf3ead8, 0x6b5a48),
+        child("kofi", v(104.0f32, 105.0f32, 101.0f32), 0.07f32, 111.0f32, 0x8a5638, 0x251912, 0x2c1c14, 0x2a180e, 43.0f32, 0xe8903f, 0x7c3f52, 0x35506a),
+        child("nell", v(96.0f32, 108.0f32, 93.0f32), -0.1f32, 115.0f32, 0xf6d3b8, 0xc9642f, 0xb06a40, 0x4d6b45, 44.0f32, 0x4f8f8b, 0xf6e7c8, 0x8a4b52),
+        grown("ruth", v(107.0f32, 126.0f32, 104.0f32), 0.05f32, 134.0f32, 0xc68e68, 0xb9b6b0, 0x9a958d, 0x4a2e1c, 42.5f32, 0x4d6b88, 0xf3ead8, 0x5a5560),
+        grown("sami", v(116.0f32, 132.0f32, 113.0f32), 0.12f32, 140.0f32, 0xd79c74, 0x3a2b24, 0x453228, 0x33200f, 45.0f32, 0x5d7d4a, 0x2f4430, 0x4a4038),
+    ]
+}
+
+/// What a face does. Lid edges are angles about the middle of the eye, in degrees.
+@derive(Copy)
+pub struct Mood {
+    pub upper: f32
+    pub lower: f32
+    pub cheek: f32
+    pub jaw: f32
+    pub brow: f32
+    pub corner: f32
+    pub wide: f32
+    pub open: f32
+    pub teeth: bool
+}
+
+pub fn calm() -> Mood { Mood { upper: 34.0f32, lower: 40.0f32, cheek: 0.0f32, jaw: 0.0f32, brow: 0.0f32, corner: 2.0f32, wide: 21.0f32, open: 0.0f32, teeth: false } }
+pub fn smile() -> Mood { Mood { upper: 30.0f32, lower: 28.0f32, cheek: 5.0f32, jaw: 0.0f32, brow: 2.0f32, corner: 10.0f32, wide: 28.0f32, open: 1.5f32, teeth: false } }
+pub fn surprise() -> Mood { Mood { upper: 52.0f32, lower: 48.0f32, cheek: 0.0f32, jaw: 5.0f32, brow: 9.0f32, corner: 0.0f32, wide: 13.0f32, open: 20.0f32, teeth: false } }
+pub fn delight() -> Mood { Mood { upper: 5.0f32, lower: -3.0f32, cheek: 7.0f32, jaw: 2.0f32, brow: 5.0f32, corner: 11.0f32, wide: 30.0f32, open: 16.0f32, teeth: true } }
+pub fn blink() -> Mood {
+    let m = calm()
+    m.upper = -5.0f32
+    m.lower = 5.0f32
+    m
+}
+
+priv fn forms(w: Who) -> Vec<Form> {
+    let s = w.s
+    let skin_colour = hex(w.skin)
+    let out: Vec<Form> = [skull(v(0.0f32, 0.0f32, 0.0f32), w.head, w.taper, skin_colour)]
+    out.push(limb(v(0.0f32, 0.0f32 - w.head.y * 0.45f32, -14.0f32), v(0.0f32, w.neck_at.y - w.neck.y * 0.7f32, w.neck_at.z), w.neck.x * 0.78f32, w.neck.x * 0.9f32, 16.0f32 * s, skin_colour))
+    for side in [-1.0f32, 1.0f32] {
+        out.push(ball(v(side * (w.head.x - 1.0f32), -19.0f32 * s, -8.0f32), v(9.0f32 * s, 23.0f32 * s, 15.0f32 * s), 5.0f32, skin_colour))
+        out.push(hollow(v(side * (w.head.x + 7.0f32 * s), -19.0f32 * s, -5.0f32), v(6.0f32 * s, 13.0f32 * s, 9.0f32 * s), 4.0f32, mix(skin_colour, hex(0xb0554a), 0.25f32)))
+    }
+    out
+}
+
+/// The z of the skin seen from the front at (x, y).
+pub fn front(shape: Vec<Form>, x: f32, y: f32) -> f32 {
+    let far = 200.0f32
+    let near = 0.0f32
+    for i in 0..60u64 {
+        let z = 200.0f32 - i.to_f32() * 4.0f32
+        let (d, _) = field(shape, v(x, y, z))
+        if d < 0.0f32 {
+            near = z
+            break
+        }
+        far = z
+    }
+    for i in 0..12u64 {
+        let z = 0.5f32 * (far + near)
+        let (d, _) = field(shape, v(x, y, z))
+        if d < 0.0f32 { near = z } else { far = z }
+    }
+    near
+}
+
+priv fn near(p: V3, at: V3, reach: f32) -> f32 { 1.0f32 - smooth(0.0f32, reach, len(sub(p, at))) }
+
+/// The skin of head and neck, without expression.
+pub struct Skin {
+    pub shape: Vec<Form>
+    pub mesh: Mesh
+    pub eye: [V3; 2]
+    pub radius: f32
+}
+
+pub fn skin_of(w: Who) -> Skin {
+    let s = w.s
+    let base = forms(w)
+    let ex = w.eye_x
+    let zf = front(base, ex, -5.0f32 * s)
+    let radius = 14.5f32 * s
+    let left = v(0.0f32 - ex, -5.0f32 * s, zf - radius * 0.62f32)
+    let right = v(ex, -5.0f32 * s, zf - radius * 0.62f32)
+    let shape = forms(w)
+    let skin_colour = hex(w.skin)
+    let tip_y = -34.0f32 * s
+    let zn = front(base, 0.0f32, tip_y)
+    let rose = mix(skin_colour, hex(0xc4574c), 0.22f32)
+    shape.push(limb(v(0.0f32, -6.0f32 * s, front(base, 0.0f32, -6.0f32 * s) - 5.0f32), v(0.0f32, tip_y, zn + 6.0f32 * s), 4.0f32 * s, 7.0f32 * s, 9.0f32 * s, skin_colour))
+    shape.push(ball(v(0.0f32, tip_y, zn + 6.0f32 * s), v(9.0f32 * s, 7.5f32 * s, 7.5f32 * s), 5.0f32 * s, rose))
+    for side in [-1.0f32, 1.0f32] {
+        shape.push(ball(v(side * 7.5f32 * s, tip_y - 2.0f32 * s, zn + 2.0f32 * s), v(6.0f32 * s, 5.0f32 * s, 6.0f32 * s), 4.0f32 * s, rose))
+        shape.push(hollow(v(side * ex, -5.0f32 * s, zf + 5.0f32), v(19.0f32 * s, 14.0f32 * s, 11.0f32 * s), 7.0f32 * s, skin_colour))
+    }
+    let low = v(0.0f32 - w.head.x - 22.0f32, w.neck_at.y - w.neck.y * 0.7f32 - 45.0f32, 0.0f32 - w.head.z - 22.0f32)
+    let high = v(w.head.x + 22.0f32, w.head.y + 10.0f32, w.head.z + 30.0f32)
+    let m = skin(shape, low, high, 6.7f32 * s)
+    let blush = hex(0xe5776f)
+    for i in 0..m.pos.len() {
+        let p = m.pos[i]
+        if p.z > 20.0f32 {
+            let k = near(v(std.f32.abs(p.x), p.y, 0.0f32), v(64.0f32 * s, -46.0f32 * s, 0.0f32), 30.0f32 * s)
+            m.col[i] = mix(m.col[i], blush, 0.45f32 * k)
+        }
+    }
+    Skin { shape, mesh: m, eye: [left, right], radius }
+}
+
+priv const RAD: f32 = 0.0174532925f32
+
+/// One lid over an eye: a piece of a shell from above (or below) down to its edge.
+priv fn lid(mut m: Mesh, at: V3, r: f32, top: bool, edge: f32, colour: V3, lash: V3) {
+    let first = m.pos.len().to_u32()
+    let (rows, cols) = (7u64, 14u64)
+    let up = if top { 1.0f32 } else { -1.0f32 }
+    for i in 0..rows + 1 {
+        for j in 0..cols + 1 {
+            let a = (j.to_f32() / cols.to_f32() * 2.0f32 - 1.0f32) * 88.0f32 * RAD
+            // The edge is an arch: highest in the middle, down to the corners.
+            let end = (edge * cos(a)) * RAD
+            let start = 88.0f32 * RAD
+            let t = i.to_f32() / rows.to_f32()
+            let t = if i == rows { 1.0f32 } else { std.f32.min(t * 1.14f32, 0.94f32) }
+            let e = up * (start + (end - start) * t)
+            let out = if i == rows { r - 0.5f32 } else { r }
+            let _ = m.point(add(at, v(out * cos(e) * sin(a), out * sin(e), out * cos(e) * cos(a))), if top && i + 1 >= rows { lash } else { colour })
+        }
+    }
+    let w = (cols + 1).to_u32()
+    for i in 0..rows {
+        for j in 0..cols {
+            let a = first + i.to_u32() * w + j.to_u32()
+            if top { m.quad(a, a + w, a + w + 1u32, a + 1u32) } else { m.quad(a, a + 1u32, a + w + 1u32, a + w) }
+        }
+    }
+}
+
+pub fn head(w: Who, k: Skin, mood: Mood) -> Mesh {
+    let s = w.s
+    let m = Mesh.new()
+    for i in 0..k.mesh.pos.len() {
+        let p = k.mesh.pos[i]
+        let q = p
+        if p.z > 10.0f32 {
+            let side = std.f32.copysign(1.0f32, p.x)
+            let cheek = near(v(std.f32.abs(p.x), p.y, 0.0f32), v(48.0f32 * s, -56.0f32 * s, 0.0f32), 38.0f32 * s)
+            q = add(q, scale(v(side * 0.4f32, 1.0f32, 0.45f32), mood.cheek * cheek * s))
+            let chin = near(v(p.x, p.y, 0.0f32), v(0.0f32, -104.0f32 * s, 0.0f32), 55.0f32 * s)
+            q = v(q.x, q.y - mood.jaw * chin * s, q.z)
+        }
+        let _ = m.point(q, k.mesh.col[i])
+    }
+    for i in 0..k.mesh.idx.len() { m.idx.push(k.mesh.idx[i]) }
+    let lid_colour = mix(hex(w.skin), hex(0x8a4a3a), 0.12f32)
+    let lash = hex(0x33211a)
+    for e in 0..2u64 {
+        lid(mut m, k.eye[e], k.radius + 1.4f32 * s, true, mood.upper, lid_colour, lash)
+        lid(mut m, k.eye[e], k.radius + 1.2f32 * s, false, mood.lower, lid_colour, lash)
+    }
+    if w.name == "nell" {
+        let freckle = hex(0xa96a48)
+        for (fx, fy) in [(56.0f32, -33.0f32), (72.0f32, -41.0f32), (47.0f32, -46.0f32), (64.0f32, -50.0f32)] {
+            for side in [-1.0f32, 1.0f32] {
+                let (x, y) = (side * fx * s, fy * s)
+                m.blob(v(x, y, front(k.shape, x, y) + mood.cheek * 0.25f32), v(1.7f32, 1.7f32, 0.9f32), 2.0f32, 4, 8, freckle)
+            }
+        }
+    }
+    m
+}
+
+/// One eyeball, looking along z.
+pub fn eye(w: Who, at: V3, r: f32) -> Mesh {
+    let m = Mesh.new()
+    let white = hex(0xf4efe8)
+    let iris = hex(w.iris)
+    let dark = hex(0x120b08)
+    let rings: Vec<(f32, V3)> = [(0.0f32, dark), (13.0f32, dark), (14.0f32, iris), (25.0f32, mix(iris, hex(0xffffff), 0.08f32)), (28.0f32, mix(iris, dark, 0.5f32)), (30.0f32, white), (55.0f32, white), (90.0f32, white), (125.0f32, white), (180.0f32, white)]
+    let cols = 24u64
+    for i in 0..rings.len() {
+        let (angle, colour) = rings[i]
+        for j in 0..cols + 1 {
+            let a = j.to_f32() / cols.to_f32() * 2.0f32 * PI
+            let t = angle * RAD
+            let _ = m.point(add(at, v(r * sin(t) * cos(a), r * sin(t) * sin(a), r * cos(t))), colour)
+        }
+    }
+    let n = (cols + 1).to_u32()
+    for i in 0..rings.len() - 1 {
+        for j in 0..cols {
+            let a = i.to_u32() * n + j.to_u32()
+            m.quad(a, a + n, a + n + 1u32, a + 1u32)
+        }
+    }
+    m.blob(add(at, v(r * 0.17f32, r * 0.22f32, r * 0.99f32)), v(r * 0.11f32, r * 0.11f32, r * 0.05f32), 2.0f32, 6, 10, hex(0xffffff))
+    m
+}
+
+/// `path` laid onto the face, `off` in front of it.
+priv fn laid(shape: Vec<Form>, path: Vec<V3>, off: f32) -> Vec<V3> {
+    let out: Vec<V3> = []
+    for i in 0..path.len() { out.push(v(path[i].x, path[i].y, front(shape, path[i].x, path[i].y) + off)) }
+    out
+}
+
+pub fn brows(w: Who, k: Skin, mood: Mood) -> Mesh {
+    let s = w.s
+    let m = Mesh.new()
+    let y = (28.0f32 + mood.brow) * s
+    for side in [-1.0f32, 1.0f32] {
+        let inner = v(side * (w.eye_x - 14.0f32 * s), y, 0.0f32)
+        let outer = v(side * (w.eye_x + 15.0f32 * s), y - 1.0f32 * s, 0.0f32)
+        let path = curve(inner, v(side * w.eye_x, y + 7.0f32 * s, 0.0f32), outer, 10)
+        m.tube(laid(k.shape, path, 1.6f32 * s), tapered(10, 1.8f32 * s, 3.2f32 * s), 8, hex(w.brow))
+    }
+    m
+}
+
+pub fn mouth(w: Who, k: Skin, mood: Mood) -> Mesh {
+    let s = w.s
+    let m = Mesh.new()
+    let y = -68.0f32 * s - mood.jaw * s * 0.5f32
+    let wide = mood.wide * s
+    let left = v(0.0f32 - wide, y + mood.corner * 0.6f32 * s, 0.0f32)
+    let right = v(wide, y + mood.corner * 0.6f32 * s, 0.0f32)
+    // A surprised mouth is round: both lips bow away from the corners.
+    let up_mid = y - mood.corner * 0.4f32 * s + (if mood.corner < 1.0f32 { mood.open * 0.45f32 * s } else { 0.0f32 })
+    let low_mid = y - mood.corner * 0.4f32 * s - mood.open * s * (if mood.corner < 1.0f32 { 0.55f32 } else { 1.0f32 }) - 0.5f32 * s
+    let upper = curve(left, v(0.0f32, up_mid, 0.0f32), right, 16)
+    let lower = curve(left, v(0.0f32, low_mid, 0.0f32), right, 16)
+    let inside = hex(0x4a1712)
+    let teeth = hex(0xf2ece0)
+    let first = m.pos.len().to_u32()
+    for i in 0..17u64 {
+        let a = upper[i]
+        let b = lower[i]
+        // Dark behind the lips, with a strip of teeth at the top when the mouth laughs.
+        let cut = mix(a, b, if mood.teeth { 0.34f32 } else { 0.0f32 })
+        let za = front(k.shape, a.x, a.y) + 1.0f32 * s
+        let zc = front(k.shape, cut.x, cut.y) + 1.0f32 * s
+        let zb = front(k.shape, b.x, b.y) + 1.0f32 * s
+        let _ = m.point(v(a.x, a.y, za), teeth)
+        let _ = m.point(v(cut.x, cut.y, zc), teeth)
+        let _ = m.point(v(cut.x, cut.y, zc), inside)
+        let _ = m.point(v(b.x, b.y, zb), inside)
+    }
+    for i in 0..16u32 {
+        let a = first + i * 4u32
+        m.quad(a, a + 1u32, a + 5u32, a + 4u32)
+        m.quad(a + 2u32, a + 3u32, a + 7u32, a + 6u32)
+    }
+    let lip = mix(hex(w.lip), hex(w.skin), 0.2f32)
+    m.tube(laid(k.shape, upper, 1.4f32 * s), tapered(16, 1.5f32 * s, 2.5f32 * s), 8, lip)
+    m.tube(laid(k.shape, lower, 1.4f32 * s), tapered(16, 1.6f32 * s, 3.4f32 * s), 8, lip)
+    m
+}

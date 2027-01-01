@@ -1,0 +1,175 @@
+/// Triangle meshes, the few shapes they are drawn from, and the file they are written to (sculpt/README.md).
+namespace sculpt
+
+pub struct Mesh {
+    pub pos: Vec<V3>
+    pub col: Vec<V3>
+    pub idx: Vec<u32>
+}
+
+pub fn Mesh.new() -> Mesh { Mesh { pos: [], col: [], idx: [] } }
+
+pub fn Mesh.point(mut m: Mesh, p: V3, colour: V3) -> u32 {
+    m.pos.push(p)
+    m.col.push(colour)
+    (m.pos.len() - 1).to_u32()
+}
+
+pub fn Mesh.tri(mut m: Mesh, a: u32, b: u32, c: u32) {
+    m.idx.push(a)
+    m.idx.push(b)
+    m.idx.push(c)
+}
+
+/// Four corners, counter-clockwise seen from outside.
+pub fn Mesh.quad(mut m: Mesh, a: u32, b: u32, c: u32, d: u32) {
+    m.tri(a, b, c)
+    m.tri(a, c, d)
+}
+
+/// A grid of `rows + 1` by `cols + 1` points, the first of them at `first`.
+priv fn Mesh.weave(mut m: Mesh, first: u32, rows: u64, cols: u64, flip: bool) {
+    let w = (cols + 1).to_u32()
+    for r in 0..rows {
+        for c in 0..cols {
+            let a = first + r.to_u32() * w + c.to_u32()
+            if flip { m.quad(a, a + w, a + w + 1u32, a + 1u32) } else { m.quad(a, a + 1u32, a + w + 1u32, a + w) }
+        }
+    }
+}
+
+priv fn bent(x: f32, power: f32) -> f32 { std.f32.copysign(std.f32.pow(std.f32.abs(x), 2.0f32 / power), x) }
+
+/// A round thing of three half widths. `power` 2 is an ellipsoid, 8 nearly a box.
+pub fn Mesh.blob(mut m: Mesh, at: V3, r: V3, power: f32, rows: u64, cols: u64, colour: V3) {
+    let first = m.pos.len().to_u32()
+    for i in 0..rows + 1 {
+        let up = (i.to_f32() / rows.to_f32() - 0.5f32) * PI
+        for j in 0..cols + 1 {
+            let round = j.to_f32() / cols.to_f32() * 2.0f32 * PI
+            let c = bent(cos(up), power)
+            let _ = m.point(add(at, v(r.x * c * bent(sin(round), power), r.y * bent(sin(up), power), r.z * c * bent(cos(round), power))), colour)
+        }
+    }
+    m.weave(first, rows, cols, false)
+}
+
+/// A tube of the radius `radii[i]` around the points of `path`. A radius of 0 closes an end.
+pub fn Mesh.tube(mut m: Mesh, path: Vec<V3>, radii: Vec<f32>, sides: u64, colour: V3) {
+    let n = path.len()
+    let first = m.pos.len().to_u32()
+    let side = v(0.0f32, 0.0f32, 0.0f32)
+    for i in 0..n {
+        let before = path[if i > 0 { i - 1 } else { 0 }]
+        let after = path[if i + 1 < n { i + 1 } else { n - 1 }]
+        let along = unit(sub(after, before))
+        // The first side is any direction across; later ones stay near the one before, so that the tube does not twist.
+        if i == 0 { side = if std.f32.abs(along.z) < 0.9f32 { v(0.0f32, 0.0f32, 1.0f32) } else { v(0.0f32, 1.0f32, 0.0f32) } }
+        side = unit(sub(side, scale(along, dot(side, along))))
+        let other = cross(along, side)
+        for j in 0..sides + 1 {
+            let a = j.to_f32() / sides.to_f32() * 2.0f32 * PI
+            let out = add(scale(side, cos(a)), scale(other, sin(a)))
+            let _ = m.point(add(path[i], scale(out, radii[i])), colour)
+        }
+    }
+    m.weave(first, n - 1, sides, false)
+}
+
+/// A thing turned on a lathe about the upright through `at`: `profile` is (radius, height) from the bottom up.
+pub fn Mesh.lathe(mut m: Mesh, at: V3, profile: Vec<V3>, cols: u64, colour: V3) {
+    let first = m.pos.len().to_u32()
+    for i in 0..profile.len() {
+        for j in 0..cols + 1 {
+            let a = j.to_f32() / cols.to_f32() * 2.0f32 * PI
+            let _ = m.point(add(at, v(profile[i].x * sin(a), profile[i].y, profile[i].x * cos(a))), colour)
+        }
+    }
+    m.weave(first, profile.len() - 1, cols, false)
+}
+
+/// A smooth line through three points, `n` steps long.
+pub fn curve(a: V3, through: V3, b: V3, n: u64) -> Vec<V3> {
+    let mid = sub(scale(through, 2.0f32), scale(add(a, b), 0.5f32))
+    let out: Vec<V3> = []
+    for i in 0..n + 1 {
+        let t = i.to_f32() / n.to_f32()
+        out.push(mix(mix(a, mid, t), mix(mid, b, t), t))
+    }
+    out
+}
+
+/// Radii for a tube of `n` steps: `wide` in the middle, round and closed at both ends.
+pub fn tapered(n: u64, end: f32, wide: f32) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for i in 0..n + 1 {
+        let t = i.to_f32() / n.to_f32()
+        out.push(if i == 0 || i == n { 0.0f32 } else { end + (wide - end) * sin(t * PI) })
+    }
+    out
+}
+
+pub fn Mesh.normals(m: Mesh) -> Vec<V3> {
+    let out: Vec<V3> = Vec.filled<V3>(m.pos.len(), v(0.0f32, 0.0f32, 0.0f32))
+    for t in 0..m.idx.len() / 3 {
+        let (a, b, c) = (m.idx[3 * t].to_u64(), m.idx[3 * t + 1].to_u64(), m.idx[3 * t + 2].to_u64())
+        let n = cross(sub(m.pos[b], m.pos[a]), sub(m.pos[c], m.pos[a]))
+        out[a] = add(out[a], n)
+        out[b] = add(out[b], n)
+        out[c] = add(out[c], n)
+    }
+    for i in 0..out.len() { out[i] = unit(out[i]) }
+    out
+}
+
+priv fn real(mut to: Vec<u8>, x: f32) { to.push_u32_le(std.f32.to_bits(x)) }
+priv fn three(mut to: Vec<u8>, p: V3) {
+    real(mut to, p.x)
+    real(mut to, p.y)
+    real(mut to, p.z)
+}
+
+/// One expression of a mesh: the same triangles with other points.
+pub struct Target {
+    pub name: str
+    pub mesh: Mesh
+}
+
+/// The bytes of a mesh file. Every target must have the triangles of `m`.
+pub fn encode(m: Mesh, targets: Vec<Target>) -> Vec<u8> {
+    let least = m.pos[0]
+    let most = m.pos[0]
+    for k in 0..targets.len() + 1 {
+        for i in 0..m.pos.len() {
+            let p = if k == 0 { m.pos[i] } else { targets[k - 1].mesh.pos[i] }
+            least = v(std.f32.min(least.x, p.x), std.f32.min(least.y, p.y), std.f32.min(least.z, p.z))
+            most = v(std.f32.max(most.x, p.x), std.f32.max(most.y, p.y), std.f32.max(most.z, p.z))
+        }
+    }
+    let out: Vec<u8> = []
+    out.push_str("OSM1")
+    out.push_u32_le(m.pos.len().to_u32())
+    out.push_u32_le(m.idx.len().to_u32())
+    out.push_u32_le(targets.len().to_u32())
+    three(mut out, least)
+    three(mut out, most)
+    let n = m.normals()
+    for i in 0..m.pos.len() {
+        three(mut out, m.pos[i])
+        three(mut out, n[i])
+        three(mut out, m.col[i])
+        real(mut out, 1.0f32)
+    }
+    for i in 0..m.idx.len() { out.push_u32_le(m.idx[i]) }
+    for k in 0..targets.len() {
+        let name = targets[k].name.clone()
+        let b = std.bytes.of_str(name)
+        for i in 0..16u64 { out.push_byte(if i < b.len() { b[i] } else { 0u8 }) }
+        let tn = targets[k].mesh.normals()
+        for i in 0..m.pos.len() {
+            three(mut out, targets[k].mesh.pos[i])
+            three(mut out, tn[i])
+        }
+    }
+    out
+}

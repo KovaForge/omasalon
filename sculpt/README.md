@@ -5,7 +5,7 @@ along curves. It is written in Blood and run by hand; the files it writes are co
 need it.
 
 ```
-blood run sculpt.main -- data/models
+cd sculpt && blood run --release sculpt.main -- ../data/models
 ```
 
 Space and units are those of [docs/CORE_API.md](../docs/CORE_API.md): y up, z towards the viewer, the origin in the middle

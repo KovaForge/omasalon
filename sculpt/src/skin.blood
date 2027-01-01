@@ -1,0 +1,123 @@
+/// Melted round shapes, and the skin around them: "naive surface nets" (S. F. Gibson, 1998), one point in each cell of a
+/// grid that the surface passes through, and a square for each grid edge that it crosses.
+namespace sculpt
+
+@derive(Copy)
+pub struct Form {
+    /// 0 an ellipsoid, 1 a capsule from `a` to `b` with the radius `r.x` to `r.y`, 2 a head: an ellipsoid whose lower half is
+    /// narrowed or widened by `taper`.
+    pub kind: u32
+    pub a: V3
+    pub b: V3
+    pub r: V3
+    pub taper: f32
+    /// How softly it melts into what is there.
+    pub blend: f32
+    /// Taken away instead of added.
+    pub cut: bool
+    pub colour: V3
+}
+
+pub fn ball(at: V3, r: V3, blend: f32, colour: V3) -> Form { Form { kind: 0u32, a: at, b: at, r, taper: 0.0f32, blend, cut: false, colour } }
+pub fn hollow(at: V3, r: V3, blend: f32, colour: V3) -> Form { Form { kind: 0u32, a: at, b: at, r, taper: 0.0f32, blend, cut: true, colour } }
+pub fn limb(a: V3, b: V3, from: f32, to: f32, blend: f32, colour: V3) -> Form { Form { kind: 1u32, a, b, r: v(from, to, 0.0f32), taper: 0.0f32, blend, cut: false, colour } }
+pub fn skull(at: V3, r: V3, taper: f32, colour: V3) -> Form { Form { kind: 2u32, a: at, b: at, r, taper, blend: 1.0f32, cut: false, colour } }
+
+priv fn oval(p: V3, r: V3) -> f32 {
+    let k0 = len(v(p.x / r.x, p.y / r.y, p.z / r.z))
+    let k1 = len(v(p.x / (r.x * r.x), p.y / (r.y * r.y), p.z / (r.z * r.z)))
+    if k1 > 0.000001f32 { k0 * (k0 - 1.0f32) / k1 } else { 0.0f32 - std.f32.min(r.x, std.f32.min(r.y, r.z)) }
+}
+
+priv fn Form.distance(f: Form, p: V3) -> f32 {
+    if f.kind == 1u32 {
+        let ab = sub(f.b, f.a)
+        let t = sat(dot(sub(p, f.a), ab) / std.f32.max(dot(ab, ab), 0.000001f32))
+        return len(sub(p, add(f.a, scale(ab, t)))) - (f.r.x + (f.r.y - f.r.x) * t)
+    }
+    let q = sub(p, f.a)
+    if f.kind == 2u32 {
+        // Above the middle it is the round body that the hair lies on.
+        let low = sat((0.0f32 - q.y) / f.r.y)
+        let wide = 1.0f32 + f.taper * low * low
+        q = v(q.x / wide, q.y, q.z / (1.0f32 + 0.4f32 * f.taper * low * low))
+    }
+    oval(q, f.r)
+}
+
+/// The distance to the skin, less than 0 inside, and the colour there.
+pub fn field(forms: Vec<Form>, p: V3) -> (f32, V3) {
+    let d = 100000.0f32
+    let colour = v(1.0f32, 1.0f32, 1.0f32)
+    for i in 0..forms.len() {
+        let f = forms[i]
+        let e = f.distance(p)
+        if f.cut {
+            let h = sat(0.5f32 - 0.5f32 * (d + e) / f.blend)
+            d = d + (0.0f32 - e - d) * h + f.blend * h * (1.0f32 - h)
+            colour = mix(colour, f.colour, h)
+        } else {
+            let h = sat(0.5f32 + 0.5f32 * (d - e) / f.blend)
+            d = d + (e - d) * h - f.blend * h * (1.0f32 - h)
+            colour = mix(colour, f.colour, h)
+        }
+    }
+    (d, colour)
+}
+
+priv fn corner(low: V3, step: f32, i: u64, j: u64, k: u64) -> V3 { v(low.x + i.to_f32() * step, low.y + j.to_f32() * step, low.z + k.to_f32() * step) }
+
+priv const NONE: u32 = 0xffffffffu32
+
+/// The skin of `forms` within the box from `low` to `high`, with one point to about every `step`.
+pub fn skin(forms: Vec<Form>, low: V3, high: V3, step: f32) -> Mesh {
+    let nx = std.f32.floor((high.x - low.x) / step).to_u64() + 2
+    let ny = std.f32.floor((high.y - low.y) / step).to_u64() + 2
+    let nz = std.f32.floor((high.z - low.z) / step).to_u64() + 2
+    let d: Vec<f32> = []
+    for k in 0..nz { for j in 0..ny { for i in 0..nx {
+        let (e, _) = field(forms, corner(low, step, i, j, k))
+        d.push(e)
+    } } }
+    let m = Mesh.new()
+    let cell: Vec<u32> = Vec.filled<u32>(nx * ny * nz, NONE)
+    for k in 0..nz - 1 { for j in 0..ny - 1 { for i in 0..nx - 1 {
+        let sum = v(0.0f32, 0.0f32, 0.0f32)
+        let crossings = 0u64
+        for axis in 0..3u64 { for a in 0..2u64 { for b in 0..2u64 {
+            let (i0, j0, k0) = if axis == 0 { (i, j + a, k + b) } else if axis == 1 { (i + a, j, k + b) } else { (i + a, j + b, k) }
+            let (i1, j1, k1) = if axis == 0 { (i0 + 1, j0, k0) } else if axis == 1 { (i0, j0 + 1, k0) } else { (i0, j0, k0 + 1) }
+            let s = d[(k0 * ny + j0) * nx + i0]
+            let t = d[(k1 * ny + j1) * nx + i1]
+            if (s < 0.0f32) != (t < 0.0f32) {
+                sum = add(sum, mix(corner(low, step, i0, j0, k0), corner(low, step, i1, j1, k1), s / (s - t)))
+                crossings += 1
+            }
+        } } }
+        if crossings == 0 { continue }
+        let p = scale(sum, 1.0f32 / crossings.to_f32())
+        // One step along the slope brings the point onto the skin.
+        let (e, _) = field(forms, p)
+        let (ex, _) = field(forms, add(p, v(0.5f32, 0.0f32, 0.0f32)))
+        let (ey, _) = field(forms, add(p, v(0.0f32, 0.5f32, 0.0f32)))
+        let (ez, _) = field(forms, add(p, v(0.0f32, 0.0f32, 0.5f32)))
+        let slope = unit(v(ex - e, ey - e, ez - e))
+        let on = sub(p, scale(slope, std.f32.clamp(e, 0.0f32 - step, step)))
+        let (_, colour) = field(forms, on)
+        cell[(k * ny + j) * nx + i] = m.point(on, colour)
+    } } }
+    for k in 1..nz - 1 { for j in 1..ny - 1 { for i in 1..nx - 1 {
+        let here = d[(k * ny + j) * nx + i]
+        for axis in 0..3u64 {
+            let there = d[if axis == 0 { (k * ny + j) * nx + i + 1 } else if axis == 1 { (k * ny + j + 1) * nx + i } else { ((k + 1) * ny + j) * nx + i }]
+            if (here < 0.0f32) == (there < 0.0f32) { continue }
+            let c = (k * ny + j) * nx + i
+            // The four cells around this edge, turning about its axis.
+            let (u, w) = if axis == 0 { (nx, nx * ny) } else if axis == 1 { (nx * ny, 1u64) } else { (1u64, nx) }
+            let (p0, p1, p2, p3) = (cell[c - u - w], cell[c - w], cell[c], cell[c - u])
+            if p0 == NONE || p1 == NONE || p2 == NONE || p3 == NONE { continue }
+            if here < 0.0f32 { m.quad(p0, p1, p2, p3) } else { m.quad(p0, p3, p2, p1) }
+        }
+    } } }
+    m
+}

@@ -51,5 +51,11 @@
       "hair": "over",
       "whenCut": "The tie holds its puff. When the puff is cut down to the tie, the tie drops to the floor. It comes back with grow-back or undo."
     }
-  ]
+  ],
+  "bodies": {
+    "head": {"at": [0, 0, 0], "radii": [96, 108, 93]},
+    "neck": {"at": [0, -115, -8], "radii": [38, 50, 38]},
+    "shoulders": {"at": [0, -215, -17], "radii": [145, 71, 79]}
+  },
+  "floor": -430
 }
