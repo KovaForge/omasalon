@@ -28,7 +28,7 @@ jobs:
           mkdir -p /opt/blood && tar -xzf blood-0.0.25-linux-x86_64.tar.gz -C /opt/blood
           dirname "$(find /opt/blood -type f -name blood | head -1)" >> "$GITHUB_PATH"
       - name: The rules of the game
-        run: cd core && blood check . && blood test .
+        run: ulimit -s unlimited && cd core && blood check . && blood test .   # the tests hold the whole game state on the stack
       - name: Build, then test the program
         run: |
           cmake -S . -B build -G Ninja
