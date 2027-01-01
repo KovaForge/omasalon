@@ -27,7 +27,7 @@ Only to `https://api.minimax.io`, and no redirect is followed. `OMASALON_VOICE_S
    - `said`: this visitor's last four sentences, so that none is repeated;
    - `jars`: for a question, the names of the salon's twelve colours.
 
-   Nothing about the child is sent. The device's language and cookies are not sent.
+   The fixed instructions say that the player is a child, and `happened` is what was done in the game. Nothing else about the child is sent. The device's language and cookies are not sent.
 2. `POST /v1/t2a_v2`, model `speech-2.8-turbo`: the sentence and the visitor's voice, asked as 24 kHz PCM.
 
 `tests/voice_test.cpp` holds the exact content of both.

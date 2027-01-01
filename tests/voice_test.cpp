@@ -293,6 +293,18 @@ private slots:
         for (const QString moment : {"compliment", "mirror", "bye"})
             QVERIFY(talk::fits(talk::ownSentence(moment, "brush"), juno(moment, {"brush"}), "brush"));
     }
+    void praiseIsForTheHairdresserAndNotForTheirHair() {
+        for (const QString no : {"You have lovely soft hair!", "You have such beautiful curls!", "You are a wonderful customer!",
+                                 "You are sitting so nicely!", "Thank you for sitting so still!", "I gave you lovely curls!", "Let me fix that!",
+                                 "Come back soon!", "Bye bye, come back soon!", "Want me to cut more?", "Is that short enough for you?"})
+            for (const QString moment : {"react", "ask", "compliment", "bye"})
+                QVERIFY2(!talk::fromTheChair(no, moment, "brush"), qPrintable(no));
+        for (const QString yes : {"You have such clever hands!", "You are so gentle with my hair!", "You have made my hair so soft!",
+                                  "You have given me lovely curls!", "You have made such lovely curls!", "Your brush tickles so nicely!",
+                                  "Thank you, I will come back soon!", "Bye bye, see you soon!", "Do you think curls would suit me?",
+                                  "What would look nice on me?", "Can I have pink hair?", "What a kind hairdresser you are!"})
+            QVERIFY2(talk::fromTheChair(yes, "compliment", "brush"), qPrintable(yes));
+    }
     void whatWasSaidJustNowIsNotSaidAgain() {
         Standin service; // always writes the same
         QTemporaryDir dir;

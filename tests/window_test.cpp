@@ -532,6 +532,37 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("react"), 10000); // and when the finger lifts
         w->setProperty("voice", QVariant());
     }
+    void aHelloComesAlsoWhenTheServiceIsSlow() {
+        Visit v;
+        v.service.delay = 1000; // the picture is shown before the words are there
+        visit(v);
+        v.voice->patience = 3500;
+        QTRY_VERIFY_WITH_TIMEOUT(wisher()->showing() == "wish", 30000);
+        QTRY_VERIFY2_WITH_TIMEOUT(v.moments.contains("greet"), qPrintable(wisher()->wish()), 14000);
+        w->setProperty("voice", QVariant());
+    }
+    void aReactionNamesTheColourThatWasJustUsed() {
+        Visit v;
+        visit(v);
+        v.service.words = [](const QJsonObject &facts) {
+            const QString wish = facts.value("wishes").toArray().at(0).toString();
+            const QJsonArray h = facts.value("happened").toArray();
+            const QString colour = h.isEmpty() ? QString() : h.last().toObject().value("colour").toString();
+            const QString say = facts.value("moment") == "react" ? "Ooh, " + colour + "!" : "Hello, " + QString(wish).replace('+', " and ") + " please!";
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{"wish", wish}, {"say", say}}).toJson());
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QVERIFY(wisher()->ask("brush"));
+        v.voice->lull = 60000;
+        v.voice->rest = 60000;
+        work("colour", "#6e8f4a"); // green
+        QTest::qWait(1000);
+        v.voice->rest = 1500;
+        work("colour", "#e27d93"); // then pink
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("react"), 10000);
+        QCOMPARE(v.texts.last(), "Ooh, pink!");
+        w->setProperty("voice", QVariant());
+    }
     void mutedNothingIsFetched() {
         sounds->setMuted(true);
         Visit v;

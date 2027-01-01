@@ -161,6 +161,7 @@ void Voice::tick() {
     const bool tied = w.moment == "greet" || w.moment == "nearly" || w.moment == "done";
     if (it != ready_.end() && tied && wisher_ && it->wish != wisher_->wish()) {
         ready_.erase(it); // words for another wish: ask for this one's
+        asked_.remove(w.visitor + '/' + shelf); // that request is over, although its done() is still to come
         fetch(who_, w.moment, {wisher_->wish()}, w.news);
         return;
     }
@@ -316,7 +317,7 @@ void Voice::stopped(const QString &tool, bool cancelled) {
     QString news;
     if (!colour.isEmpty() && !talk::spoken(wisher_->wish()).split('+').contains(colour) && !once_.contains("colour " + colour)) {
         once_.insert("colour " + colour);
-        news = "colour";
+        news = "colour " + colour; // a shelf for each: words about green are not said of pink
     } else if (tool == "cut" && lot && !once_.contains("cut")) {
         once_.insert("cut");
         news = "cut";

@@ -60,7 +60,7 @@ static QStringList jarNames() {
 }
 
 static QString newsWords(const QString &news) {
-    return news == "colour" ? "a colour you did not wish for" : news == "cut" ? "a big cut"
+    return news.startsWith("colour") ? "a colour you did not wish for" : news == "cut" ? "a big cut"
         : news == "curls" ? "your first curls" : news == "undo" ? "the last step was taken back" : QString();
 }
 
@@ -131,7 +131,11 @@ bool fromTheChair(const QString &text, const QString &moment, const QString &wis
         "\\b(?:how about|(?:are you|you) ready|(?:hold|sit|stay) still|here you go|for (?:coming|visiting))\\b|"
         "\\b(?:i'll|i will|i can|can i|may i|shall i|should i|i(?: just)? need to|i'm going to|i am going to|"
         "let me|let's|should we|we can) (?:\\w+ )?"
-        "(?:cut|trim|brush|curl|straighten|colour|color|make|give|help|do|style)\\b(?! my\\b)"));
+        "(?:cut|trim|brush|curl|straighten|colour|color|make|give|help|do|style|fix)\\b(?! my\\b)|"
+        // Praise of the child's hair, or thanks to a customer. "You have made my hair so soft!" is the visitor's.
+        "\\byou(?: have|'ve got)(?: (?!(?:my|me|made)\\b)\\w+){0,3} (?:hair|curls|fringe)\\b|"
+        "\\b(?:customer|want me to|i gave you|you are sitting|you're sitting|for sitting)\\b|\\bfor you\\?|"
+        "(?:^|[.!?,] )(?:please )?come back\\b"));
     if (hairdresser.match(said).hasMatch())
         return false;
     if (moment != "greet")

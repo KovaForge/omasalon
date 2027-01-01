@@ -29,7 +29,7 @@ struct Facts {
     QString character;      // the visitor's, from their data file
     // What the child did in the game, oldest first. Each entry is an object, so that another kind can be added.
     QJsonArray happened;
-    QString news;           // for "react": "colour", "cut", "curls" or "undo"
+    QString news;           // for "react": "colour green", "cut", "curls" or "undo"
     QStringList said;       // the last sentences of this visitor, not to be said again
     // Where sentences of this moment are kept.
     QString shelf() const { return moment == "react" ? "react-" + news : moment; }

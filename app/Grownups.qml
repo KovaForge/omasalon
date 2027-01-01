@@ -122,8 +122,8 @@ Item {
             spacing: 14
             Line { text: "For grown-ups: the visitors' voices"; font.pixelSize: 30; font.bold: true }
             // While the camera is on, its picture needs the room: Close has to stay in the window.
-            Line { visible: !camera.scanning; text: "With a MiniMax key, visitors speak with voices made by AI. The game then sends to MiniMax (api.minimax.io): the game's visitor (name, sex, age group, character), the wish, what was done to the hair, the visitor's last sentences, and the sentence to be spoken." }
-            Line { visible: !camera.scanning; text: "Nothing about your child is sent: no name, no microphone and no picture. The camera is on only while you scan the key, and no picture is kept. Each new sentence costs a little on your MiniMax account, up to the daily number below. Without a key the game works as before." }
+            Line { visible: !camera.scanning; text: "With a MiniMax key, visitors speak with voices made by AI. The game then sends to MiniMax (api.minimax.io): the game's visitor (name, sex, age group, character), the moment of the visit, the wish and how far it has come, what was done to the hair, the salon's colours, the visitor's last sentences, and the sentence to be spoken. It also says that the player is a child." }
+            Line { visible: !camera.scanning; text: "Nothing else about your child is sent: no name, no microphone and no picture. The camera is on only while you scan the key, and no picture is kept. Each new sentence costs a little on your MiniMax account, up to the daily number below. Without a key the game works as before." }
             Line {
                 font.bold: true
                 text: !area.voice ? "" : area.voice.key ? "Voices are on. Sentences paid for today: " + area.voice.used + " of " + area.voice.limit + "."
