@@ -1,5 +1,12 @@
 # omasalon-ear, the speech helper. It goes into a package of its own and is
 # built only with SALON_SHERPA_DIR, an unpacked sherpa-onnx shared release.
+# The package builds this folder on its own: it needs neither Qt nor the game.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  cmake_minimum_required(VERSION 3.25)
+  project(omasalon-ear LANGUAGES CXX)
+  set(CMAKE_CXX_STANDARD 20)
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
+endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 find_library(SHERPA_C_API sherpa-onnx-c-api PATHS ${SALON_SHERPA_DIR}/lib NO_DEFAULT_PATH REQUIRED)
