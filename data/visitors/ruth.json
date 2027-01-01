@@ -31,12 +31,17 @@
     "eyes",
     "mouth",
     "glasses",
-    "hair-front"
+    "hair-front",
+    "bun-swirl"
   ],
   "accessories": [
     {
       "part": "glasses",
       "hair": "under"
+    },
+    {
+      "part": "bun-swirl",
+      "hair": "over"
     }
   ]
 }

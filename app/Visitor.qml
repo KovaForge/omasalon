@@ -68,7 +68,9 @@ Item {
     }
 
     function holds(clip: var): bool {
-        return looks >= 0 && chair.hairAt(clip[0] / 2 * size, clip[1] / 2 * size)
+        // What is drawn on the hair is wider than a clip, so it also needs hair on both sides of its middle.
+        const beside = clip[3] === "vanish" ? [-25, 0, 25] : [0]
+        return looks >= 0 && beside.every(dx => chair.hairAt((clip[0] + dx) / 2 * size, clip[1] / 2 * size, clip[2] === "back"))
     }
 
     component Part: Image {
@@ -151,22 +153,26 @@ Item {
     }
     HairLayer { parent: person.ground; chair: person.chair; depth: 2; pixels: person.pixels }
     Repeater { // what was clipped to the hair drops to the floor, and is back on the head when the hair is
-        model: Object.keys(person.about.hair.clips ?? {})
-        Item {
-            id: dropped
+        // A part marked "vanish" is drawn on the hair, and is simply gone with it.
+        model: Object.keys(person.about.hair.clips ?? {}).filter(name => person.about.hair.clips[name][3] !== "vanish")
+        Item { // the Repeater's own item stays here; what is seen lies on the ground
+            id: slotted
             required property string modelData
-            readonly property var clip: person.about.hair.clips[modelData]
-            readonly property bool gone: !person.holds(clip)
-            parent: person.ground
-            scale: person.size
-            transformOrigin: Item.TopLeft
-            visible: gone
-            Part {
-                file: dropped.modelData
-                lower: dropped.gone ? (person.chair.floor - 6) / person.size - dropped.clip[1] / 2 : 0
-                Behavior on lower {
-                    enabled: dropped.gone
-                    NumberAnimation { duration: 600; easing.type: Easing.InQuad }
+            Item {
+                id: dropped
+                readonly property var clip: person.about.hair.clips[slotted.modelData]
+                readonly property bool gone: !person.holds(clip)
+                parent: person.ground
+                scale: person.size
+                transformOrigin: Item.TopLeft
+                visible: gone
+                Part {
+                    file: slotted.modelData
+                    lower: dropped.gone ? (person.chair.floor - 6) / person.size - dropped.clip[1] / 2 : 0
+                    Behavior on lower {
+                        enabled: dropped.gone
+                        NumberAnimation { duration: 600; easing.type: Easing.InQuad }
+                    }
                 }
             }
         }

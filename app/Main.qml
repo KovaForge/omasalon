@@ -42,10 +42,10 @@ Window {
         Chair {
             id: chair
             anchors.fill: parent
-            origin: Qt.point(window.layout.character[0], window.layout.character[1])
+            origin: Qt.point(window.layout.character[0], window.layout.character[1] + (window.visitor.sits ?? 0))
             zoom: window.layout.zoom
             character: window.visitor
-            floor: (window.layout.hairAt - window.layout.character[1]) / window.layout.zoom
+            floor: (window.layout.hairAt - origin.y) / window.layout.zoom
         }
 
         Loader { // a visitor is drawn in parts with four faces; the first character is not

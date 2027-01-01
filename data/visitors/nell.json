@@ -31,13 +31,19 @@
     "eyes",
     "mouth",
     "hair-front",
-    "ties"
+    "tie-left",
+    "tie-right"
   ],
   "accessories": [
     {
-      "part": "ties",
+      "part": "tie-left",
       "hair": "over",
-      "whenCut": "Each tie holds its puff. When that puff is cut down to the tie, the tie drops to the floor. It comes back with grow-back or undo."
+      "whenCut": "The tie holds its puff. When the puff is cut down to the tie, the tie drops to the floor. It comes back with grow-back or undo."
+    },
+    {
+      "part": "tie-right",
+      "hair": "over",
+      "whenCut": "The tie holds its puff. When the puff is cut down to the tie, the tie drops to the floor. It comes back with grow-back or undo."
     }
   ]
 }

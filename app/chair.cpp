@@ -120,13 +120,18 @@ QRectF Chair::inkBox(const QUrl &drawing) {
                   qreal(ink.width()) / size.width(), qreal(ink.height()) / size.height());
 }
 
-bool Chair::hairAt(qreal x, qreal y) const {
+bool Chair::hairAt(qreal x, qreal y, bool behind) const {
     const salon_State &s = core_.state();
-    for (unsigned i = s.back; i < s.strands; i++)
+    for (unsigned i = behind ? 0 : s.back; i < (behind ? s.back : s.strands); i++)
         // A stub that is left at the root holds nothing.
-        for (int k = 0; k < 16 && s.look.length[i] >= 2 && k <= s.look.length[i]; k++)
-            if (std::hypot(s.point[i * 16 + k].x - x, s.point[i * 16 + k].y - y) < 14)
+        for (int k = 0; k < 15 && s.look.length[i] >= 2 && k < s.look.length[i]; k++) {
+            // The nearest place between two points: on long hair they are far apart.
+            const salon_Point &a = s.point[i * 16 + k], &b = s.point[i * 16 + k + 1];
+            const double dx = b.x - a.x, dy = b.y - a.y, left = std::min(1.0, double(s.look.length[i]) - k);
+            const double t = std::clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy + 1e-6), 0.0, left);
+            if (std::hypot(a.x + dx * t - x, a.y + dy * t - y) < 14)
                 return true;
+        }
     return false;
 }
 

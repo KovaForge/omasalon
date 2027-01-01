@@ -55,24 +55,35 @@ def puffs_front(h):
     return (p('M-236 -5 C-255 -220 -140 -292 0 -292 C140 -292 255 -220 236 -5 C205 -120 110 -192 0 -212 C-110 -192 -205 -120 -236 -5Z', h))
 
 def braid_back(h): return e(0, -65, 240, 245, h) + e(-70, -225, 165, 110, h, 'transform="rotate(-18 -70 -225)"')
+SPINE = [(236, 40), (292, 150), (318, 290), (330, 420), (338, 540)]
+def on_spine(t):
+    i = min(int(t), len(SPINE) - 2)
+    f = t - i
+    return tuple(SPINE[i][k] * (1 - f) + SPINE[i + 1][k] * f for k in (0, 1))
+
+def leaf(n):
+    x, y = on_spine(n * 4 / 12)
+    side = -1 if n % 2 else 1
+    wide = 66 - n * 2.4
+    return (f'M{x + side * 4:.0f} {y - 40:.0f} C{x + side * wide * .9:.0f} {y - 42:.0f} {x + side * wide * 1.08:.0f} {y + 18:.0f} {x + side * wide * .55:.0f} {y + 38:.0f} '
+            f'C{x + side * wide * .15:.0f} {y + 58:.0f} {x - side * wide * .22:.0f} {y + 56:.0f} {x - side * wide * .3:.0f} {y + 44:.0f} '
+            f'C{x - side * wide * .08:.0f} {y + 12:.0f} {x:.0f} {y - 12:.0f} {x + side * 4:.0f} {y - 40:.0f}Z')
+
+def seam(n):
+    x, y = on_spine(n * 4 / 12)
+    side = -1 if n % 2 else 1
+    wide = 66 - n * 2.4
+    return f'M{x + side * wide * .9:.0f} {y - 8:.0f} C{x + side * wide:.0f} {y + 22:.0f} {x + side * wide * .4:.0f} {y + 50:.0f} {x - side * wide * .25:.0f} {y + 44:.0f}'
+
+def seams(first):
+    return lambda h: ''.join(line(seam(n), shade(h, 0.55), 9) for n in (first, first + 1))
+
 def braid_front(h):
     out = p('M-215 20 C-250 -210 -130 -300 10 -298 C160 -295 240 -190 218 10 C190 -90 120 -160 60 -205 C0 -145 -110 -118 -180 -108 Q-205 -50 -215 20Z', h)
     # A plait: a solid tapering rope, then leaves from left and right that cross in the middle, each over the last.
-    spine = [(236, 40), (292, 150), (318, 290), (330, 420), (338, 540)]
-    def at(t):
-        i = min(int(t), len(spine) - 2)
-        f = t - i
-        return tuple(spine[i][k] * (1 - f) + spine[i + 1][k] * f for k in (0, 1))
-    out += line('M' + ' L'.join(f'{x} {y}' for x, y in spine), h, 62)
-    seam = shade(h, 0.55)
+    out += line('M' + ' L'.join(f'{x} {y}' for x, y in SPINE), h, 62)
     for n in range(12):
-        x, y = at(n * 4 / 12)
-        side = -1 if n % 2 else 1
-        wide = 66 - n * 2.4
-        leaf = (f'M{x + side * 4:.0f} {y - 40:.0f} C{x + side * wide * .9:.0f} {y - 42:.0f} {x + side * wide * 1.08:.0f} {y + 18:.0f} {x + side * wide * .55:.0f} {y + 38:.0f} '
-                f'C{x + side * wide * .15:.0f} {y + 58:.0f} {x - side * wide * .22:.0f} {y + 56:.0f} {x - side * wide * .3:.0f} {y + 44:.0f} '
-                f'C{x - side * wide * .08:.0f} {y + 12:.0f} {x:.0f} {y - 12:.0f} {x + side * 4:.0f} {y - 40:.0f}Z')
-        out += p(leaf, h, f'stroke="{seam}" stroke-width="7" stroke-linejoin="round"')
+        out += p(leaf(n), h, f'stroke="{shade(h, 0.55)}" stroke-width="7" stroke-linejoin="round"')
     return out + p('M318 578 C300 650 352 668 344 694 C394 662 398 614 366 578Z', h)
 
 def spikes_back(h): return e(0, -95, 244, 205, h)
@@ -84,9 +95,10 @@ def beard(h):
     return p('M-238 10 C-270 300 -160 356 0 356 C160 356 270 300 238 10 L196 40 C180 85 120 70 0 66 C-120 70 -180 85 -196 40Z '
              'M0 88 C70 88 112 108 112 140 C112 182 60 208 0 208 C-60 208 -112 182 -112 140 C-112 108 -70 88 0 88Z', h, 'fill-rule="evenodd"')
 
+def bun_swirl(h): return line('M196 166 C262 134 322 196 296 252 C272 298 204 290 208 246 C212 216 246 212 254 234', '#dedbd5', 15)
 def bun_back(h):
     return (e(0, -55, 240, 240, h) + e(0, 60, 228, 165, h) + c(212, 196, 128, h)
-            + line('M196 166 C262 134 322 196 296 252 C272 298 204 290 208 246 C212 216 246 212 254 234', '#dedbd5', 15))
+            + bun_swirl(h))
 def bun_front(h):
     return p('M-216 20 C-250 -210 -130 -282 0 -282 C130 -282 250 -210 216 20 C200 -80 150 -130 105 -150 C60 -120 30 -175 10 -195 C-30 -130 -130 -140 -216 20Z', h)
 
@@ -101,11 +113,10 @@ def star(x, y, r, colour):
 def shade(colour, factor):
     return '#' + ''.join(f'{round(int(colour[i:i + 2], 16) * factor):02x}' for i in (1, 3, 5))
 
-def ties(h):
-    return ''.join(f'<rect x="{x}" y="-238" width="96" height="36" rx="18" fill="#e4736a" transform="rotate({a} {x + 48} -220)"/>'
-                   for x, a in ((-214, -40), (118, 40)))
-
 def star_part(h): return star(188, -178, 56, '#f2c14e')
+def tie(x, a): return f'<rect x="{x}" y="-238" width="96" height="36" rx="18" fill="#e4736a" transform="rotate({a} {x + 48} -220)"/>'
+def tie_left(h): return tie(-214, -40)
+def tie_right(h): return tie(118, 40)
 def braid_tie(h): return e(347, 568, 42, 25, '#e6c27a')
 def hoops(h): return EARRINGS
 def glasses(h): return GLASSES
@@ -213,7 +224,7 @@ EARRINGS = ''.join(f'<circle cx="{x}" cy="128" r="42" fill="none" stroke="#f0b93
 
 VISITORS = [
     dict(name='Nell', age=8, child=True, head='pointed', skin='#f6d3b8', hair='#c9642f', brow='#b9744a', back=puffs_back, front=puffs_front,
-         hairstyle='puffs', smiles=0.65, ears=True, ear_x=228, eye_x=88, brow_lift=4, smile=56, nose='M-8 60 Q0 70 10 60', shoulder=195, wear='dots', cloth=('#4f8f8b', '#f6e7c8'), freckles=True, accessories=[('ties', ties, 'over')]),
+         hairstyle='puffs', smiles=0.65, ears=True, ear_x=228, eye_x=88, brow_lift=4, smile=56, nose='M-8 60 Q0 70 10 60', shoulder=195, wear='dots', cloth=('#4f8f8b', '#f6e7c8'), freckles=True, accessories=[('tie-left', tie_left, 'over'), ('tie-right', tie_right, 'over')]),
     dict(name='Juno', age=10, child=True, head='wide', skin='#e0ab7e', hair='#241c22', brow='#5a4650', back=bob_back, front=bob_front,
          hairstyle='bob', smiles=0.45, ears=False, ear_x=0, eye_x=92, brow_lift=0, smile=50, nose='M-6 54 Q8 66 -4 70', shoulder=215, wear='sailor', cloth=('#33527a', '#f3ead8'),
          accessories=[('star', star_part, 'over')]),
@@ -221,17 +232,18 @@ VISITORS = [
          hairstyle='curls', smiles=0.8, ears=True, ear_x=246, eye_x=86, brow_lift=8, smile=66, lip='#3f1710', nose_ink='#4c2a18', nose='M-14 62 Q0 74 14 62', shoulder=200, wear='stripes', cloth=('#e8903f', '#7c3f52'), accessories=[('hearing-aid', hearing_aid, 'under')]),
     dict(name='Ada', age=38, child=False, head='long', skin='#a9704c', hair='#4a2a20', brow='#6a4133', back=braid_back, front=braid_front,
          hairstyle='side-braid', smiles=0.6, ears=True, ear_x=204, eye_x=82, brow_lift=2, smile=58, lip='#4f1f18', nose_ink='#6b3f28', nose='M2 38 Q-12 66 6 70', shoulder=300, wear='wrap', cloth=('#7e4a7b', '#f0c36a'),
-         accessories=[('braid-tie', braid_tie, 'over'), ('hoops', hoops, 'over')]),
+         accessories=[(f'braid-seam-{n}', seams(2 * n), 'over') for n in range(6)] + [('braid-tie', braid_tie, 'over'), ('hoops', hoops, 'over')]),
     dict(name='Sami', age=34, child=False, head='square', skin='#d79c74', hair='#3a2b24', brow='#5c463a', back=spikes_back, front=spikes_front,
-         hairstyle='spikes', smiles=0.5, ears=True, ear_x=234, eye_x=90, brow_lift=-6, smile=60, nose='M-10 36 Q-16 62 10 64', shoulder=400, wear='check', cloth=('#5d7d4a', '#2f4430'), beard=True, accessories=[]),
+         hairstyle='spikes', sits=30, smiles=0.5, ears=True, ear_x=234, eye_x=90, brow_lift=-6, smile=60, nose='M-10 36 Q-16 62 10 64', shoulder=400, wear='check', cloth=('#5d7d4a', '#2f4430'), beard=True, accessories=[]),
     dict(name='Ruth', age=76, child=False, head='small', skin='#c68e68', hair='#b9b6b0', brow='#a8a39b', back=bun_back, front=bun_front,
          hairstyle='low-bun', smiles=0.7, ears=True, ear_x=210, eye_x=85, brow_lift=4, smile=52, nose='M0 40 Q-14 60 2 66', shoulder=285, wear='cardigan', cloth=('#4d6b88', '#2f475f'),
-         accessories=[('glasses', glasses, 'under')]),
+         accessories=[('glasses', glasses, 'under'), ('bun-swirl', bun_swirl, 'over')]),
 ]
 
 # What happens to an accessory when the hair it holds on to is cut. The others are not held by hair.
 HELD_BY_HAIR = {
-    'ties': 'Each tie holds its puff. When that puff is cut down to the tie, the tie drops to the floor. It comes back with grow-back or undo.',
+    'tie-left': 'The tie holds its puff. When the puff is cut down to the tie, the tie drops to the floor. It comes back with grow-back or undo.',
+    'tie-right': 'The tie holds its puff. When the puff is cut down to the tie, the tie drops to the floor. It comes back with grow-back or undo.',
     'star': 'The star is clipped to the hair at its spot. When the hair there is cut away, it drops to the floor. It comes back with grow-back or undo.',
     'braid-tie': 'The tie holds the braid end. It drops when the braid is cut above it or opens into loose hair, and comes back with grow-back or undo.',
 }
@@ -272,7 +284,7 @@ def write_visitor(v):
     scale = 0.83 if v['child'] else 1
     about = {
         'name': v['name'], 'age': v['age'], 'skin': v['skin'], 'hairColour': v['hair'], 'hairstyle': v['hairstyle'],
-        'smiles': v['smiles'], 'scale': scale,
+        'smiles': v['smiles'], 'scale': scale, **({'sits': v['sits']} if 'sits' in v else {}),
         'art': [BOX[0] // 2, BOX[1] // 2, BOX[2] // 2, BOX[3] // 2],
         'eyes': [[-v['eye_x'] / 2, 5], [v['eye_x'] / 2, 5]],
         'layers': list(layers),

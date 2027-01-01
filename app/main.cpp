@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     args.addOptions({{"data", "Folder with looks and characters.", "folder", DATA_DIR},
                      {"window", "Open in a window instead of full screen."},
                      {"shape", "Window shape for --window and --demo: landscape or portrait.", "shape", "landscape"},
-                     {"visitor", "Who sits in the chair: kofi or juno.", "name", "kofi"},
+                     {"visitor", "Who sits in the chair: nell, juno, kofi, ada, sami or ruth.", "name", "kofi"},
                      {"stats", "Print figures every five seconds."},
                      {"demo", "Play by itself for some seconds, print figures, and quit.", "seconds"},
                      {"rest", "With --demo: then rest for some seconds and print figures again.", "seconds", "0"},

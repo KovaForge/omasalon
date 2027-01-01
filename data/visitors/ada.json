@@ -31,10 +31,40 @@
     "eyes",
     "mouth",
     "hair-front",
+    "braid-seam-0",
+    "braid-seam-1",
+    "braid-seam-2",
+    "braid-seam-3",
+    "braid-seam-4",
+    "braid-seam-5",
     "braid-tie",
     "hoops"
   ],
   "accessories": [
+    {
+      "part": "braid-seam-0",
+      "hair": "over"
+    },
+    {
+      "part": "braid-seam-1",
+      "hair": "over"
+    },
+    {
+      "part": "braid-seam-2",
+      "hair": "over"
+    },
+    {
+      "part": "braid-seam-3",
+      "hair": "over"
+    },
+    {
+      "part": "braid-seam-4",
+      "hair": "over"
+    },
+    {
+      "part": "braid-seam-5",
+      "hair": "over"
+    },
     {
       "part": "braid-tie",
       "hair": "over",
