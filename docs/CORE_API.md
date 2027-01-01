@@ -87,8 +87,6 @@ The window calls the cut on every move of the finger, and the other tools once f
 
 Grown hair has the colour and curl it had before it was cut. A cut lock stays on the floor until its stroke is undone or 192 newer ones push it out (72 for drawn hair, so that no pile builds up).
 
-The window calls the cut on every move of the finger, and the other tools once for each step of 1/60 second, so that holding still goes on working. Grown hair has the colour and curl it had before it was cut.
-
 ## Wishes
 
 The core measures the hair that is seen, each strand by the room it takes, and compares it with the hair as it arrived. The window only picks a wish and shows it.
