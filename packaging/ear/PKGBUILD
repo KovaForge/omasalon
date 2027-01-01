@@ -1,0 +1,66 @@
+# The speech helper for talking to the visitors. The game does not depend on it. tools/package fills in the
+# commit and brings the archive of it. Everything else is pinned by its SHA-256.
+pkgname=omasalon-ear
+_commit=COMMIT
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Speech to text on the device, for talking to the visitors of OmaSalon'
+arch=('aarch64' 'x86_64')
+url='https://github.com/kovaforge-games/g010-omasalon'
+license=('LicenseRef-none-yet' 'Apache-2.0' 'MIT' 'LicenseRef-Kroko')
+depends=('libpipewire' 'gcc-libs')
+makedepends=('cmake' 'ninja')
+# The libraries are the ones their makers built: leave them as they are.
+options=('!debug' '!strip')
+_sherpa=2.0.4
+_model=sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06
+_releases=https://github.com/k2-fsa/sherpa-onnx/releases/download
+_raw=https://raw.githubusercontent.com
+source=("omasalon-${_commit}.tar.gz"
+        "$_releases/asr-models/$_model.tar.bz2"
+        "$_releases/asr-models/silero_vad.onnx"
+        "c-api-$_sherpa.h::$_raw/k2-fsa/sherpa-onnx/v$_sherpa/sherpa-onnx/c-api/c-api.h"
+        "LICENSE.sherpa-onnx::$_raw/k2-fsa/sherpa-onnx/v$_sherpa/LICENSE"
+        "LICENSE.onnxruntime::$_raw/microsoft/onnxruntime/v1.28.2/LICENSE"
+        "ThirdPartyNotices.onnxruntime::$_raw/microsoft/onnxruntime/v1.28.2/ThirdPartyNotices.txt"
+        "LICENSE.silero-vad::$_raw/snakers4/silero-vad/v5.1.2/LICENSE")
+source_aarch64=("$_releases/v$_sherpa/sherpa-onnx-v$_sherpa-linux-aarch64-shared-cpu.tar.bz2")
+source_x86_64=("$_releases/v$_sherpa/sherpa-onnx-v$_sherpa-linux-x64-shared.tar.bz2")
+sha256sums=('SKIP'
+            'c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834'
+            '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
+            '584fab7e0a2e5efc2655fcf181f5949bf2fb506fbec0994c042cdf57b3ed277b'
+            'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'
+            '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c'
+            '0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2'
+            '2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b')
+sha256sums_aarch64=('e17a7c8a8871863f7d6ea5521d33b1ac9700dbf5ee131772834fbe17a1eced4e')
+sha256sums_x86_64=('941e4d2617bd6cc7a57c0b5db13d1066cecaf1972c500e885bbfd754d441f4d0')
+
+_libs() {
+    if [ "$CARCH" = x86_64 ]; then
+        echo "sherpa-onnx-v$_sherpa-linux-x64-shared/lib"
+    else
+        echo "sherpa-onnx-v$_sherpa-linux-aarch64-shared-cpu/lib"
+    fi
+}
+
+build() {
+    export PATH=/usr/bin
+    install -Dm644 "c-api-$_sherpa.h" sherpa/include/sherpa-onnx/c-api/c-api.h
+    install -Dm755 -t sherpa/lib "$(_libs)/libsherpa-onnx-c-api.so" "$(_libs)/libonnxruntime.so"
+    cmake -S "omasalon-${_commit}/ear" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSALON_SHERPA_DIR="$srcdir/sherpa" \
+        -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+    cmake --build build
+}
+
+package() {
+    local lib="$pkgdir/usr/lib/omasalon" licences="$pkgdir/usr/share/licenses/$pkgname"
+    install -Dm755 build/omasalon-ear "$lib/omasalon-ear"
+    install -Dm755 -t "$lib" sherpa/lib/libsherpa-onnx-c-api.so sherpa/lib/libonnxruntime.so
+    install -Dm644 -t "$lib/ear-model" "$_model"/{encoder,decoder,joiner}.onnx "$_model/tokens.txt"
+    install -Dm644 silero_vad.onnx "$lib/ear-model/silero_vad.onnx"
+    install -Dm644 -t "$licences" LICENSE.sherpa-onnx LICENSE.onnxruntime ThirdPartyNotices.onnxruntime LICENSE.silero-vad
+    install -Dm644 "$_model/README.md" "$licences/README.kroko-model"
+    install -Dm644 "omasalon-${_commit}/packaging/ear/NOTICE.kroko-model" "$licences/NOTICE.kroko-model"
+}

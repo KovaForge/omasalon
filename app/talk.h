@@ -23,7 +23,7 @@ inline constexpr size_t KeptAtMost = 4;
 // What the service is asked for one sentence. These facts of the game and nothing else.
 struct Facts {
     QString name, sex, age; // of the visitor in the game, from their data file
-    QString moment;         // "greet", "react", "ask", "compliment", "nearly", "done", "mirror" or "bye"
+    QString moment;         // "greet", "react", "ask", "compliment", "nearly", "done", "mirror", "bye" or "answer"
     QStringList wishes;     // what the visitor may ask for: all offers to greet, otherwise the one wish
     int brushed = 0, shorter = 0, curlier = 0, colour = 0; // how far each has come, in per cent
     QString character;      // the visitor's, from their data file
@@ -31,6 +31,10 @@ struct Facts {
     QJsonArray happened;
     QString news;           // for "react": "colour green", "cut", "curls" or "undo"
     QStringList said;       // the last sentences of this visitor, not to be said again
+    // Only for the moment "answer", to what the hairdresser said: the checked text, and the last two exchanges,
+    // each {"hairdresser": checked text, "visitor": sentence}.
+    QString heard;
+    QJsonArray talk;
     // Where sentences of this moment are kept.
     QString shelf() const { return moment == "react" ? "react-" + news : moment; }
 };
@@ -59,6 +63,10 @@ bool fits(const QString &text, const Facts &facts, const QString &wish);
 bool comesFirst(const QString &moment);
 // Our own sentence, for when the service has none. Empty for a moment that can pass in silence.
 QString ownSentence(const QString &moment, const QString &wish);
+
+// The sentences that are the same for everybody, spoken once for a visitor and then kept.
+enum class Fixed { Think, Pardon, TellGrownUp, LoveTalking, LikeItHere };
+QString fixedSentence(Fixed which);
 
 QByteArray speechRequest(const QString &text, const QString &voiceId);
 // The sound of the sentence at 48 kHz, mono, 16 bit. Empty if the answer is not a sound.

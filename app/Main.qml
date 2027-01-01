@@ -20,6 +20,9 @@ Window {
     property real gone: 0              // how far the visitor is from the chair: 0 in it, 1 out of sight
     property bool mirror: false
     property bool delighted: false     // after the first look in the mirror
+    // While the child is listened to, the visitor leans in and the hair rests.
+    readonly property bool listening: !!voice && voice.mic === "listening"
+    onActiveChanged: if (voice) voice.awake(active)
     readonly property int stride: Math.floor(gone * 4.99)
     onStrideChanged: if (sounds && (goodbye.running || arrival.running)) sounds.step()
 
@@ -76,6 +79,12 @@ Window {
         ScriptAction { script: window.phase = "here" }
     }
 
+    Connections {
+        target: window.voice
+        ignoreUnknownSignals: true
+        function onNodded() { seat.nod() }
+    }
+
     Wisher {
         id: wisher
         chair: chair
@@ -118,7 +127,7 @@ Window {
             zoom: window.layout.zoom
             character: window.visitor
             floor: (window.layout.hairAt - origin.y) / window.layout.zoom
-            seated: window.phase === "here" && window.gone === 0 && !grownups.open
+            seated: window.phase === "here" && window.gone === 0 && !grownups.open && !window.listening
         }
 
         Scene {
@@ -133,6 +142,7 @@ Window {
             away: window.gone * window.layout.away / chair.zoom
             hop: Math.abs(Math.sin(window.gone * 5 * Math.PI)) * 14
             happy: window.delighted || window.cheering
+            listening: window.listening
             gazing: window.phase === "goodbye"
             gaze: Qt.point((window.layout.mirror[0] - chair.origin.x) / chair.zoom, (window.layout.mirror[1] - chair.origin.y) / chair.zoom)
         }
@@ -161,7 +171,7 @@ Window {
                         } else if (modelData.do === "undo") {
                             if (window.phase === "goodbye")
                                 window.stay()
-                            else if (window.phase === "here" && !again.running)
+                            else if (window.phase === "here" && !again.running && !window.listening)
                                 chair.undo()
                         } else if (window.phase !== "here") {
                             return
@@ -185,6 +195,19 @@ Window {
             folder: window.lookFolder
             parts: wisher.parts
             showing: wisher.showing
+            picture: window.voice ? window.voice.picture : ""
+        }
+
+        TalkButton {
+            readonly property var at: window.layout.talk
+            // Never smaller than 96 pixels of the window.
+            width: Math.max(at[2], 96 / window.fit)
+            x: Math.min(at[0], window.layout.width - width - 8)
+            y: Math.min(at[1], window.layout.height - width - 8)
+            voice: window.voice
+            look: window.look
+            folder: window.lookFolder
+            visible: window.phase === "here" && mic !== ""
         }
 
         Item { // the mirror comes up for the goodbye, and shows the visitor as they are now
@@ -240,6 +263,7 @@ Window {
         anchors.fill: parent
         voice: window.voice
         look: window.look
+        onOpenChanged: if (open && window.voice) window.voice.cancel()
         spot: window.layout.grownups
         fit: window.fit
         corner: Qt.point(stage.x, stage.y)

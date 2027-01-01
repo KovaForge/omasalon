@@ -91,6 +91,16 @@ bool Wisher::ask(const QString &wish) {
     return true;
 }
 
+void Wisher::change(const QString &wish) {
+    if (wish == wish_ || !ask(wish))
+        return;
+    greeted_ = true;
+    greeting_.stop();
+    pause_.stop();
+    if (chair_ && !chair_->busy())
+        show("wish", Long);
+}
+
 QStringList Wisher::offers() const { return chair_ ? offersFor(*chair_) : QStringList(); }
 
 void Wisher::progress(int &brushed, int &shorter, int &curlier, int &colour) const {
