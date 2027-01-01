@@ -1,0 +1,43 @@
+{
+  "name": "Juno",
+  "age": 10,
+  "skin": "#e0ab7e",
+  "hairColour": "#241c22",
+  "hairstyle": "bob",
+  "smiles": 0.45,
+  "scale": 0.83,
+  "art": [
+    -250,
+    -225,
+    500,
+    725
+  ],
+  "eyes": [
+    [
+      -46.0,
+      5
+    ],
+    [
+      46.0,
+      5
+    ]
+  ],
+  "layers": [
+    "hair-back",
+    "body",
+    "head",
+    "face",
+    "brows",
+    "eyes",
+    "mouth",
+    "hair-front",
+    "star"
+  ],
+  "accessories": [
+    {
+      "part": "star",
+      "hair": "over",
+      "whenCut": "The star is clipped to the hair at its spot. When the hair there is cut away, it drops to the floor. It comes back with grow-back or undo."
+    }
+  ]
+}

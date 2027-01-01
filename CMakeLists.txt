@@ -59,7 +59,7 @@ target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
 
 include(GNUInstallDirs)
 install(TARGETS omasalon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY data/characters data/looks data/sounds DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
+install(DIRECTORY data/characters data/looks data/sounds data/visitors DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
 install(FILES packaging/${APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/${APP_ID}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 

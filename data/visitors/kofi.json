@@ -1,0 +1,42 @@
+{
+  "name": "Kofi",
+  "age": 7,
+  "skin": "#8a5638",
+  "hairColour": "#251912",
+  "hairstyle": "curls",
+  "smiles": 0.8,
+  "scale": 0.83,
+  "art": [
+    -250,
+    -225,
+    500,
+    725
+  ],
+  "eyes": [
+    [
+      -43.0,
+      5
+    ],
+    [
+      43.0,
+      5
+    ]
+  ],
+  "layers": [
+    "hair-back",
+    "body",
+    "head",
+    "face",
+    "brows",
+    "eyes",
+    "mouth",
+    "hearing-aid",
+    "hair-front"
+  ],
+  "accessories": [
+    {
+      "part": "hearing-aid",
+      "hair": "under"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "Nell",
+  "age": 8,
+  "skin": "#f6d3b8",
+  "hairColour": "#c9642f",
+  "hairstyle": "puffs",
+  "smiles": 0.65,
+  "scale": 0.83,
+  "art": [
+    -250,
+    -225,
+    500,
+    725
+  ],
+  "eyes": [
+    [
+      -44.0,
+      5
+    ],
+    [
+      44.0,
+      5
+    ]
+  ],
+  "layers": [
+    "hair-back",
+    "body",
+    "head",
+    "face",
+    "brows",
+    "eyes",
+    "mouth",
+    "hair-front",
+    "ties"
+  ],
+  "accessories": [
+    {
+      "part": "ties",
+      "hair": "over",
+      "whenCut": "Each tie holds its puff. When that puff is cut down to the tie, the tie drops to the floor. It comes back with grow-back or undo."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "Ruth",
+  "age": 76,
+  "skin": "#c68e68",
+  "hairColour": "#b9b6b0",
+  "hairstyle": "low-bun",
+  "smiles": 0.7,
+  "scale": 1,
+  "art": [
+    -250,
+    -225,
+    500,
+    725
+  ],
+  "eyes": [
+    [
+      -42.5,
+      5
+    ],
+    [
+      42.5,
+      5
+    ]
+  ],
+  "layers": [
+    "hair-back",
+    "body",
+    "head",
+    "face",
+    "brows",
+    "eyes",
+    "mouth",
+    "glasses",
+    "hair-front"
+  ],
+  "accessories": [
+    {
+      "part": "glasses",
+      "hair": "under"
+    }
+  ]
+}

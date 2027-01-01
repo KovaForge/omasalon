@@ -1,0 +1,48 @@
+{
+  "name": "Ada",
+  "age": 38,
+  "skin": "#a9704c",
+  "hairColour": "#4a2a20",
+  "hairstyle": "side-braid",
+  "smiles": 0.6,
+  "scale": 1,
+  "art": [
+    -250,
+    -225,
+    500,
+    725
+  ],
+  "eyes": [
+    [
+      -41.0,
+      5
+    ],
+    [
+      41.0,
+      5
+    ]
+  ],
+  "layers": [
+    "hair-back",
+    "body",
+    "head",
+    "face",
+    "brows",
+    "eyes",
+    "mouth",
+    "hair-front",
+    "braid-tie",
+    "hoops"
+  ],
+  "accessories": [
+    {
+      "part": "braid-tie",
+      "hair": "over",
+      "whenCut": "The tie holds the braid end. It drops when the braid is cut above it or opens into loose hair, and comes back with grow-back or undo."
+    },
+    {
+      "part": "hoops",
+      "hair": "over"
+    }
+  ]
+}

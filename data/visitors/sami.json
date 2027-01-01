@@ -1,0 +1,37 @@
+{
+  "name": "Sami",
+  "age": 34,
+  "skin": "#d79c74",
+  "hairColour": "#3a2b24",
+  "hairstyle": "spikes",
+  "smiles": 0.5,
+  "scale": 1,
+  "art": [
+    -250,
+    -225,
+    500,
+    725
+  ],
+  "eyes": [
+    [
+      -45.0,
+      5
+    ],
+    [
+      45.0,
+      5
+    ]
+  ],
+  "layers": [
+    "hair-back",
+    "body",
+    "head",
+    "face",
+    "brows",
+    "eyes",
+    "mouth",
+    "beard",
+    "hair-front"
+  ],
+  "accessories": []
+}
