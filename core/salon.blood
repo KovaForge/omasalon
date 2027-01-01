@@ -2,7 +2,7 @@
 /// The C interface is in api.blood.
 namespace salon
 
-pub const API: u32 = 6
+pub const API: u32 = 7
 
 pub const MAX_STRANDS: u64 = 400
 pub const POINTS: u64 = 16
@@ -33,6 +33,25 @@ pub const CURL: u32 = 3
 pub const GROW: u32 = 4
 pub const BRUSH: u32 = 5
 pub const TIDY: u16 = 1000
+
+// What a visitor can wish for, and how near the hair is to it.
+pub const BRUSHED: u32 = 1
+pub const SHORTER: u32 = 2
+pub const CURLIER: u32 = 3
+pub const STRAIGHTER: u32 = 4
+pub const DYED: u32 = 5
+pub const NOT_YET: u32 = 0
+pub const NEARLY: u32 = 1
+pub const JUST_RIGHT: u32 = 2
+pub const WANTS: u64 = 2 // in one wish, at most
+// How much makes a wish come true. A child's work is never exact, so these are generous.
+const BRUSH_ENOUGH: f32 = 0.45f32 // of full tidiness, over all the hair
+const CUT_ENOUGH: f32 = 0.15f32 // of the hair's first length
+const CURL_ENOUGH: f32 = 0.25f32 // more curl than at first
+const STRAIGHT_ENOUGH: f32 = 0.5f32 // of the first curl, taken out
+const DYE_ENOUGH: f32 = 0.4f32 // of the hair in that colour
+const HALF: f32 = 0.5f32 // of the way: from here it is nearly right
+const NEAR: u32 = 60 // how far a colour may be from the wished one: red, green and blue added up
 
 const SHORTEST: f32 = 0.8f32
 const LONGEST: f32 = 15.0f32
@@ -111,6 +130,15 @@ pub struct State {
 /// One vertex in the layout that Qt Quick's vertex colour material takes: premultiplied R, G, B, A bytes.
 @repr(C) @derive(Copy)
 pub struct Vertex { x: f32, y: f32, rgba: u32 }
+
+/// One part of a wish. `colour` counts for DYED only.
+@repr(C) @derive(Copy)
+pub struct Want { what: u32, colour: u32 }
+
+/// What was done to the hair, as far as a wish asks. `done` is how far each part has come, 1 or more when it is
+/// there. `possible` is 0 for a wish that makes no sense for this hair as it arrived.
+@repr(C) @derive(Copy)
+pub struct Verdict { state: u32, possible: u32, done: [f32; 2] }
 
 fn hash(seed: u32, i: u64) -> f32 {
     let h: u64 = (seed.to_u64() * 7349u64 + i * 7919u64 + 13u64) % 10007u64
@@ -869,6 +897,87 @@ pub fn mesh_pieces(s: State, scale: f32, mut v: [Vertex]) -> i32 {
             across(mut v, at + r * ROW_VERTS, p.x + p.shape[r].x, p.y + p.shape[r].y, 0.0f32 - ty * inv, tx * inv, half, scale, shade(p.colour, 1.0f32), shade(p.colour, 0.85f32))
         }
     }
+    OK
+}
+
+/// Red, green and blue of the difference, added up.
+fn apart(a: u32, b: u32) -> u32 {
+    let sum: u32 = 0
+    for at in 0u32..3u32 {
+        let x: u32 = (a >> (at * 8u32)) & 0xffu32
+        let y: u32 = (b >> (at * 8u32)) & 0xffu32
+        sum += if x > y { x - y } else { y - x }
+    }
+    sum
+}
+
+/// Sums over the hair that is seen, each point by the room it takes: its strand's width and segment.
+struct Seen { room: f32, curl: f32, tidy: f32, dyed: f32, length: f32 }
+
+/// `first` looks at the hair as the character arrived with it.
+fn seen(s: State, first: bool, colour: u32) -> Seen {
+    let all = Seen { room: 0.0f32, curl: 0.0f32, tidy: 0.0f32, dyed: 0.0f32, length: 0.0f32 }
+    for i in 0..s.strands.to_u64() {
+        let o: u64 = i * POINTS
+        let long: f32 = if first { s.first.length[i] } else { s.look.length[i] }
+        let v: Vec2 = s.rest[o + 1]
+        let thick: f32 = std.num.max(s.wide[i], 1.0f32) * std.num.max((v.x * v.x + v.y * v.y).sqrt(), 1.0f32)
+        all.length += long * thick
+        for k in 0..POINTS {
+            if k.to_f32() >= long + 1.0f32 { break }
+            if hidden(s, i, along(s, o, std.num.min(k.to_f32(), long))) { continue }
+            let at: Style = if first { s.first.style[o + k] } else { s.look.style[o + k] }
+            all.room += thick
+            all.curl += at.curl * thick
+            all.tidy += (at.tidy.to_f32() / TIDY.to_f32()) * thick
+            if apart(at.colour, colour) <= NEAR { all.dyed += thick }
+        }
+    }
+    let room: f32 = std.num.max(all.room, 1.0f32)
+    all.curl = all.curl / room
+    all.tidy = all.tidy / room
+    all.dyed = all.dyed / room
+    all
+}
+
+/// Whether most of the strands are drawn as curls.
+fn coiled(s: State) -> bool {
+    let n: u32 = 0
+    for i in 0..s.strands.to_u64() { if s.round[i] == CURLY { n += 1 } }
+    n * 2u32 > s.strands
+}
+
+/// Whether the wish has come true: the window never guesses, it asks. Also before the first stroke, to leave
+/// out what this hair has already.
+pub fn judge(s: State, wants: [Want], mut out: Verdict) -> i32 {
+    if !ready(s) { return BAD_STATE }
+    if wants.len() == 0 || wants.len() > WANTS { return BAD_ARGUMENT }
+    let v = Verdict { state: JUST_RIGHT, possible: 1, done: [0.0f32; 2] }
+    for j in 0..wants.len() {
+        let w: Want = wants[j]
+        if w.what < BRUSHED || w.what > DYED || w.colour > 0xffffffu32 { return BAD_ARGUMENT }
+        let was: Seen = seen(s, true, w.colour)
+        let now: Seen = seen(s, false, w.colour)
+        let done: f32 = if w.what == BRUSHED {
+            now.tidy / BRUSH_ENOUGH
+        } else if w.what == SHORTER {
+            (1.0f32 - now.length / std.num.max(was.length, 1.0f32)) / CUT_ENOUGH
+        } else if w.what == CURLIER {
+            // Nobody asks for curls who has a head full of them already.
+            if was.curl > 0.45f32 || coiled(s) { v.possible = 0 }
+            (now.curl - was.curl) / CURL_ENOUGH
+        } else if w.what == STRAIGHTER {
+            if was.curl < 0.3f32 { v.possible = 0 }
+            (was.curl - now.curl) / (std.num.max(was.curl, 0.01f32) * STRAIGHT_ENOUGH)
+        } else {
+            if was.dyed > 0.1f32 { v.possible = 0 }
+            (now.dyed - was.dyed) / DYE_ENOUGH
+        }
+        v.done[j] = std.num.max(done, 0.0f32)
+        let state: u32 = if done >= 1.0f32 { JUST_RIGHT } else if done >= HALF { NEARLY } else { NOT_YET }
+        v.state = std.num.min(v.state, state)
+    }
+    out = v
     OK
 }
 

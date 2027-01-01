@@ -27,6 +27,8 @@ public:
     Result undo();
     Result floor(float y);
     Result crashForTest();
+    // How near the hair is to a wish. Reads only.
+    Result judge(const std::vector<salon_Want> &wants, salon_Verdict &out) const;
 
     size_t vertices(int layer) const; // 0 behind the head, 1 in front of it, 2 falling hair
     Result mesh(int layer, float scale, salon_Vertex *out, size_t count) const;

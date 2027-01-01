@@ -52,6 +52,10 @@ pub fn mesh_pieces(s: salon.State, scale: f32, mut v: [salon.Vertex]) -> i32 { s
 @export("salon_floor")
 pub fn set_floor(mut s: salon.State, y: f32) -> i32 { salon.set_floor(mut s, y) }
 
+/// How near the hair is to a wish of one or two parts.
+@export("salon_judge")
+pub fn judge(s: salon.State, wants: [salon.Want], mut out: salon.Verdict) -> i32 { salon.judge(s, wants, mut out) }
+
 /// For the host's own test only: changes half of something and then crashes.
 @export("salon_crash_for_test")
 pub fn crash_for_test(mut s: salon.State) -> i32 { salon.crash_for_test(mut s) }

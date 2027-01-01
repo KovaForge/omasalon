@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(omasalon VERSION 0.0.5 LANGUAGES CXX)
+project(omasalon VERSION 0.0.6 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,8 +47,8 @@ target_include_directories(sound PUBLIC app)
 qt_add_executable(omasalon app/main.cpp)
 qt_add_qml_module(omasalon
   URI OmaSalon
-  QML_FILES app/Main.qml app/Visitor.qml app/Station.qml
-  SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h)
+  QML_FILES app/Main.qml app/Visitor.qml app/Station.qml app/Bubble.qml
+  SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
   APP_ID="${APP_ID}" APP_VERSION="${PROJECT_VERSION}"
@@ -79,8 +79,8 @@ if(BUILD_TESTING)
   qt_add_qml_module(window_test
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
-    QML_FILES app/Main.qml app/Visitor.qml app/Station.qml
-    SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h)
+    QML_FILES app/Main.qml app/Visitor.qml app/Station.qml app/Bubble.qml
+    SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h)
   target_include_directories(window_test PRIVATE app)
   target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
   target_link_libraries(window_test PRIVATE engine sound PkgConfig::PIPEWIRE Qt6::Quick Qt6::Svg Qt6::Test)
