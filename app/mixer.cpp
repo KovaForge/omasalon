@@ -105,9 +105,9 @@ void Mixer::stop(const std::string &name) {
         }
 }
 
-void Mixer::stopAll() {
+void Mixer::stopAll(bool butVoice) {
     const std::lock_guard<std::mutex> hold(lock_);
-    voices_.clear();
+    std::erase_if(voices_, [butVoice](const Voice &v) { return !butVoice || v.name != "voice"; });
 }
 
 void Mixer::setMuted(bool muted) {

@@ -31,9 +31,10 @@ A visitor can say what they would like, for example "Could you brush my hair and
 
 ## Visitors with a voice (optional, MiniMax)
 The same wishes, in the visitor's own words and voice. Without it, the bubbles and our own sounds do the job.
-- **The child is never asked for anything.** No microphone, no camera picture, no typing, no name or age. The app sends only the game's own facts: which visitor, the wish, and the measured hair. A test checks the exact content of every request.
+- **The child is never asked for anything.** No microphone, no camera picture, no typing, no name or age. The app sends only the game's own facts: which visitor and their character, the wish, the measured hair, what was done to it, and what the visitor said last. A test checks the exact content of every request.
 - **The AI writes the words, and nothing else.** It picks a wish from the list that the game offers, and writes one short sentence. The game checks the answer: known wish, known colour, at most 15 words, simple and kind. An answer that fails, is late or never comes is replaced by one of our own, without a message to the child.
-- **No waiting.** The next sentences are fetched while the child plays. Sentences that were spoken once are kept on the device, so the same ones are not paid for twice.
+- **No waiting.** What can be known ahead is fetched while the child plays. New words are asked for as long as the daily limit allows; a few kept sentences are the fallback.
+- **They know what is going on** and have a character of their own: hello, a remark on something new, a question that is answered by playing, a compliment, nearly, done, the mirror and goodbye. Never two at once, a pause between remarks, and none starts during a stroke.
 - **The key.** In the grown-ups' area, the app scans a QR code that holds the API key. The camera is on only for that scan, and no picture is kept. The key is stored on the device, readable by the user of the device only. It is never shown again, never written to a log, and never in this repository or in a package. One button removes it.
 - **A limit on cost:** a daily number of sentences, set in the grown-ups' area. After that the built-in version goes on.
 - The grown-ups' area says plainly that the voice is made by AI, and which facts are sent to whom.

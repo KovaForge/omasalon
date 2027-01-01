@@ -18,9 +18,12 @@ public:
     static QUrl service(const QString &wanted);
 
 public slots:
-    // One sentence of the visitor for these facts. `fallback` is the wish if the service has no answer.
+    // A new sentence of the visitor for these facts, as long as the day's limit allows, else a kept one.
+    // `fallback` is the wish if the service has no answer.
     // ready() follows, or nothing: a visitor without a sentence says it with pictures.
     void fetch(const talk::Facts &facts, const QString &voice, const QString &fallback);
+    // A kept sentence at once, for when the new one is late. Costs nothing.
+    void recall(const talk::Facts &facts);
     void saveKey(const QString &key);
     void removeKey();
     void setLimit(int limit);
@@ -36,6 +39,8 @@ private:
     void post(const QString &path, const QByteArray &body, std::function<void(const QByteArray &, bool reached)> then);
     void speak(const talk::Facts &facts, const QString &voice, const talk::Line &line);
     void give(const talk::Facts &facts, const talk::Kept &kept);
+    // Gives one of the kept sentences that fits, if there is one.
+    bool giveKept(const talk::Facts &facts);
 
     QUrl service_;
     talk::Key key_;

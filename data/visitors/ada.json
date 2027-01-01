@@ -1,6 +1,7 @@
 {
   "name": "Ada",
   "age": 38,
+  "character": "bright and friendly",
   "voice": {
     "sex": "female",
     "age": "adult",

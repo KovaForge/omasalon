@@ -30,6 +30,8 @@ Window {
     }
     function stay() { // Done was a mistake
         goodbye.stop()
+        if (voice)
+            voice.stay()
         mirror = false
         delighted = false
         phase = "here"
@@ -56,11 +58,12 @@ Window {
 
     SequentialAnimation {
         id: goodbye
-        ScriptAction { script: window.mirror = true }
+        ScriptAction { script: { window.mirror = true; if (window.voice) window.voice.look() } }
         PauseAnimation { duration: 700 * window.pace }
         ScriptAction { script: window.delighted = true }
         PauseAnimation { duration: 1100 * window.pace }
         ScriptAction { script: window.mirror = false }
+        ScriptAction { script: if (window.voice) window.voice.leave() }
         NumberAnimation { target: window; property: "gone"; to: 1; duration: 1200 * window.pace; easing.type: Easing.InSine }
         ScriptAction { script: Qt.callLater(window.seatNext) }
     }

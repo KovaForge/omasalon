@@ -33,27 +33,57 @@ QString spoken(const QString &wish) {
 static const char *const Rules =
     "You are a visitor sitting in the chair of a calm hair salon, in a game for young children. The player is a "
     "child, and the child is the hairdresser. You are never the hairdresser. Speak as the visitor, about your own "
-    "hair: \"I\", \"me\" and \"my hair\". Never say \"your hair\", and never ask what somebody would like. Answer with "
-    "JSON only: {\"wish\": \"...\", \"say\": \"...\"}. \"wish\" is exactly one of the wishes in the message. \"say\" is one "
-    "short English sentence, at most 15 words, with simple words a child of four knows. It is always warm and kind: "
-    "never sad, never disappointed, never about looks being bad. Name no colour other than the one in the wish. "
-    "At \"greet\" you ask the hairdresser for every part of the wish, in words like: \"Hello! Could you cut my hair "
-    "shorter, please?\" At \"nearly\" you cheer the hairdresser on, like: \"Ooh, I love it, just a little more!\" At "
-    "\"done\" you are happy and say thank you, like: \"Thank you, I love my new hair!\" Use your own words, not always "
-    "these. Use no name, no emoji and no numbers.";
+    "hair: \"I\", \"me\" and \"my hair\". Never say \"your hair\". Never ask what somebody would like: never \"Do "
+    "you want\", \"Would you like\" or \"Shall we\". Answer with JSON only: {\"wish\": \"...\", \"say\": \"...\"}. "
+    "\"wish\" is exactly one of the wishes in the message. \"say\" is one short English sentence, at most 15 words, "
+    "with simple words a child of four knows. It is always warm and kind: never sad, never disappointed, never "
+    "about looks being bad, and without the words \"not\" or \"don't\". Speak in the way of your \"character\". "
+    "\"happened\" is what the hairdresser did, oldest first, and \"hair\" how far your wish has come in per cent: "
+    "talk about what really happened. \"said\" is what you said before: say something new. Name no colour other "
+    "than one in your wish or in \"happened\". The \"moment\" says what the sentence is:\n"
+    "greet: hello, and ask for every part of the wish, like \"Hello! Could you cut my hair shorter, please?\"\n"
+    "react: you like what just happened, which \"news\" names, also if you did not wish for it, like \"Ooh, green! "
+    "That tickles!\"\n"
+    "ask: one question about your own hair that the hairdresser answers by playing, like \"Should I go pink or "
+    "yellow?\", \"Would curls suit me?\" or \"Is my fringe short enough?\". Here you may name colours from \"jars\".\n"
+    "compliment: praise the hairdresser, like \"You have such clever hands!\"\n"
+    "nearly: cheer the hairdresser on, like \"Ooh, I love it, just a little more!\"\n"
+    "done: you are happy and say thank you, like \"Thank you, I love my new hair!\"\n"
+    "mirror: you look in the mirror, like \"Wow, is that really me?\"\n"
+    "bye: you say goodbye as you leave, like \"Bye bye, see you soon!\"\n"
+    "Use your own words, not always these. Use no name, no emoji and no numbers.";
+
+static QStringList jarNames() {
+    QStringList out = jars().values();
+    out.sort();
+    return out;
+}
+
+static QString newsWords(const QString &news) {
+    return news == "colour" ? "a colour you did not wish for" : news == "cut" ? "a big cut"
+        : news == "curls" ? "your first curls" : news == "undo" ? "the last step was taken back" : QString();
+}
 
 QByteArray chatRequest(const Facts &f) {
     QStringList wishes;
     for (const QString &w : f.wishes)
         wishes << spoken(w);
-    const QJsonObject facts{
-        {"visitor", QJsonObject{{"name", f.name}, {"sex", f.sex}, {"age", f.age}}},
+    QJsonObject facts{
+        {"visitor", QJsonObject{{"name", f.name}, {"sex", f.sex}, {"age", f.age}, {"character", f.character}}},
         {"moment", f.moment},
         {"wishes", QJsonArray::fromStringList(wishes)},
-        {"hair", QJsonObject{{"brushed", f.brushed}, {"shorter", f.shorter}, {"curlier", f.curlier}, {"colour", f.colour}}}};
+        {"hair", QJsonObject{{"brushed", f.brushed}, {"shorter", f.shorter}, {"curlier", f.curlier}, {"colour", f.colour}}},
+        {"happened", f.happened},
+        {"said", QJsonArray::fromStringList(f.said)}};
+    if (f.moment == "react")
+        facts["news"] = newsWords(f.news);
+    if (f.moment == "ask")
+        facts["jars"] = QJsonArray::fromStringList(jarNames());
     const QJsonObject body{
         {"model", "MiniMax-M3.1-Flash"},
         {"thinking", QJsonObject{{"type", "adaptive"}}},
+        // The model always thinks, and by default as deeply as it can: too slow for a child who is waiting.
+        {"reasoning_effort", "low"},
         {"max_completion_tokens", 1000},
         {"messages", QJsonArray{
             QJsonObject{{"role", "system"}, {"content", Rules}},
@@ -61,7 +91,7 @@ QByteArray chatRequest(const Facts &f) {
     return QJsonDocument(body).toJson(QJsonDocument::Compact);
 }
 
-bool kind(const QString &text, const QString &wish) {
+bool kind(const QString &text, const QString &wish, const QStringList &also) {
     // Letters, spaces and the marks of an ordinary sentence: no digits, links or signs.
     static const QRegularExpression plain(QStringLiteral("^[A-Za-z][A-Za-z ,.!?'-]*$"));
     static const QRegularExpression address(QStringLiteral("[A-Za-z]\\.[A-Za-z]")); // "example.com"
@@ -81,6 +111,8 @@ bool kind(const QString &text, const QString &wish) {
     static const QStringList colours{"blue", "brown", "orange", "golden", "gold", "yellow", "green", "turquoise",
         "purple", "pink", "red", "black", "white", "grey", "gray", "silver", "violet"};
     QStringList wished = spoken(wish).split(QRegularExpression("[+ ]"));
+    for (const QString &c : also)
+        wished << c.split(' ');
     if (wished.contains("golden"))
         wished << "gold";
     for (const QString &w : words)
@@ -92,10 +124,14 @@ bool kind(const QString &text, const QString &wish) {
 bool fromTheChair(const QString &text, const QString &moment, const QString &wish) {
     const QString said = text.toLower();
     // What a hairdresser says: about somebody else's hair, asking what they want, or offering to do the work.
+    // "Thank you for your help" and "Can I make my hair shorter?" are the visitor's.
     static const QRegularExpression hairdresser(QStringLiteral(
-        "\\byours?\\b|\\byou(?:'d| would)? (?:like|want|wish)\\b|"
-        "\\b(?:i'll|i will|i can|can i|may i|shall i|let me|let's|shall we) (?:\\w+ )?"
-        "(?:cut|trim|brush|curl|straighten|colour|color|make|give|help|do|style)\\b"));
+        "\\byours?\\b(?! (?:\\w+ )?(?:help|work|job|best|time|care|brush|comb|scissors|hands?|magic)\\b)|"
+        "\\byou(?:'d| would)? (?:like|want|wish|need|love|prefer|look)\\b|\\bshall we\\b|"
+        "\\b(?:how about|(?:are you|you) ready|(?:hold|sit|stay) still|here you go|for (?:coming|visiting))\\b|"
+        "\\b(?:i'll|i will|i can|can i|may i|shall i|should i|i(?: just)? need to|i'm going to|i am going to|"
+        "let me|let's|should we|we can) (?:\\w+ )?"
+        "(?:cut|trim|brush|curl|straighten|colour|color|make|give|help|do|style)\\b(?! my\\b)"));
     if (hairdresser.match(said).hasMatch())
         return false;
     if (moment != "greet")
@@ -104,12 +140,29 @@ bool fromTheChair(const QString &text, const QString &moment, const QString &wis
     for (const QString &part : wish.split('+')) {
         const QStringList names = part == "shorter" ? QStringList{"short", "cut", "trim"}
             : part == "curly" ? QStringList{"curl"}
+            : part == "brush" ? QStringList{"brush", "comb", "smooth", "tidy"}
+            : spoken(part) == "golden" ? QStringList{"gold"}
             : QStringList{spoken(part).section(' ', -1)}; // "light brown": brown will do
         if (std::none_of(names.begin(), names.end(), [&](const QString &n) { return said.contains(n); }))
             return false;
     }
     return true;
 }
+
+bool fits(const QString &text, const Facts &facts, const QString &wish) {
+    QStringList also;
+    for (const QJsonValue &v : facts.happened)
+        if (const QString c = v.toObject().value("colour").toString(); !c.isEmpty())
+            also << c;
+    if (facts.moment == "ask") {
+        if (!text.endsWith('?'))
+            return false;
+        also << jarNames();
+    }
+    return kind(text, wish, also) && fromTheChair(text, facts.moment, wish);
+}
+
+bool comesFirst(const QString &moment) { return moment == "greet" || moment == "done" || moment == "bye"; }
 
 std::optional<Line> chatAnswer(const QByteArray &body, const Facts &facts) {
     const QJsonObject top = QJsonDocument::fromJson(body).object();
@@ -122,9 +175,11 @@ std::optional<Line> chatAnswer(const QByteArray &body, const Facts &facts) {
         return std::nullopt;
     const QJsonObject said = QJsonDocument::fromJson(content.mid(from, to - from + 1).toUtf8()).object();
     const QString wish = said.value("wish").toString(), text = said.value("say").toString().simplified();
+    if (facts.said.contains(text, Qt::CaseInsensitive))
+        return std::nullopt;
     for (const QString &offered : facts.wishes)
         if (spoken(offered) == wish)
-            return kind(text, offered) && fromTheChair(text, facts.moment, offered) ? std::optional<Line>({offered, text}) : std::nullopt;
+            return fits(text, facts, offered) ? std::optional<Line>({offered, text}) : std::nullopt;
     return std::nullopt;
 }
 
@@ -133,6 +188,14 @@ QString ownSentence(const QString &moment, const QString &wish) {
         return QStringLiteral("Ooh, just a little more!");
     if (moment == "done")
         return QStringLiteral("I love it! Thank you!");
+    if (moment == "compliment")
+        return QStringLiteral("You are a lovely hairdresser!");
+    if (moment == "mirror")
+        return QStringLiteral("Wow, look at me!");
+    if (moment == "bye")
+        return QStringLiteral("Bye bye! See you soon!");
+    if (moment != "greet")
+        return {};
     QStringList asks;
     for (const QString &part : wish.split('+')) {
         if (part == "brush") asks << "brush my hair";
@@ -284,9 +347,27 @@ std::optional<Kept> Shelf::take(const QString &visitor, const QString &moment, c
 
 bool Shelf::put(const QString &visitor, const QString &moment, const Kept &kept) const {
     const QString at = file(visitor, moment, kept.line);
+    const QDir dir(QFileInfo(at).absolutePath());
+    // The order in which they were kept, by a number in each: file times can be the same.
+    std::vector<std::pair<int, QString>> before;
+    int last = 0;
+    for (const QString &name : dir.entryList({"*.json"}, QDir::Files)) {
+        QFile f(dir.filePath(name));
+        const int n = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.read(4096)).object().value("n").toInt() : 0;
+        last = std::max(last, n);
+        if (name != QFileInfo(at).fileName() + ".json")
+            before.push_back({n, dir.filePath(name.chopped(5))});
+    }
     const QByteArray sound(reinterpret_cast<const char *>(kept.sound.data()), qsizetype(kept.sound.size() * 2));
-    return keep(at + ".pcm", sound)
-        && keep(at + ".json", QJsonDocument(QJsonObject{{"wish", kept.line.wish}, {"text", kept.line.text}}).toJson());
+    if (!keep(at + ".pcm", sound)
+        || !keep(at + ".json", QJsonDocument(QJsonObject{{"wish", kept.line.wish}, {"text", kept.line.text}, {"n", last + 1}}).toJson()))
+        return false;
+    std::sort(before.begin(), before.end());
+    for (size_t i = 0; i + KeptAtMost <= before.size(); i++) {
+        QFile::remove(before[i].second + ".json");
+        QFile::remove(before[i].second + ".pcm");
+    }
+    return true;
 }
 
 } // namespace talk

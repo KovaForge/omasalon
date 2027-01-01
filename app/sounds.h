@@ -24,7 +24,7 @@ public:
     Mixer &mixer() { return mixer_; }
     void render(int16_t *out, size_t frames) { mixer_.render(out, frames); }
     // Between visitors: everything of the last one falls silent, the door bell rings, somebody walks.
-    Q_INVOKABLE void hush() { mixer_.stopAll(); }
+    Q_INVOKABLE void hush() { mixer_.stopAll(true); }
     Q_INVOKABLE void bell();
     Q_INVOKABLE void step();
     void say(std::vector<int16_t> sentence) { // a visitor's own words

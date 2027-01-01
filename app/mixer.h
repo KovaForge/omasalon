@@ -19,7 +19,7 @@ public:
     void play(const std::string &name, float gain = 1);  // once, never the same variation twice in a row
     void loop(const std::string &name, float gain = 1);  // goes on until stop(); again only sets the loudness
     void stop(const std::string &name);                  // fades a loop out
-    void stopAll();
+    void stopAll(bool butVoice = false);                 // a sentence may go on as its visitor leaves
     // A spoken sentence, 48 kHz mono. It takes the place of the one before: never two voices at once.
     void say(std::vector<int16_t> sentence);
     void setMuted(bool muted);

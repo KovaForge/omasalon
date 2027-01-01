@@ -29,16 +29,30 @@ private slots:
         talk::Facts f = juno("nearly", {"brush+#efcf6a"});
         f.brushed = 100;
         f.colour = 60;
+        f.character = "curious";
+        f.happened = {QJsonObject{{"did", "coloured"}, {"side", "left"}, {"amount", "some"}, {"colour", "pink"}}};
+        f.said = {"Hello!"};
         const QJsonObject body = QJsonDocument::fromJson(talk::chatRequest(f)).object();
-        QCOMPARE(body.keys(), QStringList({"max_completion_tokens", "messages", "model", "thinking"}));
+        QCOMPARE(body.keys(), QStringList({"max_completion_tokens", "messages", "model", "reasoning_effort", "thinking"}));
+        QCOMPARE(body.value("reasoning_effort").toString(), "low");
         QCOMPARE(body.value("model").toString(), "MiniMax-M3.1-Flash");
         QCOMPARE(body.value("thinking").toObject(), (QJsonObject{{"type", "adaptive"}}));
         const QJsonArray messages = body.value("messages").toArray();
         QCOMPARE(messages.size(), 2);
         QCOMPARE(messages[0].toObject().value("role").toString(), "system");
         QCOMPARE(messages[1].toObject().value("content").toString(),
-                 "{\"hair\":{\"brushed\":100,\"colour\":60,\"curlier\":0,\"shorter\":0},\"moment\":\"nearly\","
-                 "\"visitor\":{\"age\":\"child\",\"name\":\"Juno\",\"sex\":\"female\"},\"wishes\":[\"brush+yellow\"]}");
+                 "{\"hair\":{\"brushed\":100,\"colour\":60,\"curlier\":0,\"shorter\":0},"
+                 "\"happened\":[{\"amount\":\"some\",\"colour\":\"pink\",\"did\":\"coloured\",\"side\":\"left\"}],\"moment\":\"nearly\","
+                 "\"said\":[\"Hello!\"],\"visitor\":{\"age\":\"child\",\"character\":\"curious\",\"name\":\"Juno\",\"sex\":\"female\"},"
+                 "\"wishes\":[\"brush+yellow\"]}");
+        talk::Facts react = juno("react", {"brush"});
+        react.news = "undo";
+        const auto sent = [](const talk::Facts &facts) {
+            const QJsonArray m = QJsonDocument::fromJson(talk::chatRequest(facts)).object().value("messages").toArray();
+            return QJsonDocument::fromJson(m.at(1).toObject().value("content").toString().toUtf8()).object();
+        };
+        QCOMPARE(sent(react).value("news").toString(), "the last step was taken back");
+        QCOMPARE(sent(juno("ask", {"brush"})).value("jars").toArray().size(), 12);
         QCOMPARE(QJsonDocument::fromJson(talk::speechRequest("Hello!", "English_PlayfulGirl")).toJson(QJsonDocument::Compact),
                  "{\"audio_setting\":{\"channel\":1,\"format\":\"pcm\",\"sample_rate\":24000},\"language_boost\":\"English\","
                  "\"model\":\"speech-2.8-turbo\",\"output_format\":\"hex\",\"stream\":false,\"text\":\"Hello!\","
@@ -88,6 +102,14 @@ private slots:
         QVERIFY(!talk::fromTheChair("Hello! Could you brush my hair, please?", "greet", "brush+#efcf6a")); // and the yellow?
         for (const QString yes : {"Hello, could you make my hair shorter?", "Hello! Can I have a short haircut, please?", "Please trim my hair!"})
             QVERIFY2(talk::fromTheChair(yes, "greet", "shorter"), qPrintable(yes));
+        for (const QString no : {"Should I cut it shorter?", "How about a shorter cut today?", "Are you ready for a short trim?", "Should we make it short?"})
+            QVERIFY2(!talk::fromTheChair(no, "greet", "shorter"), qPrintable(no));
+        for (const QString no : {"Hold still, almost done!", "You look lovely, all done!", "Thank you for coming!", "I just need to cut a little more!"})
+            QVERIFY2(!talk::fromTheChair(no, "done", "shorter"), qPrintable(no));
+        for (const QString yes : {"Thank you for your help, I love my curls!", "Thank you so much, your work is wonderful!"})
+            QVERIFY2(talk::fromTheChair(yes, "done", "curly"), qPrintable(yes));
+        QVERIFY(talk::fromTheChair("Hi! Can I please make my hair shorter?", "greet", "shorter"));
+        QVERIFY(talk::fromTheChair("Could you colour my hair gold, please?", "greet", "#dc9a30"));
         QVERIFY(talk::fromTheChair("I would love curls and brown hair, please!", "greet", "curly+#8c5a3c"));
         QVERIFY(talk::fromTheChair("Keep brushing, you are doing great!", "nearly", "brush"));
         QVERIFY(talk::fromTheChair("Thank you! My hair feels so soft and smooth.", "done", "brush"));
@@ -198,16 +220,18 @@ private slots:
         QCOMPARE(service.count("/v1/t2a_v2"), 1);
         QCOMPARE(ready.size(), 2);
 
-        service.words = [](const QJsonObject &) { return QString(); }; // the writing fails: our own sentence
+        service.words = [](const QJsonObject &) { return QString(); }; // the writing fails: the kept one
         QVERIFY(fetch(greet, "#efcf6a"));
+        QCOMPARE(ready.last()[3].toString(), "My hair would love brush, please!");
+        QVERIFY(fetch(juno("greet", {"#efcf6a"}), "#efcf6a")); // none kept for this wish: our own sentence
         QCOMPARE(ready.last()[3].toString(), "Could you make it yellow, please?");
         service.words = [](const QJsonObject &) { return QStringLiteral("{\"wish\": \"brush\", \"say\": \"Brush, brush, please!\"}"); };
         QVERIFY(fetch(greet, "brush"));
 
-        const qsizetype asked = service.requests.size(); // three are kept now: variety enough, nothing is paid
+        const qsizetype asked = service.count("/v1/chat/completions"); // three are kept: a new one is still asked for
         QVERIFY(fetch(greet, "brush"));
-        QCOMPARE(service.requests.size(), asked);
-        QCOMPARE(ready.size(), 5);
+        QCOMPARE(service.count("/v1/chat/completions"), asked + 1);
+        QCOMPARE(ready.size(), 6);
 
         service.speechFails = true;
         const qsizetype heard = ready.size();
@@ -247,6 +271,94 @@ private slots:
         QVERIFY(done.size() || done.wait(10000));
         QCOMPARE(stands.last()[1].toInt(), 0);
         QCOMPARE(talk::Ledger(dir.path() + "/spoken.json").used(QDate::currentDate()), 0);
+    }
+    void everyMomentIsTheVisitorsAndNeverAnOfferToThem() {
+        for (const QString moment : {"greet", "react", "ask", "compliment", "nearly", "done", "mirror", "bye"})
+            for (const QString no : {"Do you want pink hair short?", "Would you like it short?", "Shall we try short or pink?",
+                                     "What would you like for your hair?"})
+                QVERIFY2(!talk::fromTheChair(no, moment, "shorter"), qPrintable(moment + ": " + no));
+        talk::Facts ask = juno("ask", {"brush"});
+        for (const QString yes : {"Should I go pink or yellow?", "Would curls suit me?", "Is my fringe short enough?"})
+            QVERIFY2(talk::fits(yes, ask, "brush"), qPrintable(yes));
+        QVERIFY(!talk::fits("Shall we try pink or yellow?", ask, "brush"));
+        QVERIFY(!talk::fits("I would love pink.", ask, "brush")); // no question
+        // A colour is named only if it is wished for or was put on the hair.
+        talk::Facts react = juno("react", {"brush"});
+        QVERIFY(!talk::fits("Ooh, green! That tickles!", react, "brush"));
+        react.happened = {QJsonObject{{"did", "coloured"}, {"colour", "green"}}};
+        QVERIFY(talk::fits("Ooh, green! That tickles!", react, "brush"));
+        for (const auto &[moment, text] : {std::pair<QString, QString>{"compliment", "You have such clever hands!"},
+                                           {"mirror", "Wow, is that really me?"}, {"bye", "Bye bye, see you soon!"}})
+            QVERIFY2(talk::fits(text, juno(moment, {"brush"}), "brush"), qPrintable(text));
+        for (const QString moment : {"compliment", "mirror", "bye"})
+            QVERIFY(talk::fits(talk::ownSentence(moment, "brush"), juno(moment, {"brush"}), "brush"));
+    }
+    void whatWasSaidJustNowIsNotSaidAgain() {
+        Standin service; // always writes the same
+        QTemporaryDir dir;
+        Speaker speaker(dir.path(), Speaker::service(service.url()));
+        QSignalSpy ready(&speaker, &Speaker::ready), done(&speaker, &Speaker::done);
+        speaker.saveKey(FakeKey);
+        const talk::Shelf shelf(dir.path() + "/sentences");
+        QVERIFY(shelf.put("Juno", "nearly", {{"brush", "Ooh, that feels nice!"}, {1, 2}}));
+        talk::Facts f = juno("nearly", {"brush"});
+        f.said = {"My hair would love brush, please!"};
+        speaker.fetch(f, "English_PlayfulGirl", "brush");
+        QVERIFY(done.size() || done.wait(10000));
+        QCOMPARE(ready.size(), 1);
+        QCOMPARE(ready[0][3].toString(), "Ooh, that feels nice!");
+        f.said << "Ooh, that feels nice!"; // and that one not twice in a row: nothing
+        speaker.recall(f);
+        QCOMPARE(ready.size(), 1);
+        f.said = {"Something else!"};
+        speaker.recall(f); // for a late one: at once, and nothing is asked
+        QCOMPARE(ready.size(), 2);
+        QCOMPARE(service.count("/v1/chat/completions"), 1);
+    }
+    void onlyAFewAreKeptAndTheOldestGoesFirst() {
+        QTemporaryDir dir;
+        const talk::Shelf shelf(dir.path());
+        for (int i = 0; i < 7; i++)
+            QVERIFY(shelf.put("Juno", "bye", {{"brush", "Bye " + QString(i + 1, 'e')}, {1, 2}}));
+        QStringList kept;
+        for (const talk::Line &line : shelf.lines("Juno", "bye"))
+            kept << line.text;
+        kept.sort();
+        QCOMPARE(kept, QStringList({"Bye eeee", "Bye eeeee", "Bye eeeeee", "Bye eeeeeee"}));
+        QCOMPARE(QDir(dir.path() + "/Juno/bye").entryList(QDir::Files).size(), 8); // words and sound of each
+    }
+    void whenSentencesRunLowHelloDoneAndGoodbyeComeFirst() {
+        Standin service;
+        QTemporaryDir dir;
+        Speaker speaker(dir.path(), Speaker::service(service.url()));
+        QSignalSpy done(&speaker, &Speaker::done);
+        speaker.saveKey(FakeKey);
+        speaker.setLimit(10);
+        const auto asked = [&](const QString &moment) {
+            const int before = service.count("/v1/chat/completions");
+            const qsizetype finished = done.size();
+            speaker.fetch(juno(moment, {"brush"}), "English_PlayfulGirl", "brush");
+            if (done.size() == finished)
+                done.wait(10000);
+            return service.count("/v1/chat/completions") > before;
+        };
+        QVERIFY(asked("react")); // ten are left
+        for (const QString moment : {"react", "ask", "compliment", "nearly", "mirror"})
+            QVERIFY2(!asked(moment), qPrintable(moment));
+        for (const QString moment : {"greet", "done", "bye"})
+            QVERIFY2(asked(moment), qPrintable(moment));
+    }
+    void offlineTheKeptOnesAreSaid() {
+        QTemporaryDir dir;
+        const talk::Shelf shelf(dir.path() + "/sentences");
+        QVERIFY(shelf.put("Juno", "done", {{"brush", "Thank you, so soft!"}, {1, 2}}));
+        Speaker speaker(dir.path(), Speaker::service("http://127.0.0.1:1"));
+        QSignalSpy ready(&speaker, &Speaker::ready), done(&speaker, &Speaker::done);
+        speaker.saveKey(FakeKey);
+        speaker.fetch(juno("done", {"brush"}), "English_PlayfulGirl", "brush");
+        QVERIFY(done.size() || done.wait(10000));
+        QCOMPARE(ready.size(), 1);
+        QCOMPARE(ready[0][3].toString(), "Thank you, so soft!");
     }
     void theDaysSentencesRunOutAndComeBack() {
         QTemporaryDir dir;

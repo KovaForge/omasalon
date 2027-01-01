@@ -3,23 +3,36 @@
 // device. No network and no window here. docs/VOICES.md says the same in words.
 #include <QByteArray>
 #include <QDate>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
+#include <algorithm>
 #include <optional>
 #include <vector>
 
 namespace talk {
 
 inline constexpr int MaxWords = 15, DefaultLimit = 30, MostLimit = 200;
+// With fewer sentences left for the day than this, only hello, done and goodbye are paid for.
+inline constexpr int Reserve = 10;
+// So many sentences are kept for one moment of a visitor, for when there is no new one. The oldest goes first.
+inline constexpr size_t KeptAtMost = 4;
 
 // What the service is asked for one sentence. These facts of the game and nothing else.
 struct Facts {
     QString name, sex, age; // of the visitor in the game, from their data file
-    QString moment;         // "greet", "nearly" or "done"
+    QString moment;         // "greet", "react", "ask", "compliment", "nearly", "done", "mirror" or "bye"
     QStringList wishes;     // what the visitor may ask for: all offers to greet, otherwise the one wish
     int brushed = 0, shorter = 0, curlier = 0, colour = 0; // how far each has come, in per cent
+    QString character;      // the visitor's, from their data file
+    // What the child did in the game, oldest first. Each entry is an object, so that another kind can be added.
+    QJsonArray happened;
+    QString news;           // for "react": "colour", "cut", "curls" or "undo"
+    QStringList said;       // the last sentences of this visitor, not to be said again
+    // Where sentences of this moment are kept.
+    QString shelf() const { return moment == "react" ? "react-" + news : moment; }
 };
 
 struct Line {
@@ -33,13 +46,18 @@ QString spoken(const QString &wish);
 QString colourName(const QString &colour);
 
 QByteArray chatRequest(const Facts &facts);
-// The sentence out of the service's answer, if it is one that may be said: a wish that was offered, no other
-// colour, at most 15 words, plain and kind, and said by the visitor.
+// The sentence out of the service's answer, if it is one that may be said: a wish that was offered, no colour that
+// is neither wished nor on the hair, at most 15 words, plain and kind, said by the visitor and not said just now.
 std::optional<Line> chatAnswer(const QByteArray &body, const Facts &facts);
-bool kind(const QString &text, const QString &wish);
+// `also` are colours that may be named besides the wished one.
+bool kind(const QString &text, const QString &wish, const QStringList &also = {});
 // The visitor says it, not the hairdresser. A greeting also has to name every part of the wish.
 bool fromTheChair(const QString &text, const QString &moment, const QString &wish);
-// Our own sentence, for when the service has none.
+// Whether a sentence may be said for these facts and this wish.
+bool fits(const QString &text, const Facts &facts, const QString &wish);
+// Hello, done and goodbye come first when the day's sentences run low.
+bool comesFirst(const QString &moment);
+// Our own sentence, for when the service has none. Empty for a moment that can pass in silence.
 QString ownSentence(const QString &moment, const QString &wish);
 
 QByteArray speechRequest(const QString &text, const QString &voiceId);
@@ -71,6 +89,7 @@ public:
     int limit() const { return limit_; }
     void setLimit(int limit);
     int used(const QDate &today) const { return day_ == today ? used_ : 0; }
+    int left(const QDate &today) const { return std::max(limit_ - used(today), 0); }
     // Counts one more, or says that the day's sentences are used up.
     bool take(const QDate &today);
     // One that never left this computer does not count.
@@ -83,7 +102,7 @@ private:
     int used_ = 0, limit_ = DefaultLimit;
 };
 
-// Sentences that were spoken once, with their sound, so that the same ones are not paid for twice.
+// A few sentences that were spoken, with their sound, for when there is no new one.
 struct Kept {
     Line line;
     std::vector<qint16> sound;
