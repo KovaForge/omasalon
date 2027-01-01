@@ -13,9 +13,10 @@ void MAIN()
     float diffuse = sqrt(max(1.0 - tl * tl, 0.0));
     vec3 h = normalize(l + normalize(seen));
     float th = dot(t, h);
-    float shine = pow(max(1.0 - th * th, 0.0), 60.0) * 0.16;
-    vec3 gloss = shine * mix(tint.rgb * 2.5, vec3(1.0), 0.15);
+    float shine = pow(max(1.0 - th * th, 0.0), 140.0);
+    // The band is narrow and soft, and of the hair's own colour: with white in it, dyed hair looks like metal.
+    vec3 gloss = shine * (tint.rgb * 0.22 + vec3(0.012));
     float root = mix(0.72, 1.0, smoothstep(0.0, 0.35, place.y));
     float edge = 1.0 - 0.18 * place.x * place.x;
-    FRAGCOLOR = vec4(tint.rgb * (0.45 + 0.65 * diffuse) * root * edge + gloss, 1.0);
+    FRAGCOLOR = vec4(tint.rgb * (0.5 + 0.5 * diffuse) * root * edge + gloss, 1.0);
 }
