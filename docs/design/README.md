@@ -1,6 +1,6 @@
-# OmaSalon look A, round 2
+# OmaSalon look A, round 3
 
-Design drawings for the first screen. Still mockups: nothing here is built yet.
+Design drawings for the first screen. Still mockups: nothing here is built yet. The final hair is judged in the running prototype, not in these drawings.
 
 Sizes are in logical px (1 logical px = 2 device px, the iPad at scale 2). Full screen, no top bar.
 
@@ -10,17 +10,30 @@ Sizes are in logical px (1 logical px = 2 device px, the iPad at scale 2). Full 
 |---|---|
 | `look-a-landscape.svg` / `.png` | The main screen on its side: 1080 x 810 logical (2160 x 1620 device) |
 | `look-a-upright.svg` / `.png` | The same room held upright: 810 x 1080 logical (1620 x 2160 device) |
-| `hair-states.svg` / `.png` | One head in three states: long and wavy, half cut with pieces falling, curled with two colours that blend. 1080 x 700 logical |
+| `hair-states.svg` / `.png` | Six hair states in Look A's style, with four skin tones: 1080 x 800 logical (2160 x 1600 device) |
 
-The SVG files are the sources. Each PNG is rendered from its SVG with `rsvg-convert`.
+The SVG files are the sources. Each PNG is rendered from its SVG at 2x with `rsvg-convert`.
+
+## Hair states
+
+| Cell | State | Skin tone (hex) |
+|---|---|---|
+| 1 | Straight, long | light, #f1cfb0 |
+| 2 | Loose curls | medium, #d9a070 |
+| 3 | Two colours, blended from root to tip (Plum to Copper) | tan, #a66b42 |
+| 4 | Wet and flat | deep, #6b422a |
+| 5 | Tight curls | deep, #6b422a |
+| 6 | Half cut, pieces falling | light, #f1cfb0 |
+
+The character in the main drawings has face colour #c9885a.
 
 ## Character
 
 - Landscape: the character sits left of the middle. Head and hair are about 540 logical px tall, about two-thirds of the screen height.
-- Upright: head and hair are about 530 logical px tall, about half the screen height.
-- Hair is built from separate locks with visible strands, a clear direction and highlights. Each lock can be cut at its end.
+- Upright: head and hair are about 520 logical px tall, about half the screen height.
+- Hair is built from a few wide locks that start on the scalp and taper to points. A scalp cap follows the skull. There is no dark shape behind the head.
 - Face: raised brows, large eyes with catchlights, round glasses, cheeks, freckles and an open smile.
-- Cape: the shoulders follow the body. Hem at the counter in landscape, at the tool shelf in upright.
+- Cape: the shoulders follow the body. Its hem sits behind the counter in both views.
 
 ## Colours
 
@@ -41,23 +54,27 @@ The twelve blending colours, by name (hex):
 | Rose | #e27d93 | row 3, column 3 | right column |
 | Coral | #e5705f | row 3, column 4 | right column, bottom |
 
-Neutrals: wall from Cream #f8e6cb (top) to Oat #eccaa2 (bottom), floor Sand #c49770, wood Oak #b8986f, dark wood #8f7353, sage Muted #a9b59c, skin #b9764f.
+Neutrals: wall from Cream #f8e6cb (top) to Oat #eccaa2 (bottom), floor Sand #c49770, wood Oak #b8986f, dark wood #8f7353, sage cape #8fb3a3, muted plant #a9b59c.
 
 ## What you can touch
 
-Touchable items are saturated, have a lid, a shadow or a tap, and have a tap area of at least 64 logical px.
+Touchable items are saturated and have a lid, a shadow or a tap. Each has a tap area of at least 64 x 64 logical px.
 
 | Item | Size (logical px) | Notes |
 |---|---|---|
 | Jars (12 colours) | 64 x 64 | Landscape: 4 x 3 grid on the wall. Upright: two columns of 6 |
-| Tool tiles (6) | 120 x 120 landscape, 116 x 116 upright | Scissors, brush, dryer, curler, straightener, towel |
+| Tools (6) | about 60 x 60 landscape, about 75 x 75 upright | Scissors, brush, dryer, curlers, flat iron, towels. Standing on the counter (landscape) or the shelf (upright) |
 | Basin with tap | 140 wide landscape, 120 wide upright | Sky blue basin on a muted cabinet |
-| Hat, bow, clip | Hat 60 x 46, bow 40 x 30, clip 45 x 20 visually; tap area 64 x 64 each | On the rail (landscape) or the right wall (upright) |
+| Hat, bow, clip | Hat 60 x 46, bow 40 x 30, clip 44 x 20 visually; tap area 64 x 64 each | On the rail on the right wall, landscape and upright |
 
-Decoration, not touchable: the window (pale glass, muted frame), the plant (muted sage, no shadow), the wall and floor, the counter and the tool shelf, the stool legs.
+Decoration, not touchable: the window and its light, the plant, the wall and floor, the counter and shelf, the chair back.
 
 ## Layout
 
-- Edge margin: controls stay at least 24 logical px from the left, right and bottom edges. Upright jars sit at 24 logical px from the left and right edges. Landscape basin and plant are 30 logical px from the left edge.
-- Landscape: tool tiles in a 3 x 2 grid on the right, the rail above them.
-- Upright: tools on their own shelf along the bottom, below the cape, with a 12 logical px gap between the cape hem and the tiles.
+- Edge margin: controls stay at least 24 logical px from the left, right and bottom edges.
+- Landscape: jars top right, accessories on a rail below them, tools on the counter at the bottom right.
+- Upright: basin top left, window top right, jars in two columns, accessories on a rail top right, the counter under the cape, and the tool shelf at the bottom.
+
+## Origin
+
+All drawings here are made from `docs/SPEC.md` and the shared app spec. Nothing else was used. The clean-room log is in `docs/DECISIONS.md`.
