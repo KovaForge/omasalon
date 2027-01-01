@@ -15,6 +15,9 @@ source=("omasalon-${_commit}.tar.gz" "core-${CARCH}.tar.gz")
 sha256sums=('SKIP' 'SKIP')
 
 build() {
+    # Arch has every tool in /usr/bin. In the emulated arm64 build, CMake sometimes does not find installed parts
+    # of Qt while PATH also lists the links to it, such as /usr/sbin and /bin.
+    export PATH=/usr/bin
     cmake -S "omasalon-${_commit}" -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DSALON_CORE_DIR="${srcdir}/core"
     cmake --build build
