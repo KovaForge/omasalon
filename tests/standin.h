@@ -15,7 +15,8 @@ public:
     // What the "AI" writes, given the facts it was sent. Empty: the service fails.
     std::function<QString(const QJsonObject &facts)> words = [](const QJsonObject &facts) {
         const QString wish = facts.value("wishes").toArray().at(0).toString();
-        return QStringLiteral("{\"wish\": \"%1\", \"say\": \"Can you help me, please?\"}").arg(wish);
+        return QStringLiteral("{\"wish\": \"%1\", \"say\": \"My hair would love %2, please!\"}")
+            .arg(wish, QString(wish).replace('+', " and "));
     };
     bool speechFails = false;
     QByteArray redirect; // if set, every answer sends the caller elsewhere

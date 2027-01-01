@@ -28,6 +28,7 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 
 - The key comes in as a QR code, read with zxing-cpp through plain V4L2, as the camera app of Omarchy A does it. Not tried with a camera yet.
 - The text is asked through MiniMax's OpenAI-style address, which documents `thinking`. The request and answer forms are from MiniMax's public API pages. No live call was made from the code.
+- 0.0.8: played with the real service for the first time. The QR code was read by the iPad's camera and the voices spoke, but most greetings were the hairdresser's ("What would you like for your hair today?"). The instructions now say who speaks, and a sentence from the wrong side is refused.
 
 ## Hardware facts, checked on 1 January 2027
 - The chip is ARMv8.0 without LSE atomics or dot product. Blood's default for Linux arm64 is ARMv8.2 with both, so default builds will not run here. `BLOOD_CPU` changes that.

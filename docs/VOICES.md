@@ -20,7 +20,7 @@ Only to `https://api.minimax.io`, and no redirect is followed. `OMASALON_VOICE_S
 `tests/voice_test.cpp` holds the exact content of both.
 
 ## What may be said
-A wish that was offered, at most 15 words, letters and ordinary punctuation only, no unkind or negative word, no web address, and no colour but the wished one. Otherwise the game's own sentence is spoken.
+A wish that was offered, at most 15 words, letters and ordinary punctuation only, no unkind or negative word, no web address, and no colour but the wished one. The visitor is the customer, never the hairdresser: nothing about "your hair", no question what somebody would like, and a greeting names every part of the wish. Sentences kept from before follow the same rules. Otherwise the game's own sentence is spoken.
 
 ## Cost
 - A daily number of sentences, 30 at first, set in the grown-ups' corner (0 to 200). A sentence counts when it is asked for, also if it fails. It does not count when the service could not be reached at all, so that an hour without Wi-Fi does not use up the day.

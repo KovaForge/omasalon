@@ -34,9 +34,11 @@ QString colourName(const QString &colour);
 
 QByteArray chatRequest(const Facts &facts);
 // The sentence out of the service's answer, if it is one that may be said: a wish that was offered, no other
-// colour, at most 15 words, plain and kind.
+// colour, at most 15 words, plain and kind, and said by the visitor.
 std::optional<Line> chatAnswer(const QByteArray &body, const Facts &facts);
 bool kind(const QString &text, const QString &wish);
+// The visitor says it, not the hairdresser. A greeting also has to name every part of the wish.
+bool fromTheChair(const QString &text, const QString &moment, const QString &wish);
 // Our own sentence, for when the service has none.
 QString ownSentence(const QString &moment, const QString &wish);
 

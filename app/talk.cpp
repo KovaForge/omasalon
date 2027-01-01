@@ -31,12 +31,16 @@ QString spoken(const QString &wish) {
 }
 
 static const char *const Rules =
-    "You write the words of one visitor in a calm hair salon game for young children. Answer with JSON only: "
-    "{\"wish\": \"...\", \"say\": \"...\"}. \"wish\" is exactly one of the wishes in the message. \"say\" is one short "
-    "English sentence that this visitor says, at most 15 words, with simple words a child of four knows. It is always "
-    "warm and kind: never sad, never disappointed, never about looks being bad. Name no colour other than the one in "
-    "the wish. At \"greet\" the visitor asks for the wish. At \"nearly\" they cheer the child on. At \"done\" they are "
-    "happy and say thank you. Use no name, no emoji and no numbers.";
+    "You are a visitor sitting in the chair of a calm hair salon, in a game for young children. The player is a "
+    "child, and the child is the hairdresser. You are never the hairdresser. Speak as the visitor, about your own "
+    "hair: \"I\", \"me\" and \"my hair\". Never say \"your hair\", and never ask what somebody would like. Answer with "
+    "JSON only: {\"wish\": \"...\", \"say\": \"...\"}. \"wish\" is exactly one of the wishes in the message. \"say\" is one "
+    "short English sentence, at most 15 words, with simple words a child of four knows. It is always warm and kind: "
+    "never sad, never disappointed, never about looks being bad. Name no colour other than the one in the wish. "
+    "At \"greet\" you ask the hairdresser for every part of the wish, in words like: \"Hello! Could you cut my hair "
+    "shorter, please?\" At \"nearly\" you cheer the hairdresser on, like: \"Ooh, I love it, just a little more!\" At "
+    "\"done\" you are happy and say thank you, like: \"Thank you, I love my new hair!\" Use your own words, not always "
+    "these. Use no name, no emoji and no numbers.";
 
 QByteArray chatRequest(const Facts &f) {
     QStringList wishes;
@@ -85,6 +89,28 @@ bool kind(const QString &text, const QString &wish) {
     return true;
 }
 
+bool fromTheChair(const QString &text, const QString &moment, const QString &wish) {
+    const QString said = text.toLower();
+    // What a hairdresser says: about somebody else's hair, asking what they want, or offering to do the work.
+    static const QRegularExpression hairdresser(QStringLiteral(
+        "\\byours?\\b|\\byou(?:'d| would)? (?:like|want|wish)\\b|"
+        "\\b(?:i'll|i will|i can|can i|may i|shall i|let me|let's|shall we) (?:\\w+ )?"
+        "(?:cut|trim|brush|curl|straighten|colour|color|make|give|help|do|style)\\b"));
+    if (hairdresser.match(said).hasMatch())
+        return false;
+    if (moment != "greet")
+        return true;
+    // Whoever asks for something says what it is: the same as the picture in the bubble.
+    for (const QString &part : wish.split('+')) {
+        const QStringList names = part == "shorter" ? QStringList{"short", "cut", "trim"}
+            : part == "curly" ? QStringList{"curl"}
+            : QStringList{spoken(part).section(' ', -1)}; // "light brown": brown will do
+        if (std::none_of(names.begin(), names.end(), [&](const QString &n) { return said.contains(n); }))
+            return false;
+    }
+    return true;
+}
+
 std::optional<Line> chatAnswer(const QByteArray &body, const Facts &facts) {
     const QJsonObject top = QJsonDocument::fromJson(body).object();
     QString content = top.value("choices").toArray().at(0).toObject().value("message").toObject().value("content").toString();
@@ -98,7 +124,7 @@ std::optional<Line> chatAnswer(const QByteArray &body, const Facts &facts) {
     const QString wish = said.value("wish").toString(), text = said.value("say").toString().simplified();
     for (const QString &offered : facts.wishes)
         if (spoken(offered) == wish)
-            return kind(text, offered) ? std::optional<Line>({offered, text}) : std::nullopt;
+            return kind(text, offered) && fromTheChair(text, facts.moment, offered) ? std::optional<Line>({offered, text}) : std::nullopt;
     return std::nullopt;
 }
 

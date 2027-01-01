@@ -59,7 +59,8 @@ void Speaker::fetch(const talk::Facts &facts, const QString &voice, const QStrin
         return emit done(facts);
     std::vector<talk::Line> kept;
     for (const talk::Line &line : shelf_.lines(facts.name, facts.moment))
-        if (facts.wishes.contains(line.wish))
+        // Kept by an older version, a sentence may be one that is not said any more.
+        if (facts.wishes.contains(line.wish) && talk::fromTheChair(line.text, facts.moment, line.wish))
             kept.push_back(line);
     // A greeting may have a few forms. "Nearly" and "done" belong to one wish: one kept sentence will do.
     const size_t enough = facts.moment == "greet" ? Enough : 1;
