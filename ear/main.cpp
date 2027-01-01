@@ -27,6 +27,7 @@ namespace {
 constexpr int kRate = 16000;
 constexpr int kMax = 10 * kRate;        // everything ends at 10 s
 constexpr int kPiece = kRate / 10;      // 100 ms
+constexpr int kTail = kRate * 3 / 2;    // quiet added after the last word, or the model drops its end
 constexpr int kWindow = 512;            // of the speech detector
 constexpr int kQuiet = kRate * 8 / 10;  // tap: this long without speech ends it
 constexpr int kNobody = 4 * kRate;      // tap: nobody speaks
@@ -167,7 +168,7 @@ struct Listening {
   }
 
   std::string words() {
-    silence(kRate);
+    silence(kTail);
     SherpaOnnxOnlineStreamInputFinished(stream);
     while (SherpaOnnxIsOnlineStreamReady(recognizer, stream))
       SherpaOnnxDecodeOnlineStream(recognizer, stream);
