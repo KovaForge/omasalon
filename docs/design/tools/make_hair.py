@@ -148,7 +148,25 @@ def ada():
     return {'head': list(head), 'width': 18, 'clips': clips, 'locks': locks}
 
 
-for name, hair in (('kofi', kofi()), ('juno', juno()), ('nell', nell()), ('ada', ada())):
+def sami():
+    head = (0, 8, 232, 263)
+    locks = crop(head, 40, 2, 12, (195, 345))
+    locks.append(lock(0, 22, 72, [[(-70, -262), (0, -264), (70, -262)], [(-210, -110), (0, -100), (210, -110)],
+                                  [(-204, 60), (0, 80), (204, 60)]], True))
+    for s in (-1, 1):
+        locks.append(cap([(s * 245, -55), (s * 205, -225), (0, -282)], [(s * 232, -52), (s * 140, -162), (-s * 12, -174)], 11, 22))
+    # Each spike: strands that start side by side on the head and meet at its point.
+    spikes = (((-232, -118), (-188, -224), (-252, -192)), ((-214, -212), (-118, -256), (-203, -322)),
+              ((-132, -246), (-14, -262), (-84, -382)), ((-8, -262), (106, -250), (62, -388)),
+              ((112, -252), (194, -216), (192, -338)), ((192, -212), (232, -112), (260, -206)))
+    for n, (left, right, tip) in enumerate(spikes):
+        roots = [left, between([left], [right])[0], right]
+        tips = [tip] * 3
+        locks.append(lock(1, 7, 28 + n % 2, [roots, between(roots, tips), tips], True))
+    return {'head': list(head), 'width': 18, 'locks': locks}
+
+
+for name, hair in (('kofi', kofi()), ('juno', juno()), ('nell', nell()), ('ada', ada()), ('sami', sami())):
     rows = ',\n'.join('    ' + json.dumps(l) for l in hair.pop('locks'))
     head = json.dumps(hair)[1:-1]
     (ROOT / 'data/visitors' / name / 'hair.json').write_text(f'{{{head},\n  "locks": [\n{rows}\n  ]}}\n')
