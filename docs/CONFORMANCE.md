@@ -151,7 +151,7 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 | PA5 | Our own apps use plain versions, such as `0.1.0-1` | yes |  |
 | PA6 | **Must** raise the version for every build that reaches a device, and never use a number twice | | |
 | PA7 | **Must** install with `pacman -U`, keep the previous package for undo, and write down the undo steps | | |
-| PA8 | **Must** include the licence, and the origin and licence of every picture, sound and font | no | the owner has not chosen a licence |
+| PA8 | **Must** include the licence, and the origin and licence of every picture, sound and font | yes | GPL 3 only, in `LICENSE` and in the package; origins in the README |
 | PA9 | **Must** leave other packages, system settings and the desktop alone | yes |  |
 
 ## Testing
