@@ -35,3 +35,4 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 | Date | Source | Read by | Role |
 |---|---|---|---|
 | 1 Jan 2027 | A functional summary of an existing children's salon game, made from public store pages only | Project lead | Wrote docs/SPEC.md from it. Did not open the game, its store pages, screenshots or website. Does not write code or make art here |
+| 1 Jan 2027 | Six screenshots of that game on a phone, supplied by the owner | Project lead | Wrote functional notes and our own improvements into docs/SPEC.md. The pictures are not in this repository and were not passed to anyone who designs or builds |
