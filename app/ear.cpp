@@ -2,6 +2,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <signal.h>
+#include <sys/prctl.h>
 
 static int hottest() {
     int most = 0;
@@ -44,7 +45,7 @@ void Ear::setWanted(bool wanted) {
             process_->disconnect(this);
             process_->kill(); // also one that is stopped
             process_->waitForFinished(1000);
-            process_.reset();
+            process_.release()->deleteLater(); // this can be one of its own signals
         }
         paused_ = false;
         set(Off);
@@ -55,6 +56,8 @@ void Ear::setWanted(bool wanted) {
     process_ = std::make_unique<QProcess>();
     process_->setProgram(program_);
     process_->setStandardErrorFile(QProcess::nullDevice());
+    // It can be stopped before its first line runs, and stopped it must not outlive the game either.
+    process_->setChildProcessModifier([] { ::prctl(PR_SET_PDEATHSIG, SIGKILL); });
     connect(process_.get(), &QProcess::readyReadStandardOutput, this, &Ear::read);
     connect(process_.get(), &QProcess::finished, this, &Ear::ended, Qt::QueuedConnection);
     connect(process_.get(), &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
@@ -64,6 +67,7 @@ void Ear::setWanted(bool wanted) {
     connect(process_.get(), &QProcess::started, this, &Ear::watch);
     free_.invalidate();
     paused_ = false;
+    owed_ = 0;
     set(Loading);
     process_->start();
 }
@@ -125,6 +129,7 @@ void Ear::start() {
         return;
     set(Listening);
     dog_.start(patience);
+    owed_++;
     send("hold");
 }
 
@@ -156,22 +161,28 @@ void Ear::read() {
 }
 
 void Ear::line(const QByteArray &line) {
+    const bool open = (state_ == Listening || state_ == Thinking) && !owed_;
     if (line == "ready" && state_ == Loading) {
+        if (paused_) // stopped after it had written this
+            signalIt(SIGCONT);
         paused_ = false;
         set(Ready);
-    } else if (line.startsWith("level ") && state_ == Listening) {
+    } else if (line == "listening") {
+        owed_ = std::max(owed_ - 1, 0);
+    } else if (line.startsWith("level ") && open && state_ == Listening) {
         emit level(std::clamp(line.mid(6).toInt(), 0, 9));
-    } else if (line.startsWith("text ") && (state_ == Listening || state_ == Thinking)) {
+    } else if (line.startsWith("text ") && open) {
         set(Ready);
         emit heard(QString::fromUtf8(line.mid(5)));
-    } else if (line == "nothing" && (state_ == Listening || state_ == Thinking)) {
+    } else if (line == "nothing" && open) {
         set(Ready);
         emit nothing();
     } else if (line.startsWith("error ")) {
         qInfo("the speech helper: %s", line.constData()); // a code, never words
         if (line == "error microphone" || line == "error file") {
+            owed_ = std::max(owed_ - 1, 0);
             if (state_ == Listening || state_ == Thinking) {
-                set(Ready);
+                cancel(); // also a microphone that opens after all
                 emit nothing();
             }
         } else {

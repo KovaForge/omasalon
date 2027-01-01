@@ -85,6 +85,9 @@ Voice::Voice(const QString &folder, const QUrl &service, const QVariantMap &know
 }
 
 Voice::~Voice() {
+    if (ear_) // its end is not told to a window that would ask this half-gone object how it stands
+        ear_->disconnect(this);
+    ear_.reset();
     thread_.quit();
     thread_.wait();
 }
@@ -463,7 +466,7 @@ void Voice::press() {
     }
     if (at != "ready" || !chair_ || chair_->busy())
         return;
-    drop();
+    cancel(); // also words of the last press that are still to come
     if (waiting_ && !ofTheVisit(waiting_->moment))
         waiting_.reset();
     if (sounds_)

@@ -55,6 +55,7 @@ private:
     std::unique_ptr<QProcess> process_;
     State state_ = Off;
     bool failed_ = false, busy_ = false, hot_ = false, paused_ = false;
+    int owed_ = 0; // presses whose "listening" is still to come: until then, what arrives is about an older one
     QElapsedTimer free_; // since the last stroke
     QTimer heat_, dog_;
 };

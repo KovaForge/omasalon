@@ -171,7 +171,7 @@ Window {
                         } else if (modelData.do === "undo") {
                             if (window.phase === "goodbye")
                                 window.stay()
-                            else if (window.phase === "here" && !again.running)
+                            else if (window.phase === "here" && !again.running && !window.listening)
                                 chair.undo()
                         } else if (window.phase !== "here") {
                             return

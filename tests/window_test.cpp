@@ -856,6 +856,84 @@ private slots:
         picture("8-tired");
         w->setProperty("voice", QVariant());
     }
+    void aHelperThatIsReadyWhileAStrokeStopsItGoesOn() {
+        Visit v;
+        put(v.dir.path() + "/slow", "");
+        put(v.dir.path() + "/said", "do you like dinosaurs");
+        talkingVisit(v);
+        QTRY_COMPARE(v.voice->mic(), "loading");
+        QTRY_VERIFY(QFile::exists(v.dir.path() + "/log"));
+        QFile::remove(v.dir.path() + "/slow");
+        QThread::msleep(400); // its "ready" is written, and not read yet
+        chair->press(QPointF(0, 0));
+        QVERIFY(v.voice->ear()->paused());
+        chair->release(false);
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        v.voice->press();
+        QTest::qWait(500);
+        v.voice->release();
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("answer"), 8000);
+        w->setProperty("voice", QVariant());
+    }
+    void wordsOfThePressBeforeDoNotEndThisOne() {
+        Visit v;
+        talkingVisit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        put(v.dir.path() + "/said", "do you like dinosaurs");
+        v.voice->press();
+        QTest::qWait(500);
+        v.voice->release();
+        QThread::msleep(300); // the words are written, and not read yet
+        v.voice->press();     // and the child presses again
+        QCOMPARE(v.voice->mic(), "listening");
+        QTest::qWait(500);
+        QCOMPARE(v.voice->mic(), "listening"); // else the helper would listen on without anybody knowing
+        QCOMPARE(answers(v.service), 0);
+        v.voice->release();
+        QTRY_VERIFY(get(v.dir.path() + "/log").endsWith("hold\nstop\ncancel\nhold\nstop\n"));
+        QTRY_COMPARE_WITH_TIMEOUT(answers(v.service), 1, 10000);
+        w->setProperty("voice", QVariant());
+    }
+    void aHelperThatFailsOrFallsSilentIsGivenUp() {
+        for (const bool refuses : {true, false}) {
+            Visit v;
+            talkingVisit(v, false);
+            const QString pid = v.dir.path() + "/pid";
+            put(v.dir.path() + "/ear.sh", "#!/bin/sh\necho $$ > \"" + pid.toUtf8() + "\"\n"
+                + (refuses ? "echo error network\n" : "echo ready\n") + "exec sleep 60\n");
+            v.voice->ear()->patience = 400;
+            v.voice->setTalking(true);
+            if (!refuses) {
+                QTRY_COMPARE(v.voice->mic(), "ready");
+                v.voice->press();
+                QCOMPARE(v.voice->mic(), "listening");
+                QVERIFY(!chair->seated());
+            }
+            QTRY_VERIFY(v.voice->ear()->failed());
+            QCOMPARE(v.voice->mic(), "");
+            QVERIFY(chair->seated()); // the tools work again
+            QVERIFY(!QFile::exists("/proc/" + QString::fromLatin1(get(pid).trimmed())));
+            w->setProperty("voice", QVariant());
+        }
+    }
+    void undoRestsWhileTheChildSpeaks() {
+        Visit v;
+        talkingVisit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        work("cut");
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        const float cut = total();
+        v.voice->press();
+        QTRY_COMPARE(v.voice->mic(), "listening");
+        tap("undo");
+        QCOMPARE(total(), cut);
+        v.voice->cancel();
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        tap("undo");
+        QVERIFY(total() > cut);
+        w->setProperty("voice", QVariant());
+    }
     void aKeyThatComesAfterTheGreetingStillGetsOneSpoken() {
         Visit v;
         visit(v);

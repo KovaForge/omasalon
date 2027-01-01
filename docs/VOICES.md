@@ -15,7 +15,7 @@ Optional. Without a key or a network the game is the same as without this page: 
 Off at first. It needs the key, the package `omasalon-ear`, and **Talking with visitors: on** behind the cog (kept in `voice/talk.json`; removing the key switches it off).
 
 - One large button. Held for over 0.4 s it listens until it is let go; tapped it stops after 0.8 s of quiet, or after 4 s if nobody speaks. A second tap stops at once. Every press ends after 10 s.
-- While it listens, the button grows, a ring moves with the loudness, the visitor falls silent and leans in, the other sounds drop to a fifth, and **the tools rest**: a touch does not work on the hair. So the speech helper never listens while hair is being drawn. The text is there about a tenth of a second after the press ends (measured on the iPad with a sound file).
+- While it listens, the button grows, a ring moves with the loudness, the visitor falls silent and leans in, the other sounds drop to a fifth, and **the tools rest**: a touch does not work on the hair, and Undo does nothing. So the speech helper never listens while hair is being drawn. The text is there about a tenth of a second after the press ends (measured on the iPad with a sound file).
 - Then the visitor nods and the bubble shows three dots. After 1.5 s they say "Hmm, let me think!". After 9 s the request is dropped and they say "Ooh, I like it here!".
 - A new press, Done, a new visitor, the cog and mute drop an answer that is on its way.
 - The button is grey with a sleeping face when fewer than 10 of the day's sentences are left. It is not there without the key, the package or the switch, and while the sound is off.

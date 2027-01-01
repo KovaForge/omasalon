@@ -211,8 +211,10 @@ void Speaker::phrase(int which, const QString &visitor, const QString &voice) {
         const talk::Kept kept{line, talk::speechAnswer(body)};
         if (!kept.sound.empty())
             shelf_.put(visitor, shelf, kept);
-        else if (!reached)
+        else if (!reached) {
             ledger_.giveBack(QDate::currentDate());
+            report();
+        }
         emit phrased(which, visitor, kept.sound);
     });
 }
