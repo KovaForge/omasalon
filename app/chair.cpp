@@ -305,9 +305,7 @@ void Chair::tick() {
         stats.steps++;
         stats.step.push_back(t.nsecsElapsed() / 1e6f);
     }
-    skip_ = light_ && !skip_ && core_.moving(); // every other picture, and always the last one
-    if (!skip_)
-        emit redraw();
+    emit redraw();
     if (core_.moving())
         wake();
     else {

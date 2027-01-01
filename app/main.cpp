@@ -9,8 +9,10 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <thread>
 #include <sys/resource.h>
 #include "chair.h"
 #include "door.h"
@@ -147,6 +149,15 @@ int main(int argc, char **argv) {
     auto *w = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!w)
         return 1;
+    // The light setting holds the whole window at thirty pictures a second, whoever asks for one: the chair, the
+    // eyes that follow the tool and the tool itself. It waits in the thread that draws, after a picture is shown,
+    // until shortly before the next one is due.
+    if (light)
+        QObject::connect(w, &QQuickWindow::frameSwapped, w, [next = std::chrono::steady_clock::time_point()]() mutable {
+            using namespace std::chrono;
+            next = std::max(next + microseconds(33333), steady_clock::now());
+            std::this_thread::sleep_until(next - milliseconds(4));
+        }, Qt::DirectConnection);
     auto *chair = w->property("chair").value<Chair *>();
     w->setTitle("OmaSalon");
     if (args.isSet("wish") && !w->property("wisher").value<Wisher *>()->ask(args.value("wish")))

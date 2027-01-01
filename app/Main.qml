@@ -115,7 +115,6 @@ Window {
             anchors.fill: parent
             origin: Qt.point(window.layout.character[0], window.layout.character[1] + (window.visitor.sits ?? 0))
             zoom: window.layout.zoom
-            light: window.light
             character: window.visitor
             floor: (window.layout.hairAt - origin.y) / window.layout.zoom
             seated: window.phase === "here" && window.gone === 0 && !grownups.open
