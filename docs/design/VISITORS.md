@@ -19,17 +19,32 @@ The head is 460 drawing units wide and about 530 high, with its middle at 0, 0. 
 
 `hair-back.svg` and `hair-front.svg` are the shape of the hair, apart from the head. The game copies this shape with its own strands. The beard is a part of its own.
 
-`data/visitors/<name>/hair.json` is what the game fills with strands: a few locks for each hairstyle, made by `docs/design/tools/make_hair.py` from the same shapes. So far for Kofi (one lock for each round tuft) and Juno (a dome, a fringe and two sides). `--visitor kofi` or `--visitor juno` picks who sits down.
+`data/visitors/<name>/hair.json` is what the game fills with strands: a few locks for each hairstyle, made by `docs/design/tools/make_hair.py` from the same shapes. All six have theirs. `--visitor <name>` picks who sits down.
+
+| Who | Hair |
+|---|---|
+| Nell | two round puffs, a fringe and two combed caps |
+| Juno | a dome, a fringe and two sides |
+| Kofi | one lock for each round tuft |
+| Ada | a dome at the back, one long braid and two combed caps |
+| Sami | a short dome, two sides and six spikes. The beard is a drawing and is not cut |
+| Ruth | a dome, a round bun and two combed caps |
+
+A large visitor can sit lower with `sits`, in points of the room picture, so that tall hair stays on the screen.
 
 ## Accessories
 
 | Who | Part | Where | When the hair is cut |
 |---|---|---|---|
-| Nell | two ties | over the hair | Each tie holds its puff. Cut to the tie, it drops to the floor |
+| Nell | two ties | over the hair | Each drops to the floor when the hair behind it is gone |
 | Juno | star clip | over the hair | Drops to the floor when the hair under it is gone |
 | Kofi | hearing aid | on the ear, under longer hair | Stays |
 | Ada | gold hoops | on the ears, over the hair | Stay |
-| Ada | braid tie | on the braid | Drops when the braid is cut above it or opens into loose hair |
+| Ada | six braid seams | on the braid | Each goes with its piece of braid |
+| Ada | braid tie | on the braid | Drops when the braid no longer reaches it: cut above it, or curled shorter |
+| Ruth | bun swirl | on the bun | Goes with the bun |
 | Ruth | glasses | on the face, arms under the hair | Stay |
 
-A tie or clip that dropped comes back with grow-back or undo, so nothing is lost for good. The game has the rule for Juno's star; the others are still to build.
+Whatever dropped or went comes back with grow-back or undo, so nothing is lost for good.
+
+In the data, `hair.clips` names each such part: `[x, y]` in drawing units is the place that needs hair. A third entry `"back"` asks the hair behind the head. A fourth entry `"vanish"` marks something drawn on the hair: it needs hair on both sides of the place too, and it disappears instead of dropping.
