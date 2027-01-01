@@ -1,7 +1,10 @@
 #include "scanner.h"
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QPainter>
+#include <QQuickWindow>
+#include <QScreen>
 #include <fcntl.h>
 #include <linux/videodev2.h>
 #include <poll.h>
@@ -26,6 +29,7 @@ int xioctl(int fd, unsigned long request, void *arg) {
 
 struct Camera {
     int fd = -1;
+    CameraMount mount;
     uint32_t type = 0;
     int width = 0, height = 0, stride = 0, step = 1; // step: bytes from one brightness value to the next
     bool planes = false;
@@ -51,12 +55,18 @@ struct Camera {
         if (!(can & (V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_VIDEO_CAPTURE_MPLANE)) || !(can & V4L2_CAP_STREAMING)
             || (can & (V4L2_CAP_VIDEO_M2M | V4L2_CAP_VIDEO_M2M_MPLANE)))
             return false;
-        if (frontOnly) {
-            v4l2_control c{};
-            c.id = V4L2_CID_CAMERA_ORIENTATION;
-            if (xioctl(fd, VIDIOC_G_CTRL, &c) < 0 || c.value != V4L2_CAMERA_ORIENTATION_FRONT)
-                return false;
-        }
+        v4l2_control looks{};
+        looks.id = V4L2_CID_CAMERA_ORIENTATION;
+        if (xioctl(fd, VIDIOC_G_CTRL, &looks) == 0)
+            mount.facing = looks.value == V4L2_CAMERA_ORIENTATION_FRONT  ? CameraMount::Front
+                           : looks.value == V4L2_CAMERA_ORIENTATION_BACK ? CameraMount::Back
+                                                                         : CameraMount::Unknown;
+        if (frontOnly && mount.facing != CameraMount::Front)
+            return false;
+        v4l2_control turned{};
+        turned.id = V4L2_CID_CAMERA_SENSOR_ROTATION;
+        if (xioctl(fd, VIDIOC_G_CTRL, &turned) == 0)
+            mount.rotation = turned.value;
         type = planes ? V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE : V4L2_BUF_TYPE_VIDEO_CAPTURE;
         for (const uint32_t format : {V4L2_PIX_FMT_NV12, V4L2_PIX_FMT_NV12M, V4L2_PIX_FMT_YUYV}) {
             v4l2_format f{};
@@ -145,7 +155,62 @@ struct Camera {
     }
 };
 
+// Whether the panel itself is upright: the first mode of its connected DRM connector. False where nothing says.
+bool panelPortrait() {
+    // Files under /sys say they are empty until read: they are read whole.
+    const auto text = [](const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly | QIODevice::Unbuffered) ? f.readAll() : QByteArray();
+    };
+    const QString drm = "/sys/class/drm/";
+    for (const QString &c : QDir(drm).entryList({"card*-*"}, QDir::Dirs | QDir::System, QDir::Name)) {
+        if (text(drm + c + "/status").trimmed() != "connected")
+            continue;
+        const auto size = text(drm + c + "/modes").split('\n').value(0).split('x');
+        if (size.size() == 2)
+            return size[1].toInt() > size[0].toInt();
+    }
+    return false;
+}
+
+// The Wayland output transform behind Qt's screen orientation, as in the Camera app of Omarchy A
+// (src/core/orientation.cpp, MIT, Copyright (c) 2026 OrchardLinux contributors and John Beatty).
+int outputTransform(Qt::ScreenOrientation o, bool portrait) {
+    if (portrait) {
+        switch (o) {
+        case Qt::InvertedLandscapeOrientation: return 90;
+        case Qt::InvertedPortraitOrientation: return 180;
+        case Qt::LandscapeOrientation: return 270;
+        default: return 0;
+        }
+    }
+    switch (o) {
+    case Qt::PortraitOrientation: return 90;
+    case Qt::InvertedLandscapeOrientation: return 180;
+    case Qt::InvertedPortraitOrientation: return 270;
+    default: return 0;
+    }
+}
+
 } // namespace
+
+// The rule of the same app: on the device held upright the picture is (360 - rotation) clockwise; a turn of the screen
+// counts against a camera at the front and with one at the back. A camera that does not say where it looks, as one on a
+// cable, is not turned with the screen.
+void drawCamera(QPainter *painter, const QSizeF &item, const QImage &seen, CameraMount camera, int transform) {
+    const int screen = camera.facing == CameraMount::Front ? -transform : camera.facing == CameraMount::Back ? transform : 0;
+    const int turn = (((360 - camera.rotation + screen) % 360) + 360) % 360;
+    const QSizeF upright = turn % 180 ? QSizeF(seen.height(), seen.width()) : QSizeF(seen.size());
+    const QSizeF shown = upright.scaled(item, Qt::KeepAspectRatio);
+    const QSizeF drawn = turn % 180 ? shown.transposed() : shown; // before it is turned
+    painter->save();
+    painter->translate(item.width() / 2, item.height() / 2);
+    if (camera.facing != CameraMount::Back)
+        painter->scale(-1, 1);
+    painter->rotate(turn);
+    painter->drawImage(QRectF(QPointF(-drawn.width() / 2, -drawn.height() / 2), drawn), seen);
+    painter->restore();
+}
 
 Scanner::Scanner(QQuickItem *parent) : QQuickPaintedItem(parent) {}
 Scanner::~Scanner() { stop(); }
@@ -182,16 +247,22 @@ void Scanner::setScanning(bool scanning) {
         }
         QElapsedTimer looked;
         looked.start();
+        const CameraMount mount = camera->mount;
+        const bool portrait = panelPortrait();
         while (!stop_) {
             const QImage image = camera->frame();
             if (image.isNull() || looked.elapsed() < 100)
                 continue;
             looked.restart();
             const QString text = readQr(image.constBits(), image.width(), image.height(), int(image.bytesPerLine()));
-            QMetaObject::invokeMethod(this, [this, image, text] {
+            QMetaObject::invokeMethod(this, [this, image, text, mount, portrait] {
                 if (!scanning_)
                     return;
                 seen_ = image;
+                camera_ = mount;
+                // Asked with every picture, so that a turn of the iPad is followed while it scans.
+                if (window() && window()->screen())
+                    transform_ = outputTransform(window()->screen()->orientation(), portrait);
                 update();
                 if (talk::Key::plausible(text)) {
                     setScanning(false);
@@ -215,8 +286,5 @@ void Scanner::paint(QPainter *painter) {
     painter->fillRect(boundingRect(), Qt::black);
     if (seen_.isNull())
         return;
-    const QSizeF size = QSizeF(seen_.size()).scaled(boundingRect().size(), Qt::KeepAspectRatio);
-    painter->translate(width(), 0);
-    painter->scale(-1, 1);
-    painter->drawImage(QRectF(QPointF((width() - size.width()) / 2, (height() - size.height()) / 2), size), seen_);
+    drawCamera(painter, boundingRect().size(), seen_, camera_, transform_);
 }
