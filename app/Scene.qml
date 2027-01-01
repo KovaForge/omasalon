@@ -128,9 +128,11 @@ Item {
         id: model
         property var about
         property var forms: ({})
+        property bool plank: false
         geometry: Shape {
             id: shape
             source: model.about.file
+            plank: model.plank
         }
         materials: PrincipledMaterial {
             baseColor: model.about.colour
@@ -152,8 +154,18 @@ Item {
         camera: Lens {}
         Daylight {}
         Repeater3D {
-            model: view.salon.filter(p => p.group === "room")
+            model: view.salon.filter(p => p.group === "room" && p.name !== "room-shelf")
             Part { required property var modelData; about: modelData }
+        }
+        // The shelf with the towels and bottles hangs where no jar is in front of it.
+        Repeater3D {
+            model: view.salon.filter(p => p.name === "room-shelf")
+            Shelf {
+                required property var modelData
+                shelf: modelData
+                at: view.tall ? Qt.point(688, 655) : Qt.point(828, 428)
+                size: view.tall ? 0.62 : 0.86
+            }
         }
         Model { // one soft round shadow under the chair, which does not move
             source: "#Rectangle"
@@ -179,7 +191,25 @@ Item {
                 }
             }
         }
-        // The jars of colour stand on the plane through the middle of the head, each over its place to tap.
+        // Each row of jars stands on a board on the wall, each jar over its place to tap.
+        Repeater3D {
+            model: view.salon.filter(p => p.name === "room-shelf")
+            Node {
+                id: boards
+                required property var modelData
+                Repeater3D {
+                    model: view.rows
+                    Shelf {
+                        required property var modelData
+                        shelf: boards.modelData
+                        plank: true
+                        at: Qt.point((modelData.left + modelData.right) / 2, modelData.top + modelData.size + 2)
+                        size: (modelData.right - modelData.left + 22) / 280 / view.chair.zoom // 280: the board's width
+                        thick: 0.6
+                    }
+                }
+            }
+        }
         Repeater3D {
             model: view.jars
             Node {
@@ -187,7 +217,8 @@ Item {
                 required property var modelData
                 readonly property bool chosen: view.chair.tool === "colour" && Qt.colorEqual(modelData.colour, view.chair.colour)
                 readonly property real far: modelData.size * (chosen ? 1.12 : 1) / 74 / view.chair.zoom // 74: a jar's height
-                position: view.onPlane(modelData.x + modelData.size / 2, modelData.y + modelData.size + (chosen ? -6 : 2), 0)
+                                            * view.depth(view.wall)
+                position: view.onPlane(modelData.x + modelData.size / 2, modelData.y + modelData.size + (chosen ? -6 : 2), view.wall)
                 scale: Qt.vector3d(far, far, far)
                 Repeater3D {
                     model: view.salon.filter(p => p.group === "jar")
@@ -200,9 +231,45 @@ Item {
         }
     }
 
+    readonly property bool tall: height > width
+    readonly property real wall: -415 // where the shelves hang: the middle of the sculpted board
+
+    // The jars that stand side by side share a board.
+    readonly property var rows: {
+        const out = []
+        for (const j of jars) {
+            const row = out.find(r => r.top === j.y && j.x - r.right < j.size)
+            if (row)
+                row.right = j.x + j.size
+            else
+                out.push({"top": j.y, "left": j.x, "right": j.x + j.size, "size": j.size})
+        }
+        return out
+    }
+
+    // The sculpted shelf, with the middle of its top face under a point of the window.
+    component Shelf: Node {
+        property var shelf
+        property point at
+        property real size: 1
+        property real thick: size
+        property bool plank: false
+        readonly property real far: view.depth(view.wall)
+        position: view.onPlane(at.x, at.y, view.wall)
+        scale: Qt.vector3d(size * far, thick * far, size * far)
+        Part { // in its file the board's top is at this point
+            position: Qt.vector3d(-430, -198, 415)
+            about: parent.shelf
+            plank: parent.plank
+        }
+    }
+
+    // How much bigger a thing at the depth z has to be to look as big as on the plane through the head.
+    function depth(z: real): real { return (chair.eye.z - z) / chair.eye.z }
+
     // A point of the window at the depth z of the salon.
     function onPlane(x: real, y: real, z: real): vector3d {
-        const eye = chair.eye, k = (eye.z - z) / eye.z
+        const eye = chair.eye, k = depth(z)
         const px = (x - chair.origin.x) / chair.zoom, py = (chair.origin.y - y) / chair.zoom
         return Qt.vector3d(eye.x + (px - eye.x) * k, eye.y + (py - eye.y) * k, z)
     }

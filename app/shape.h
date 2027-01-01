@@ -9,15 +9,21 @@ class Shape : public QQuick3DGeometry {
     QML_ELEMENT
     Q_PROPERTY(QUrl source READ source WRITE setSource NOTIFY changed)
     Q_PROPERTY(QStringList targets READ targets NOTIFY changed) // the names of its other forms, in their order
+    // Only the triangles in the colour of the first point: of room-shelf, the board without what stands on it.
+    Q_PROPERTY(bool plank READ plank WRITE setPlank NOTIFY changed)
 public:
     explicit Shape(QQuick3DObject *parent = nullptr) : QQuick3DGeometry(parent) {}
     QUrl source() const { return source_; }
     void setSource(const QUrl &source);
     QStringList targets() const { return targets_; }
+    bool plank() const { return plank_; }
+    void setPlank(bool plank);
 signals:
     void changed();
 private:
+    void load();
     QUrl source_;
+    bool plank_ = false;
     QStringList targets_;
 };
 
