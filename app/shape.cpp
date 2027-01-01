@@ -42,8 +42,9 @@ void Shape::setSource(const QUrl &source) {
         for (quint32 t = 0; t < targets; t++) {
             const char *at = all.constData() + body + t * (Name + vertices * Other);
             targets_ << QString::fromLatin1(at, qstrnlen(at, Name));
+            // Positions only: with the normals as well, Qt 6.12.1 shows the wrong form from the second one on.
+            // The face is lit as the calm one is. Checked by the test "faces".
             addTargetAttribute(t, Attribute::PositionSemantic, forms.size(), Other);
-            addTargetAttribute(t, Attribute::NormalSemantic, forms.size() + 12, Other);
             forms.append(at + Name, vertices * Other);
         }
         if (targets)

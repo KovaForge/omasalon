@@ -123,6 +123,7 @@ Window {
 
         Scene {
             id: seat
+            objectName: "seat"
             anchors.fill: parent
             chair: chair
             light: window.light

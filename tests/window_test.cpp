@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -656,6 +657,43 @@ private slots:
         QVERIFY(!chair->canUndo()); // and nothing of it reached the hair
         QMetaObject::invokeMethod(grownups, "close");
         w->setProperty("voice", QVariant());
+    }
+    // Run by the test "faces" under a virtual X screen: Qt Quick 3D draws nothing with the software backend.
+    void everyFaceKeepsItsHeadAndIsItsOwn() {
+        if (w->rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("no 3D with the software backend: the test \"faces\" runs this one");
+        QQuickItem *seat = w->findChild<QQuickItem *>("seat");
+        QVERIFY(seat);
+        QTest::qWait(2000);
+        // The face from the brows to the chin, which no hair and nothing that moves by itself covers.
+        auto face = [&](const char *pose) {
+            seat->setProperty("hold", pose);
+            QTest::qWait(900); // the change is eased
+            const QImage all = w->grabWindow();
+            const QString folder = qEnvironmentVariable("SALON_SHOTS");
+            if (!folder.isEmpty())
+                all.save(folder + "/face-" + pose + ".png");
+            return all.copy(390 - 70, 242 - 30, 140, 120).convertToFormat(QImage::Format_RGB32);
+        };
+        // How many parts in a hundred of the picture differ clearly.
+        auto differs = [](const QImage &a, const QImage &b) {
+            int n = 0;
+            for (int y = 0; y < a.height(); y++)
+                for (int x = 0; x < a.width(); x++) {
+                    const QRgb p = a.pixel(x, y), q = b.pixel(x, y);
+                    n += std::abs(qRed(p) - qRed(q)) + std::abs(qGreen(p) - qGreen(q)) + std::abs(qBlue(p) - qBlue(q)) > 48;
+                }
+            return 100.0 * n / (a.width() * a.height());
+        };
+        const QImage calm = face("calm"), surprise = face("surprise"), delight = face("delight"), blink = face("blink");
+        const double s = differs(calm, surprise), d = differs(calm, delight), b = differs(calm, blink);
+        const double sd = differs(surprise, delight);
+        qInfo("differs from calm: surprise %.1f, delight %.1f, blink %.1f; surprise from delight %.1f", s, d, b, sd);
+        // Each changes something, and none of them as much as a head that is gone.
+        for (const double part : {s, d, b, sd})
+            QVERIFY(part > 0.3);
+        for (const double part : {s, d, b})
+            QVERIFY(part < 25);
     }
     void everybodyInTurnRoundAfterRound() {
         w->setProperty("pace", 0.02);

@@ -27,8 +27,10 @@ Item {
     // Smile or calm for a while, and now and then a short reaction on top.
     property bool resting: true
     property string reaction: ""
-    readonly property string mood: happy ? "delight" : gazing ? "smile" : reaction || (resting ? "smile" : "calm")
+    readonly property string mood: hold ? (hold === "blink" ? "calm" : hold) : happy ? "delight" : gazing ? "smile" : reaction || (resting ? "smile" : "calm")
     property bool blinking: false
+    property string hold: ""  // for the picture test: one face that stays, "blink" too
+    readonly property bool shut: hold ? hold === "blink" : blinking && mood !== "delight"
     property int looks: 0 // counts the changes of the hair
     property int taken: 0 // strands cut in this stroke
     property var dyedWith: null
@@ -113,7 +115,7 @@ Item {
         property real much
         Behavior on much { NumberAnimation { duration: 180 } }
         weight: much
-        attributes: MorphTarget.Position | MorphTarget.Normal
+        attributes: MorphTarget.Position
     }
     // One sculpted part. `forms` says how much of each of its other forms shows, by their names.
     component Part: Model {
@@ -264,7 +266,7 @@ Item {
                         about: slot.modelData
                         forms: ({"smile": view.mood === "smile" ? 1 : 0, "surprise": view.mood === "surprise" ? 1 : 0,
                                  "delight": view.mood === "delight" ? 1 : 0,
-                                 "blink": view.blinking && view.mood !== "delight" ? 1 : 0})
+                                 "blink": view.shut ? 1 : 0})
                     }
                 }
             }
