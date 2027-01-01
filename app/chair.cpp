@@ -1,5 +1,4 @@
 #include "chair.h"
-#include <QImageReader>
 #include <QQuickWindow>
 #include <algorithm>
 #include <cmath>
@@ -143,25 +142,6 @@ void Chair::setFloor(qreal y) {
         return;
     check(core_.floor(float(-y)));
     wake();
-}
-
-// Every part of a visitor is drawn in one frame, most of it empty. Keeping only what has something on it
-// saves hundreds of megabytes of pictures.
-QRectF Chair::inkBox(const QUrl &drawing) {
-    QImageReader reader(drawing.toLocalFile());
-    const QSize size = reader.size() / 4;
-    reader.setScaledSize(size);
-    const QImage image = reader.read().convertToFormat(QImage::Format_ARGB32);
-    QRect ink;
-    for (int y = 0; y < image.height(); y++)
-        for (int x = 0; x < image.width(); x++)
-            if (qAlpha(image.pixel(x, y)))
-                ink |= QRect(x, y, 1, 1);
-    if (ink.isEmpty())
-        return QRectF(0, 0, 1, 1);
-    ink = ink.adjusted(-2, -2, 2, 2) & image.rect();
-    return QRectF(qreal(ink.x()) / size.width(), qreal(ink.y()) / size.height(),
-                  qreal(ink.width()) / size.width(), qreal(ink.height()) / size.height());
 }
 
 bool Chair::hairAt(qreal x, qreal y, qreal z) const {

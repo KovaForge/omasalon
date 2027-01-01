@@ -2,25 +2,51 @@ import QtQuick
 import QtQuick3D
 import OmaSalon
 
-// The visitor in the chair, in three dimensions and in the space of docs/CORE_API.md. The camera stands where the
-// chair says, so that a point on the plane through the middle of the head lies under the same point of the window.
-//
-// Head, body and face are stand-in shapes until the models of data/models are loaded.
-View3D {
+// The salon in three dimensions, in the space of docs/CORE_API.md, from the models of data/models. The camera
+// stands where the chair says, so that a point on the plane through the middle of the head lies under the same
+// point of the window. The room is a view of its own below: nothing in it moves, so it is drawn only when the
+// window changes.
+Item {
     id: view
     property Chair chair
+    property url folder        // data/visitors/<name>, beside whose parent data/models lies
     property real away: 0      // how far the visitor stands to the side of the chair, in stage points
     property bool happy: false
     property point gaze        // where the eyes go, in stage points from the face; else to the tool
     property bool gazing: false
 
     readonly property var about: chair.character
-    readonly property var bodies: about.bodies ?? about.hair?.bodies
-    readonly property color skin: about.skin ?? "#e0ab7e"
-    property bool blinking: false
+    readonly property url models: folder.toString().replace(/\/visitors\/([^\/]*)$/, "/models/$1")
+    readonly property url salonModels: folder.toString().replace(/\/visitors\/[^\/]*$/, "/models/salon")
+    readonly property var salon: Models.parts(salonModels)
     readonly property real lookX: gazing ? gaze.x : chair.busy ? chair.at.x : 0
     readonly property real lookY: gazing ? gaze.y : chair.busy ? chair.at.y : 0
 
+    // Smile or calm for a while, and now and then a short reaction on top.
+    property bool resting: true
+    property string reaction: ""
+    readonly property string mood: happy ? "delight" : gazing ? "smile" : reaction || (resting ? "smile" : "calm")
+    property bool blinking: false
+    property int looks: 0 // counts the changes of the hair
+    property int taken: 0 // strands cut in this stroke
+    property var dyedWith: null
+
+    function react(what: string, chance: real) {
+        if (Math.random() < chance) {
+            reaction = what
+            after.restart()
+        }
+    }
+    Timer { // never a steady rhythm
+        running: Qt.application.state === Qt.ApplicationActive
+        repeat: true
+        interval: 4000
+        onTriggered: {
+            view.resting = Math.random() < (view.about.smiles ?? 0.5)
+            interval = 4000 + Math.random() * 8000
+        }
+    }
+    Timer { id: after; interval: 1400; onTriggered: view.reaction = "" }
     Timer {
         running: Qt.application.state === Qt.ApplicationActive
         repeat: true
@@ -31,130 +57,155 @@ View3D {
             interval = view.blinking ? 130 : 2500 + Math.random() * 3500
         }
     }
-
-    environment: SceneEnvironment {
-        backgroundMode: SceneEnvironment.Transparent
-        antialiasingMode: SceneEnvironment.MSAA
-        antialiasingQuality: SceneEnvironment.Medium
+    Connections {
+        target: view.chair
+        function onUsed(tool, first, strands, moved) {
+            if (first)
+                view.taken = 0
+            if (tool === "cut" && strands > 0) {
+                view.taken += strands
+                if (view.taken >= 12 && view.taken - strands < 12)
+                    view.react("surprise", 0.6)
+            }
+            if (tool === "colour" && first && !Qt.colorEqual(view.dyedWith ?? "transparent", view.chair.colour)) {
+                view.dyedWith = view.chair.colour
+                view.react("delight", 0.6)
+            }
+        }
+        function onLookChanged() { view.looks++ }
+        function onRested() { view.looks++ } // when the finger lifts, the hair may still be swinging
     }
-    camera: PerspectiveCamera {
+
+    component Lens: PerspectiveCamera {
         position: view.chair.eye
         fieldOfView: view.chair.fov
         fieldOfViewOrientation: PerspectiveCamera.Vertical
         clipNear: 100
         clipFar: 20000
     }
-    DirectionalLight {
-        eulerRotation: Qt.vector3d(-38, 28, 0)
-        brightness: 0.85
-        ambientColor: Qt.rgba(0.42, 0.39, 0.37, 1)
+    component Air: SceneEnvironment {
+        backgroundMode: SceneEnvironment.Transparent
+        antialiasingMode: SceneEnvironment.MSAA
+        antialiasingQuality: SceneEnvironment.Medium
     }
-    DirectionalLight {
-        eulerRotation: Qt.vector3d(-10, -120, 0)
-        brightness: 0.25
+    component Daylight: Node {
+        DirectionalLight {
+            eulerRotation: Qt.vector3d(-38, 28, 0)
+            brightness: 0.85
+            ambientColor: Qt.rgba(0.42, 0.39, 0.37, 1)
+        }
+        DirectionalLight {
+            eulerRotation: Qt.vector3d(-10, -120, 0)
+            brightness: 0.25
+        }
+    }
+    component Form: MorphTarget {
+        property real much
+        Behavior on much { NumberAnimation { duration: 180 } }
+        weight: much
+        attributes: MorphTarget.Position | MorphTarget.Normal
+    }
+    // One sculpted part. `forms` says how much of each of its other forms shows, by their names.
+    component Part: Model {
+        id: model
+        property var about
+        property var forms: ({})
+        geometry: Shape {
+            id: shape
+            source: model.about.file
+        }
+        materials: PrincipledMaterial {
+            baseColor: model.about.colour
+            roughness: model.about.roughness
+            metalness: model.about.metalness
+            opacity: model.about.opacity
+            vertexColorsEnabled: true
+        }
+        morphTargets: shape.targets.length === 0 ? [] : [first, second, third, fourth].slice(0, shape.targets.length)
+        Form { id: first; much: model.forms[shape.targets[0]] ?? 0 }
+        Form { id: second; much: model.forms[shape.targets[1]] ?? 0 }
+        Form { id: third; much: model.forms[shape.targets[2]] ?? 0 }
+        Form { id: fourth; much: model.forms[shape.targets[3]] ?? 0 }
     }
 
-    component Skin: PrincipledMaterial {
-        baseColor: view.skin
-        roughness: 0.75
-    }
-    component Cloth: PrincipledMaterial {
-        baseColor: "#7f9c8a"
-        roughness: 0.95
-    }
-    // A round shape given by its middle and three half widths; Qt's sphere is 100 across.
-    component Round: Model {
-        property var body
-        source: "#Sphere"
-        position: body ? Qt.vector3d(body.at[0], body.at[1], body.at[2]) : Qt.vector3d(0, 0, 0)
-        scale: body ? Qt.vector3d(body.radii[0] / 50, body.radii[1] / 50, body.radii[2] / 50) : Qt.vector3d(0, 0, 0)
+    View3D { // the room
+        anchors.fill: parent
+        environment: Air {}
+        camera: Lens {}
+        Daylight {}
+        Repeater3D {
+            model: view.salon.filter(p => p.group === "room")
+            Part { required property var modelData; about: modelData }
+        }
     }
 
-    Node {
-        x: view.away
-        eulerRotation.y: view.chair.yaw
+    View3D {
+        anchors.fill: parent
+        environment: Air {}
+        camera: Lens {}
+        Daylight {}
+
+        Node { // the chair turns with whoever sits in it
+            eulerRotation.y: view.chair.yaw
+            Repeater3D {
+                model: view.salon.filter(p => p.group === "turn")
+                Part { required property var modelData; about: modelData }
+            }
+        }
 
         Node {
-            id: face
-            readonly property var head: view.bodies?.head ?? {"at": [0, 0, 0], "radii": [100, 105, 97]}
-            readonly property real rx: head.radii[0]
-            readonly property real ry: head.radii[1]
-            readonly property real rz: head.radii[2]
-            // A place on the front of the head, in parts of its half widths.
-            function on(x: real, y: real): vector3d {
-                return Qt.vector3d(x * rx, y * ry, rz * Math.sqrt(Math.max(1 - x * x - y * y, 0)))
-            }
-            Round { body: face.head; materials: Skin {} }
+            x: view.away
+            eulerRotation.y: view.chair.yaw
+
             Repeater3D {
-                model: [-1, 1]
+                model: Models.parts(view.models)
                 Node {
-                    required property int modelData
-                    position: face.on(modelData * 0.38, -0.04)
-                    Model { // the white
-                        source: "#Sphere"
-                        scale: Qt.vector3d(0.22, view.blinking ? 0.02 : 0.2, 0.08)
-                        materials: PrincipledMaterial { baseColor: "#f7f3ee"; roughness: 0.4 }
+                    id: slot
+                    required property var modelData
+                    readonly property string name: modelData.name
+                    readonly property bool eye: name.startsWith("eye-")
+                    readonly property var pivot: Qt.vector3d(modelData.pivot[0], modelData.pivot[1], modelData.pivot[2])
+                    // What is clipped to the hair drops to the floor when the hair is cut away, and is back with it.
+                    readonly property var clip: view.about.hair?.clips?.[name]
+                    readonly property bool gone: clip !== undefined && view.looks >= 0
+                                                 && !view.chair.hairAt(clip[0], clip[1], clip[2])
+                    property real fallen: gone ? -view.chair.floor / view.chair.zoom - clip[1] + 8 : 0
+                    Behavior on fallen {
+                        enabled: slot.gone
+                        NumberAnimation { duration: 600; easing.type: Easing.InQuad }
                     }
-                    Model { // the dark of the eye, which follows the tool
-                        source: "#Sphere"
-                        visible: !view.blinking
-                        position: Qt.vector3d(Math.max(-4, Math.min(4, view.lookX / 30)), Math.max(-4, Math.min(4, -view.lookY / 30)), 4)
-                        scale: Qt.vector3d(0.11, 0.12, 0.04)
-                        materials: PrincipledMaterial { baseColor: "#2a1b14"; roughness: 0.15 }
-                    }
-                    Model { // brow
-                        source: "#Sphere"
-                        y: view.happy ? 24 : 21
-                        scale: Qt.vector3d(0.24, 0.04, 0.05)
-                        materials: PrincipledMaterial { baseColor: view.about.hairColour ?? "#3a2a20"; roughness: 0.9 }
+                    visible: !(gone && clip[3] === "vanish")
+                    position: Qt.vector3d(pivot.x, pivot.y + (clip && clip[3] !== "vanish" ? fallen : 0), pivot.z)
+                    // The eyes turn a little towards the tool.
+                    eulerRotation: eye ? Qt.vector3d(Math.max(-14, Math.min(14, view.lookY / 14)),
+                                                     Math.max(-18, Math.min(18, view.lookX / 14)), 0)
+                                       : Qt.vector3d(0, 0, 0)
+                    Part {
+                        position: Qt.vector3d(-slot.pivot.x, -slot.pivot.y, -slot.pivot.z)
+                        about: slot.modelData
+                        forms: ({"smile": view.mood === "smile" ? 1 : 0, "surprise": view.mood === "surprise" ? 1 : 0,
+                                 "delight": view.mood === "delight" ? 1 : 0,
+                                 "blink": view.blinking && view.mood !== "delight" ? 1 : 0})
                     }
                 }
             }
-            Model { // nose
-                source: "#Sphere"
-                position: face.on(0, -0.22)
-                scale: Qt.vector3d(0.17, 0.15, 0.14)
-                materials: Skin {}
+
+            Model {
+                geometry: Hair { chair: view.chair }
+                materials: hairMaterial
             }
-            Model { // mouth
-                source: "#Sphere"
-                position: face.on(0, -0.47)
-                scale: Qt.vector3d(view.happy ? 0.42 : 0.3, view.happy ? 0.12 : 0.055, 0.07)
-                materials: PrincipledMaterial { baseColor: "#a9524d"; roughness: 0.6 }
+            Model {
+                geometry: Hair { chair: view.chair; pieces: true }
+                materials: hairMaterial
             }
-            Repeater3D { // ears
-                model: [-1, 1]
-                Model {
-                    required property int modelData
-                    source: "#Sphere"
-                    position: Qt.vector3d(modelData * face.rx * 0.99, -0.08 * face.ry, -6)
-                    scale: Qt.vector3d(0.16, 0.36, 0.22)
-                    materials: Skin {}
-                }
-            }
-        }
-        Round { body: view.bodies?.neck; materials: Skin {} }
-        Round { body: view.bodies?.shoulders; materials: Cloth {} }
-        Round { // the rest of the body, down into the chair
-            body: view.bodies ? {"at": [0, view.bodies.shoulders.at[1] - 95, -25], "radii": [125, 140, 85]} : null
-            materials: Cloth {}
         }
 
-        Model {
-            geometry: Hair { chair: view.chair }
-            materials: hairMaterial
+        CustomMaterial {
+            id: hairMaterial
+            shadingMode: CustomMaterial.Unshaded
+            cullMode: Material.NoCulling
+            vertexShader: "hair.vert"
+            fragmentShader: "hair.frag"
         }
-        Model {
-            geometry: Hair { chair: view.chair; pieces: true }
-            materials: hairMaterial
-        }
-    }
-
-    CustomMaterial {
-        id: hairMaterial
-        shadingMode: CustomMaterial.Unshaded
-        cullMode: Material.NoCulling
-        vertexShader: "hair.vert"
-        fragmentShader: "hair.frag"
     }
 }

@@ -50,7 +50,7 @@ qt_add_qml_module(omasalon
   URI OmaSalon
   QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml
   RESOURCES app/hair.vert app/hair.frag
-  SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
+  SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/shape.cpp app/shape.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
       app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
@@ -62,7 +62,7 @@ target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
 
 include(GNUInstallDirs)
 install(TARGETS omasalon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY data/looks data/sounds data/visitors DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
+install(DIRECTORY data/looks data/models data/sounds data/visitors DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
 install(FILES data/voices.json DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
 install(FILES packaging/${APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/${APP_ID}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
@@ -84,7 +84,7 @@ if(BUILD_TESTING)
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
     QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml
-    SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
+    SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/shape.cpp app/shape.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
       app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h
     RESOURCES app/hair.vert app/hair.frag)
   target_include_directories(window_test PRIVATE app)

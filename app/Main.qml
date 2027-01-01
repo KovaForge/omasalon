@@ -95,7 +95,7 @@ Window {
 
     Rectangle { // the floor goes on where the window is wider than the room
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: stage.y + room.floorAt * window.fit > 0 ? parent.height - stage.y - room.floorAt * window.fit : 0
+        height: stage.y + window.layout.floorAt * window.fit > 0 ? parent.height - stage.y - window.layout.floorAt * window.fit : 0
         color: look.floor
     }
 
@@ -108,14 +108,6 @@ Window {
         transformOrigin: Item.TopLeft
         x: (window.width - width * scale) / 2
         y: (window.height - height * scale) / 2
-
-        Image {
-            id: room
-            readonly property real floorAt: window.layout.floorAt
-            anchors.fill: parent
-            source: window.lookFolder + "/" + window.layout.room
-            sourceSize: Qt.size(Math.round(width * window.fit * Screen.devicePixelRatio), Math.round(height * window.fit * Screen.devicePixelRatio))
-        }
 
         Chair {
             id: chair
@@ -131,17 +123,12 @@ Window {
             id: seat
             anchors.fill: parent
             chair: chair
+            folder: window.visitorFolder
             // Walking in and out, to the left, with a small hop at every step.
             away: window.gone * window.layout.away / chair.zoom
             happy: window.delighted || window.cheering
             gazing: window.phase === "goodbye"
             gaze: Qt.point((window.layout.mirror[0] - chair.origin.x) / chair.zoom, (window.layout.mirror[1] - chair.origin.y) / chair.zoom)
-        }
-
-        Image { // what stands in front of the chair
-            anchors.fill: parent
-            source: window.layout.front ? window.lookFolder + "/" + window.layout.front : ""
-            sourceSize: room.sourceSize
         }
 
         Item {
