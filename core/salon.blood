@@ -10,8 +10,11 @@ pub const MAX_POINTS: u64 = 6400 // MAX_STRANDS * POINTS
 pub const ROWS: u64 = 31
 pub const ROW_VERTS: u64 = 4
 const CAP: u64 = 6 // rows of a round end
-const TUFT: f32 = 36.0f32 // the longest piece of drawn hair, in stage points
+const TUFT: f32 = 20.0f32 // the longest piece of drawn hair, in stage points
 const TUFTS: u64 = 3 // from one strand in one cut
+const STUB: f32 = 40.0f32 // the shortest straight drawn hair that is drawn, in stage points
+const CRUMBS: u64 = 72 // pieces of drawn hair at a time: the oldest go, so that no pile builds up
+const SHARE: u64 = 20 // strands to each side that share their colour in a coil
 pub const PIECES: u64 = 192
 pub const PIECE_ROWS: u64 = 8
 pub const UNDO_STEPS: u64 = 24
@@ -560,6 +563,7 @@ fn drop_tufts(mut s: State, i: u64, from: f32, to: f32) {
     // The longest tuft, counted in parts of the strand.
     let most: f32 = TUFT / std.num.max((dx * dx + dy * dy).sqrt(), 1.0f32)
     let span: f32 = to - from
+    if span < most * 0.6f32 { return } // a crumb this small would only be a splinter on the floor
     let n: u64 = 1
     while n < TUFTS && span > most * n.to_f32() { n += 1 }
     let part: f32 = span / n.to_f32()
@@ -593,19 +597,22 @@ fn drop_piece(mut s: State, i: u64, from: f32, to: f32) {
     for k in 0..PIECE_ROWS { shape[k] = Vec2 { x: shape[k].x - cx, y: shape[k].y - cy } }
     let a: f32 = from / long
     let drawn: bool = s.wide[i] > 0.0f32
-    let thick: f32 = std.num.min(s.wide[i] * 0.3f32, 9.0f32)
-    let at: u64 = s.next_piece.to_u64() % PIECES
+    let thick: f32 = std.num.min(s.wide[i] * 0.2f32, 5.0f32)
+    let many: u64 = if drawn { CRUMBS } else { PIECES }
+    let at: u64 = s.next_piece.to_u64() % many
+    // The tufts of one strand fly apart.
+    let aside: f32 = if drawn { (hash(s.ticks, i + at * 31) - 0.5f32) * 10.0f32 } else { (h - 0.5f32) * 1.6f32 }
     s.piece[at] = Piece {
         x: cx, y: cy
-        vx: (h - 0.5f32) * (if drawn { 3.2f32 } else { 1.6f32 }), vy: 0.0f32
-        spin: (h - 0.5f32) * 0.024f32, drop: hash(s.ticks, i + 500) * 50.0f32
+        vx: aside, vy: 0.0f32
+        spin: (h - 0.5f32) * 0.024f32, drop: hash(s.ticks, i + at * 17 + 500) * (if drawn { 26.0f32 } else { 50.0f32 })
         head: if drawn { thick } else { s.width * 0.5f32 * (1.0f32 - 0.65f32 * a * a) }
         tail: if drawn { thick } else { s.width * 0.175f32 }
         colour: s.look.style[o + std.num.min(from.to_u64() + 1, POINTS - 1)].colour
         state: FALLING, stroke: s.serial
         shape: shape
     }
-    s.next_piece = ((at + 1) % PIECES).to_u32()
+    s.next_piece = ((at + 1) % many).to_u32()
 }
 
 /// 0xRRGGBB times `light`, as opaque R, G, B, A bytes.
@@ -649,6 +656,32 @@ fn beside(s: State, i: u64, j: u64) -> bool {
     (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) < s.wide[i] * s.wide[i]
 }
 
+/// The colour of a coil: one for the whole of it, the middle of what its strands carry. Its strands fan out and
+/// lie over each other, so colours that change along them show as rays. The outer hair counts most: it is on top.
+fn shared(s: State, i: u64, from: u64, to: u64) -> u32 {
+    let r: u32 = 0
+    let g: u32 = 0
+    let b: u32 = 0
+    let all: u32 = 0
+    let first: u64 = if i >= from + SHARE { i - SHARE } else { from }
+    for j in first..std.num.min(i + SHARE + 1, to) {
+        if j != i && !beside(s, i, j) { continue }
+        for k in 0..POINTS {
+            let at: u64 = j * POINTS + k
+            if k > 0 && k.to_f32() > s.look.length[j] + 1.0f32 { break }
+            if hidden(s, j, Vec2 { x: s.point[at].x, y: s.point[at].y }) { continue }
+            let c: u32 = s.look.style[at].colour
+            let weight: u32 = (k + 1).to_u32()
+            r += ((c >> 16u32) & 0xffu32) * weight
+            g += ((c >> 8u32) & 0xffu32) * weight
+            b += (c & 0xffu32) * weight
+            all += weight
+        }
+    }
+    if all == 0 { return s.look.style[i * POINTS].colour }
+    ((r / all) << 16u32) | ((g / all) << 8u32) | (b / all)
+}
+
 /// Four vertices across a ribbon: clear, solid, solid, clear. The soft edge does the antialiasing.
 fn across(mut v: [Vertex], at: u64, x: f32, y: f32, nx: f32, ny: f32, half: f32, scale: f32, light: u32, dark: u32) {
     let h: f32 = half * scale
@@ -679,6 +712,13 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
         let drawn: bool = wide > 0.0f32
         let left: bool = drawn && i > from && beside(s, i, i - 1)
         let right: bool = drawn && i + 1 < to && beside(s, i, i + 1)
+        let coil: bool = drawn && s.round[i] == 1u32
+        let flat: u32 = if coil { shared(s, i, from, to) } else { 0u32 }
+        let flat_next: u32 = if coil && right { shared(s, i + 1, from, to) } else { flat }
+        // A straight strand that is cut almost to its root would be a thin splinter as wide as itself: not drawn.
+        let sx: f32 = p[1].x - p[0].x
+        let sy: f32 = p[1].y - p[0].y
+        let splinter: bool = drawn && !coil && long * long * (sx * sx + sy * sy) < STUB * STUB
         // A round end takes the last rows: they go on past the tip as half a circle.
         let tip: u64 = if s.round[i] == 1u32 { ROWS - 1 - CAP } else { ROWS - 1 }
         for r in 0..ROWS {
@@ -715,7 +755,7 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
                 past = half * a * (2.0f32 - a)
                 half = half * std.num.max(1.0f32 - a * a * (2.0f32 - a) * (2.0f32 - a), 0.0f32).sqrt()
             }
-            let colour: u32 = mix(st[k].colour, st[k + 1].colour, f)
+            let colour: u32 = if coil { flat } else { mix(st[k].colour, st[k + 1].colour, f) }
             let lit: f32 = tone + 0.10f32 * wave(q * 0.14f32 + 0.25f32)
             // Drawn hair is one flat colour, so that the strands read as one shape.
             let light: u32 = shade(colour, lit + 0.10f32)
@@ -727,7 +767,12 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
                 dark = light
                 // The next strand lies over this one from its left edge on. So this one reaches the next one's
                 // colour there already, and a dyed lock has one soft edge instead of a step for every strand.
-                if right {
+                if right && coil {
+                    // The strands of a coil cross, so the colour is not carried on past the next one.
+                    let next: u32 = shade(flat_next, 1.0f32)
+                    let there: Point = s.point[(i + 1) * POINTS + k]
+                    if (there.x - b.x) * nx + (there.y - b.y) * ny < 0.0f32 { light = next } else { dark = next }
+                } else if right {
                     let there: Point = s.point[(i + 1) * POINTS + k]
                     let other: u32 = mix(s.look.style[(i + 1) * POINTS + k].colour, s.look.style[(i + 1) * POINTS + k + 1].colour, f)
                     let apart: f32 = ((there.x - b.x) * (there.x - b.x) + (there.y - b.y) * (there.y - b.y)).sqrt()
@@ -749,13 +794,15 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
                     hy = hy * turn / len
                     // Only a gentle slope: a strand that was cut much shorter than its neighbour keeps a square end.
                     let lean: f32 = hx * nx + hy * ny
-                    if lean > 0.7f32 {
+                    // Nor across a wide gap: the end of a very short strand would become a long thin splinter.
+                    if lean > 0.7f32 && len < wide * 0.6f32 {
                         ex = hx
                         ey = hy
                         half = half / lean
                     }
                 }
             }
+            if splinter { half = 0.0f32; light = 0u32; dark = 0u32 }
             across(mut v, ((i - from) * ROWS + r) * ROW_VERTS, x + nx * sway + ny * past, y + ny * sway - nx * past, ex, ey, half, scale, light, dark)
         }
     }

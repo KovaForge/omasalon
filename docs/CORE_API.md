@@ -33,7 +33,7 @@ The game is two programs in one. They can be built and tested apart, as long as 
 |---|---|
 | `salon_limits(out)` | Sizes. The window compares them once at the start and refuses a core that does not fit |
 | `salon_setup(s, character)` | A new character and the hairstyle it arrives with, both from its data file: size of the head, lengths, curl, colour, and the shape (`parting`, `sideOut`, `backOut`, `sideBend`, `backBend`, `fringeBend`). Clears undo |
-| `salon_setup_locks(s, character, locks, n)` | Starts a character whose hair is drawn as locks. A lock is nine points (roots, middle, ends), a number of strands, their width, round or straight ends, and a curl. The layer behind the head is laid first. Drawn strands are one flat colour, blended towards the next strand's so that a dyed lock has no steps |
+| `salon_setup_locks(s, character, locks, n)` | Starts a character whose hair is drawn as locks. A lock is nine points (roots, middle, ends), a number of strands, their width, round or straight ends, and a curl. The layer behind the head is laid first. Drawn strands are one flat colour, blended towards the next strand's so that a dyed lock has no steps. A lock with round ends (a coil) takes one colour for the whole of it, so a dyed one shows no rays. A straight strand shorter than 40 stage points is not drawn |
 | `salon_step(s, x, y, radius, dx, dy)` | One step. The tool pushes the hair by (dx, dy). Radius 0 is no tool. When `s.moving` is 0 afterwards, neither a step nor a picture is needed |
 | `salon_begin(s)` | The finger went down. Everything until the end is one undo step |
 | `salon_apply(s, tool, x0, y0, x1, y1, radius, amount, value)` | The tool moved from one point to another |
@@ -54,7 +54,7 @@ The game is two programs in one. They can be built and tested apart, as long as 
 
 The window calls the cut on every move of the finger, and the three brushes once for each step of 1/60 second, so that holding still goes on working.
 
-Grown hair has the colour and curl it had before it was cut. A cut lock stays on the floor until its stroke is undone or 192 newer ones push it out.
+Grown hair has the colour and curl it had before it was cut. A cut lock stays on the floor until its stroke is undone or 192 newer ones push it out (72 for drawn hair, so that no pile builds up).
 
 ## What the hair is
 

@@ -163,7 +163,7 @@ Item {
             visible: gone
             Part {
                 file: dropped.modelData
-                lower: dropped.gone ? (person.chair.floor + 22) / person.size - dropped.clip[1] / 2 : 0
+                lower: dropped.gone ? (person.chair.floor - 6) / person.size - dropped.clip[1] / 2 : 0
                 Behavior on lower {
                     enabled: dropped.gone
                     NumberAnimation { duration: 600; easing.type: Easing.InQuad }

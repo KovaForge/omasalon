@@ -36,6 +36,21 @@ def coil(front, strands, middle, radius, root):
     return lock(front, strands, round(width), rows, True)
 
 
+def crop(head, width, out, strands, angles):
+    """Very short hair just outside the head, behind it. A cut hardly changes it, so the stubs that the scissors
+    leave above the head stay joined to it, and no wall shows between them. It takes colour like all hair."""
+    cx, cy, rx, ry = head
+    def at(a, more):
+        return (cx + (rx + more) * math.cos(math.radians(a)), cy + (ry + more) * math.sin(math.radians(a)))
+    first, last = angles
+    middle = (first + last) / 2
+    locks = []
+    for a, b in ((first, middle), (middle, last)):
+        rows = [[at(x, out + more) for x in (a, (a + b) / 2, b)] for more in (0, 10, 20)]
+        locks.append(lock(0, strands, width, rows, True))
+    return locks
+
+
 def kofi():
     # Bumps on the same ring as in the drawing, and on the same places along the forehead.
     back = [(280 * math.cos(math.radians(a)), -80 + 275 * math.sin(math.radians(a))) for a in range(140, 401, 26)]
@@ -43,25 +58,30 @@ def kofi():
     # The middle of the cloud, behind the head and inside the ring of tufts.
     locks = [lock(0, 20, 100, [[(-40, -312), (0, -322), (40, -312)], [(-230, -215), (0, -180), (230, -215)],
                                [(-240, 60), (0, 20), (240, 60)]], True)]
-    locks += [coil(0, 9, at, 90, (at[0] * 0.5, -80 + (at[1] + 80) * 0.5)) for at in back]
-    locks += [coil(1, 7, at, 70, (at[0] * 0.8, at[1] - 70)) for at in front]
+    locks += crop((0, 5, 250, 252), 64, 8, 14, (160, 380))
+    tufts = [coil(0, 9, at, 90, (at[0] * 0.5, -80 + (at[1] + 80) * 0.5)) for at in back]
+    tufts += [coil(1, 7, at, 70, (at[0] * 0.8, at[1] - 70)) for at in front]
+    for n, tuft in enumerate(tufts):
+        tuft['width'] += n % 2  # unlike neighbours: each tuft takes its own colour
+    locks += tufts
     return {'head': [0, 5, 250, 252], 'width': 18, 'locks': locks}
 
 
 def juno():
     def side(s):
-        rows = [[(s * 252, -150), (s * 240, -162), (s * 222, -174)], [(s * 282, 30), (s * 260, 35), (s * 240, 40)],
+        rows = [[(s * 196, -172), (s * 178, -188), (s * 158, -204)], [(s * 282, 30), (s * 260, 35), (s * 240, 40)],
                 [(s * 288, 249), (s * 261, 249), (s * 233, 249)]]
         return lock(1, 9, 50, rows if s < 0 else [row[::-1] for row in rows])
 
     def rim(s):
         """One strand along each side of the outline, from the crown to the hem: it makes the edge one curve."""
-        three = [(s * -14, -302), (s * 262, -175), (s * 307, 249)]
+        three = [(s * -14, -290), (s * 262, -175), (s * 307, 249)]
         return lock(0, 1, 40 if s < 0 else 41, [[point] * 3 for point in three])  # unlike widths: no shared colour edge
 
     locks = [
-        lock(0, 30, 60, [[(-40, -268), (0, -280), (40, -268)], [(-232, -140), (0, -30), (232, -140)],
+        lock(0, 30, 60, [[(-40, -268), (0, -280), (40, -268)], [(-256, -128), (0, -30), (256, -128)],
                          [(-296, 249), (0, 249), (296, 249)]]),
+        *crop((0, 0, 238, 250), 52, 4, 11, (200, 340)),
         rim(-1), rim(1),
         side(-1), side(1),
         lock(1, 24, 56, [[(-205, -235), (0, -294), (205, -235)], [(-232, -175), (0, -210), (232, -175)],

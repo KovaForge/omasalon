@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2160" height="1620" viewBox="0 0 2160 1620">
-<rect x="470" y="1330" width="616" height="230" fill="#a8875f"/>
-<rect x="470" y="1330" width="26" height="230" fill="#8f7353"/>
-<rect x="1060" y="1330" width="26" height="230" fill="#8f7353"/>
+<rect x="470" y="1330" width="616" height="170" fill="#a8875f"/>
+<rect x="470" y="1330" width="26" height="170" fill="#8f7353"/>
+<rect x="1060" y="1330" width="26" height="170" fill="#8f7353"/>
+<!-- the floor between the legs, in front of the visitor who would show below the table -->
+<rect x="440" y="1500" width="680" height="120" fill="#c49770"/>
+<rect x="470" y="1500" width="616" height="2" fill="#b08060" opacity="0.5"/>
 <rect x="440" y="1290" width="680" height="40" fill="#b8986f"/>
 </svg>

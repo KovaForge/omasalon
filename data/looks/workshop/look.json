@@ -33,7 +33,7 @@
         {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 797, "y": 532, "size": 120}
       ],
       "floorAt": 650,
-      "hairAt": 732
+      "hairAt": 764
     },
     "portrait": {
       "width": 810,

@@ -123,7 +123,8 @@ QRectF Chair::inkBox(const QUrl &drawing) {
 bool Chair::hairAt(qreal x, qreal y) const {
     const salon_State &s = core_.state();
     for (unsigned i = s.back; i < s.strands; i++)
-        for (int k = 0; k < 16 && k <= s.look.length[i]; k++)
+        // A stub that is left at the root holds nothing.
+        for (int k = 0; k < 16 && s.look.length[i] >= 2 && k <= s.look.length[i]; k++)
             if (std::hypot(s.point[i * 16 + k].x - x, s.point[i * 16 + k].y - y) < 14)
                 return true;
     return false;

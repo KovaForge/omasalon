@@ -478,3 +478,34 @@ test "drawn hair comes off as short tufts" {
     }
     assert n > 6
 }
+
+test "cut drawn hair never builds up into a pile" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    locks[1].strands = 100
+    for k in 0u64..3u64 { locks[1].p[6 + k].y = 300.0f32 }
+    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, -230.0f32, 20.0f32, -170.0f32, 20.0f32, 9.0f32, 1.0f32, 0) == salon.OK
+    assert salon.end(mut s) == salon.OK
+    let n: u64 = 0
+    for i in 0..192u64 { if s.piece[i].state != salon.NONE { n += 1 } }
+    assert n == 72
+}
+
+test "a coil is drawn in one colour, however it was dyed" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+    // A small brush on the end of the coil only.
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.COLOUR, 180.0f32, 0.0f32, 190.0f32, 0.0f32, 30.0f32, 1.0f32, 0xff0000) == salon.OK
+    assert salon.end(mut s) == salon.OK
+    let v: [salon.Vertex; 496] = [salon.Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 }; 496]
+    assert salon.mesh(s, 1, 1.0f32, mut v) == salon.OK
+    let colour: u32 = v[1].rgba
+    for r in 0..4u64 * 31u64 {
+        assert v[r * 4 + 1].rgba == colour
+        assert v[r * 4 + 2].rgba == colour
+    }
+}
