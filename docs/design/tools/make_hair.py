@@ -129,7 +129,26 @@ def nell():
     return {'head': list(head), 'width': 18, 'clips': clips, 'locks': locks}
 
 
-for name, hair in (('kofi', kofi()), ('juno', juno()), ('nell', nell())):
+def ada():
+    head = (0, 13, 208, 285)
+    locks = crop(head, 40, 0, 11, (200, 340))
+    locks.append(lock(0, 22, 72, [[(-70, -262), (0, -270), (70, -262)], [(-204, -70), (0, -60), (204, -70)],
+                                  [(-184, 90), (0, 110), (184, 90)]], True))
+    locks.append(blob(0, (-40, -190), (-70, -228), 128, 150, 7, 95))
+    # The plait: strands side by side along its spine, closer together towards the end, then the tuft below the tie.
+    for s, width in ((-1, 44), (0, 45), (1, 44)):
+        locks.append(lock(1, 2, width, [[(152 + s * 16, -172), (166 + s * 16, -172), (180 + s * 16, -172)],
+                                        [(306 + s * 30, 262), (318 + s * 30, 262), (330 + s * 30, 262)],
+                                        [(332 + s * 16, 668), (340 + s * 16, 672), (348 + s * 16, 668)]]))
+    locks.append(cap([(-205, 5), (-185, -215), (42, -284)], [(-205, 5), (-140, -112), (66, -205)], 11, 22))
+    locks.append(cap([(20, -284), (192, -206), (208, 0)], [(46, -205), (160, -128), (208, 0)], 11, 22))
+    clips = {f'braid-seam-{n}': [round(x), round(y), 'front', 'vanish']
+             for n, (x, y) in enumerate([(264, 95), (296, 172), (313, 262), (322, 345), (329, 425), (335, 505)])}
+    clips['braid-tie'] = [344, 566]
+    return {'head': list(head), 'width': 18, 'clips': clips, 'locks': locks}
+
+
+for name, hair in (('kofi', kofi()), ('juno', juno()), ('nell', nell()), ('ada', ada())):
     rows = ',\n'.join('    ' + json.dumps(l) for l in hair.pop('locks'))
     head = json.dumps(hair)[1:-1]
     (ROOT / 'data/visitors' / name / 'hair.json').write_text(f'{{{head},\n  "locks": [\n{rows}\n  ]}}\n')
