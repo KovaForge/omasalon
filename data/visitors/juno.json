@@ -6,10 +6,11 @@
   "seed": 23,
   "skin": "#d9a070",
   "face": {
-    "rx": 88, "ry": 108, "freckles": true, "glasses": false, "lines": false,
+    "head": "round", "rx": 90, "ry": 104, "cheeks": true, "ears_covered": true,
+    "freckles": true, "glasses": false, "lines": false,
     "eye_size": 1.0, "eye_spacing": 44, "iris": "#3a2a1e",
     "brow_colour": "#5c2f1a", "brow_weight": 7, "brow_arch": 0, "brow_tilt": 3,
-    "nose": 14, "mouth": "closed", "mouth_width": 30, "blush": 0.5
+    "nose": "straight", "mouth": "grin", "mouth_width": 30, "blush": 0.5
   },
   "body": {"width": 0.9, "shoulder": -12},
   "neck": {"width": 26},

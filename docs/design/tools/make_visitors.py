@@ -23,7 +23,7 @@ OUT = os.path.join(REPO, "docs", "design")
 
 CREAM, OAT = "#f8e6cb", "#eccaa2"
 SAND, OAK, DOAK, BUTTER = "#c49770", "#b8986f", "#8f7353", "#efcf6a"
-INK, GLASSES, PINK = "#2b2d42", "#3d4a66", "#e27d93"
+INK, GLASSES, PINK, SAGE = "#2b2d42", "#3d4a66", "#e27d93", "#8fb3a3"
 CHAIR, CARD, TEXT = "#c8745a", "#fbf4e8", "#3a3128"
 BOT = 330  # cape bottom in figure units
 
@@ -193,13 +193,62 @@ FRINGE_BASE = ("M -104,-20 C -108,-124 -60,-134 0,-134 C 60,-134 108,-124 104,-2
                "Q 80,-60 60,-56 Q 40,-74 20,-62 Q 0,-78 -20,-62 Q -40,-74 -60,-56 Q -80,-60 -104,-20 Z")
 
 
-def cape(width, colour, shoulder):
-    bw = 178
-    d = (f"M -118,200 Q -124,174 -72,166 L -40,160 Q 0,200 40,160 L 72,166 Q 124,174 118,200 "
-         f"Q 158,226 {bw},{BOT - 40} Q {bw},{BOT} {bw - 30},{BOT} L {-(bw - 30)},{BOT} "
-         f"Q {-bw},{BOT} {-bw},{BOT - 40} Q -158,226 -118,200 Z")
-    return (f'<g transform="translate(0 {shoulder}) scale({width} 1)"><path d="{d}" fill="{colour}"/>'
-            f'<path d="M 0,200 L 0,{BOT}" stroke="{mix(colour, "#000000", 0.2)}" stroke-width="2" opacity="0.35"/></g>')
+SALON = ("M -210,330 L -210,240 Q -210,160 -150,150 Q -150,136 -110,130 L -58,124 "
+         "Q 0,162 58,124 L 110,130 Q 150,136 150,150 Q 210,160 210,240 L 210,330 Z")
+TRIM = "#6f9a8a"
+
+
+def salon_cape(collar, width):
+    """One salon cape for every visitor. Only the visitor's own collar shows in the neckline."""
+    rx = 40 + 20 * width
+    return (f'<ellipse cx="0" cy="130" rx="{rx:.1f}" ry="36" fill="{collar}"/>'
+            f'<path d="{SALON}" fill="{SAGE}"/>'
+            f'<path d="M -110,130 L -58,124 Q 0,162 58,124 L 110,130" fill="none" stroke="{TRIM}" stroke-width="5" stroke-linejoin="round"/>')
+
+
+def head_path(kind, rx, ry):
+    if kind == "square":
+        return (f"M {-rx},{-ry * 0.1:.1f} C {-rx},{-ry * 1.05:.1f} {rx},{-ry * 1.05:.1f} {rx},{-ry * 0.1:.1f} "
+                f"L {rx},{ry * 0.45:.1f} Q {rx * 0.95:.1f},{ry * 0.95:.1f} {rx * 0.55:.1f},{ry} "
+                f"L {-rx * 0.55:.1f},{ry} Q {-rx * 0.95:.1f},{ry * 0.95:.1f} {-rx},{ry * 0.45:.1f} Z")
+    if kind == "narrow":
+        return (f"M {-rx},{-ry * 0.05:.1f} C {-rx},{-ry * 1.0:.1f} {rx},{-ry * 1.0:.1f} {rx},{-ry * 0.05:.1f} "
+                f"C {rx},{ry * 0.6:.1f} {rx * 0.5:.1f},{ry} 0,{ry} C {-rx * 0.5:.1f},{ry} {-rx},{ry * 0.6:.1f} {-rx},{-ry * 0.05:.1f} Z")
+    return None  # round and oval use the ellipse
+
+
+def nose_svg(kind, sh):
+    if kind == "button":
+        return f'<circle cx="0" cy="26" r="5" fill="{sh}" opacity="0.5"/>'
+    if kind == "broad":
+        return f'<path d="M -10,22 Q 0,34 10,22" fill="none" stroke="{sh}" stroke-width="4" stroke-linecap="round"/>'
+    if kind == "long":
+        return f'<path d="M 2,8 Q -6,24 -2,34 Q 0,37 4,34" fill="none" stroke="{sh}" stroke-width="3" stroke-linecap="round"/>'
+    if kind == "hook":
+        return f'<path d="M 2,10 Q 10,20 2,32 Q -2,34 -8,30" fill="none" stroke="{sh}" stroke-width="3" stroke-linecap="round"/>'
+    if kind == "pointed":
+        return f'<path d="M -4,14 L 0,34 L 5,16" fill="none" stroke="{sh}" stroke-width="3" stroke-linejoin="round"/>'
+    return f'<path d="M 0,14 q -6,10 2,14" fill="none" stroke="{sh}" stroke-width="3" stroke-linecap="round"/>'
+
+
+def mouth_svg(kind, mw):
+    if kind == "grin":
+        return f'<path d="M {-mw},56 Q 0,76 {mw},56" fill="none" stroke="#8a3b33" stroke-width="5" stroke-linecap="round"/>'
+    if kind == "wide":
+        return ('<path d="M {a},52 Q 0,104 {b},52 Z" fill="#7a3b2e"/>'
+                '<path d="M {c},56 Q 0,62 {d},56 L {e},63 Q 0,68 {f},63 Z" fill="#ffffff"/>'
+                '<ellipse cx="0" cy="72" rx="16" ry="7" fill="#c9606a"/>').format(
+            a=-mw, b=mw, c=-mw * 0.75, d=mw * 0.75, e=mw * 0.7, f=-mw * 0.7)
+    if kind == "neutral":
+        return f'<path d="M {-mw / 2},62 L {mw / 2},62" fill="none" stroke="#8a3b33" stroke-width="4" stroke-linecap="round"/>'
+    if kind == "pursed":
+        return '<ellipse cx="0" cy="62" rx="6" ry="5" fill="#8a3b33"/>'
+    if kind == "small":
+        return f'<path d="M {-mw / 2},60 Q 0,66 {mw / 2},60" fill="none" stroke="#8a3b33" stroke-width="4" stroke-linecap="round"/>'
+    # open smile, the default
+    return (f'<path d="M {-mw},52 Q 0,96 {mw},52 Z" fill="#7a3b2e"/>'
+            f'<path d="M {-mw * 0.75:.1f},56 Q 0,62 {mw * 0.75:.1f},56 L {mw * 0.7:.1f},63 Q 0,68 {-mw * 0.7:.1f},63 Z" fill="#ffffff"/>'
+            '<ellipse cx="0" cy="68" rx="14" ry="6" fill="#c9606a"/>')
 
 
 def face(skin, f):
@@ -212,14 +261,20 @@ def face(skin, f):
     bw = f.get("brow_weight", 6)
     ba = f.get("brow_arch", 0)
     bt = f.get("brow_tilt", 0)
-    nose = f.get("nose", 14)
-    mouth = f.get("mouth", "open")
     mw = f.get("mouth_width", 34)
     blush = f.get("blush", 0.5)
     g = []
-    g.append(f'<ellipse cx="{-(rx + 1)}" cy="8" rx="15" ry="23" fill="{skin}"/>')
-    g.append(f'<ellipse cx="{rx + 1}" cy="8" rx="15" ry="23" fill="{skin}"/>')
-    g.append(f'<ellipse cx="0" cy="0" rx="{rx}" ry="{ry}" fill="{skin}"/>')
+    if not f.get("ears_covered"):
+        g.append(f'<ellipse cx="{-(rx + 1)}" cy="8" rx="15" ry="23" fill="{skin}"/>')
+        g.append(f'<ellipse cx="{rx + 1}" cy="8" rx="15" ry="23" fill="{skin}"/>')
+    hp = head_path(f.get("head", "round"), rx, ry)
+    if hp:
+        g.append(f'<path d="{hp}" fill="{skin}"/>')
+    else:
+        g.append(f'<ellipse cx="0" cy="0" rx="{rx}" ry="{ry}" fill="{skin}"/>')
+    if f.get("cheeks"):
+        for sign in (-1, 1):
+            g.append(f'<circle cx="{sign * (rx - 16)}" cy="28" r="20" fill="{skin}"/>')
     g.append(f'<ellipse cx="{-0.56 * rx:.1f}" cy="38" rx="20" ry="13" fill="{PINK}" opacity="{blush}"/>')
     g.append(f'<ellipse cx="{0.56 * rx:.1f}" cy="38" rx="20" ry="13" fill="{PINK}" opacity="{blush}"/>')
     if f.get("freckles"):
@@ -229,15 +284,8 @@ def face(skin, f):
     g.append(f'<path d="M {-sp - 24},{-46 + bt} Q {-sp},{-58 - ba} {-sp + 24},{-46 - bt} '
              f'M {sp + 24},{-46 + bt} Q {sp},{-58 - ba} {sp - 24},{-46 - bt}" '
              f'fill="none" stroke="{bc}" stroke-width="{bw}" stroke-linecap="round"/>')
-    g.append(f'<path d="M 0,14 q -6,{nose * 0.7:.1f} 2,{nose}" fill="none" stroke="{sh}" stroke-width="3" stroke-linecap="round"/>')
-    if mouth == "closed":
-        g.append(f'<path d="M {-mw},60 Q 0,70 {mw},60" fill="none" stroke="#8a3b33" stroke-width="5" stroke-linecap="round"/>')
-    elif mouth == "small":
-        g.append(f'<path d="M {-mw / 2},60 Q 0,66 {mw / 2},60" fill="none" stroke="#8a3b33" stroke-width="4" stroke-linecap="round"/>')
-    else:
-        g.append(f'<path d="M {-mw},52 Q 0,96 {mw},52 Z" fill="#7a3b2e"/>')
-        g.append(f'<path d="M {-mw * 0.75:.1f},56 Q 0,62 {mw * 0.75:.1f},56 L {mw * 0.7:.1f},63 Q 0,68 {-mw * 0.7:.1f},63 Z" fill="#ffffff"/>')
-        g.append('<ellipse cx="0" cy="68" rx="14" ry="6" fill="#c9606a"/>')
+    g.append(nose_svg(f.get("nose", "straight"), sh))
+    g.append(mouth_svg(f.get("mouth", "open"), mw))
     for sign in (-1, 1):
         cx = sign * sp
         g.append(f'<ellipse cx="{cx}" cy="-6" rx="{15 * es:.1f}" ry="{17 * es:.1f}" fill="#ffffff"/>')
@@ -268,13 +316,14 @@ def figure(v, cx, hy, s, hair=True):
         parts += [lock_svg(l) for l in back]
     nw = v["neck"]["width"]
     parts.append(f'<path d="M {-nw},70 L {nw},70 L {nw + 2},220 L {-nw - 2},220 Z" fill="{mix(v["skin"], "#4a2414", 0.18)}"/>')
-    parts.append(cape(b["width"], v["clothes"]["colour"], b["shoulder"]))
+    parts.append(salon_cape(v["clothes"]["colour"], b["width"]))
     parts.append(face(v["skin"], f))
     if hair:
         parts.append(f'<g transform="scale({rx / 96:.3f} {ry / 112:.3f})"><path d="{FRINGE_BASE}" fill="{h["cap"]}"/></g>')
         parts += [lock_svg(l) for l in fr]
         parts += [lock_svg(l) for l in front]
     return f'<g transform="translate({cx:.1f} {hy:.1f}) scale({s})">\n' + "\n".join(parts) + "\n</g>"
+
 
 
 def doc(body, w=1080, h=810):
@@ -295,6 +344,12 @@ def sheet(visitors, hair=True, labels=True):
             body.append(f'<text x="{x0 + 168}" y="{y0 + 346}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="bold" fill="{TEXT}">{v["name"]}, {v["age"]}</text>')
             body.append(f'<text x="{x0 + 168}" y="{y0 + 366}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" fill="{TEXT}">{v["hair"]["arriving"]}, {v["clothes"]["name"]}</text>')
     return doc("\n".join(body))
+
+
+def single(v):
+    name = f'<text x="540" y="790" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="bold" fill="{TEXT}">{v["name"]}, {v["age"]}, in the salon cape</text>'
+    return ('<rect width="1080" height="810" fill="url(#wall)"/>'
+            + figure(v, 540, 380, 1.1) + "\n" + name)
 
 
 def room_inner(path):
@@ -330,6 +385,7 @@ def main():
         "visitors-lineup.svg": sheet(visitors),
         "visitors-nohair.svg": sheet(visitors, hair=False, labels=False),
         "visitors-arrival.svg": arrival(next(v for v in visitors if v["id"] == "juno")),
+        "visitors-cape.svg": doc(single(next(v for v in visitors if v["id"] == "juno"))),
     }
     for name, text in outputs.items():
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as fh:
