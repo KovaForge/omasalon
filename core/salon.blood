@@ -484,7 +484,8 @@ fn dyed(from: u32, to: u32, f: f32) -> u32 {
     (r << 16u32) | (g << 8u32) | b
 }
 
-/// Hair of the back layer that the face covers. No tool reaches it: what a child cannot see stays as it is.
+/// Hair of the back layer that the face covers. What a child cannot see stays as it is: no tool but the potion
+/// reaches it. Hair that was cut while it swung can come to rest there, and must still grow back.
 fn hidden(s: State, strand: u64, p: Vec2) -> bool {
     if strand >= s.back.to_u64() { return false }
     let x: f32 = (p.x - s.head_x) / s.head_rx
@@ -506,7 +507,7 @@ fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f3
             if k.to_f32() >= long + 1.0f32 { break }
             let p: Vec2 = along(s, o, std.num.min(k.to_f32(), long))
             let d2: f32 = distance2(p.x, p.y, x0, y0, x1, y1)
-            if d2 >= r2 || hidden(s, i, p) { continue }
+            if d2 >= r2 || (tool != GROW && hidden(s, i, p)) { continue }
             touched = true
             let w: f32 = 1.0f32 - d2 / r2
             let was: Style = s.look.style[o + k]
