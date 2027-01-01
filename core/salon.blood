@@ -324,6 +324,9 @@ fn size_of(s: State, i: u64) -> f32 {
 
 /// One fixed step of 1/60 second. The tool pushes the hair the way the finger moved; radius 0 is no tool.
 /// Afterwards `moving` is 0 when nothing needs another step or another picture.
+const DRAG: f32 = 0.80f32    // how much of its speed a point keeps from one step to the next
+const FASTEST: f32 = 7.0f32  // a point goes no further than this in one step
+
 pub fn step(mut s: State, r: Reach) -> i32 {
     if !ready(s) { return BAD_STATE }
     if !usable_reach(r) { return BAD_ARGUMENT }
@@ -332,9 +335,9 @@ pub fn step(mut s: State, r: Reach) -> i32 {
     let a: Aim = aim(r)
     let way: Vec3 = sub(a.b, a.a)
     let push = Vec3 {
-        x: clamp(way.x, -40.0f32, 40.0f32) * 0.5f32
-        y: clamp(way.y, -40.0f32, 40.0f32) * 0.5f32
-        z: clamp(way.z, -40.0f32, 40.0f32) * 0.5f32
+        x: clamp(way.x, -16.0f32, 16.0f32) * 0.35f32
+        y: clamp(way.y, -16.0f32, 16.0f32) * 0.35f32
+        z: clamp(way.z, -16.0f32, 16.0f32) * 0.35f32
     }
     let pushing: bool = r2 > 0.0f32 && dot(push, push) > 0.0f32
     for i in 0..s.strands.to_u64() {
@@ -344,11 +347,20 @@ pub fn step(mut s: State, r: Reach) -> i32 {
             let up: Vec3 = place(s.point[o + k - 1])
             let rest: Vec3 = s.rest[o + k]
             let tight: f32 = 1.0f32 - 0.3f32 * s.look.style[o + k].curl
-            let q = Vec3 { x: p.x + (p.x - p.px) * 0.90f32, y: p.y + (p.y - p.py) * 0.90f32, z: p.z + (p.z - p.pz) * 0.90f32 }
+            let v = Vec3 { x: (p.x - p.px) * DRAG, y: (p.y - p.py) * DRAG, z: (p.z - p.pz) * DRAG }
+            // The finger takes along the hair it passes, at about a third of its own speed. It does not add to the
+            // speed on every step, or a slow stroke would fling the hair far out.
             if pushing {
-                let d2: f32 = off(a, q)
-                if d2 < r2 && !covered(s, q, r.eye) { q = add(q, times(push, 1.0f32 - d2 / r2)) }
+                let here: Vec3 = place(p)
+                let d2: f32 = off(a, here)
+                if d2 < r2 && !covered(s, here, r.eye) {
+                    let w: f32 = 1.0f32 - d2 / r2
+                    v = add(times(v, 1.0f32 - w), times(push, w))
+                }
             }
+            let fast: f32 = dot(v, v)
+            if fast > FASTEST * FASTEST { v = times(v, FASTEST / fast.sqrt()) }
+            let q: Vec3 = add(place(p), v)
             // Bending stiffness: pull towards the resting shape, firmly at the root and softly at the tip.
             let firm: f32 = 0.30f32 - 0.016f32 * k.to_f32()
             q = add(q, times(sub(add(up, times(rest, tight)), q), firm))
@@ -399,7 +411,7 @@ fn fall(mut s: State, i: u64) {
         // It rests on somebody: slide away from the middle, towards the front.
         p.vx += if on.x < 0.0f32 { -0.5f32 } else { 0.5f32 }
         p.vz += 0.4f32
-        p.vy = p.vy * 0.5f32
+        p.vy = p.vy * 0.35f32
     }
     p.x = on.x
     p.y = on.y
