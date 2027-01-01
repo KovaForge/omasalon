@@ -26,6 +26,7 @@ A visitor can say what they would like, for example "Could you brush my hair and
 - **The game knows what was done, not the AI.** The core measures, for each visitor: how much was cut, the share of hair in each colour, how curly it is, and how much was brushed. It decides "not yet", "nearly" and "just right" with these numbers.
 - A wish is made only from tools and colours that the game has.
 - **Shown as pictures too**, in a bubble (a brush and a yellow jar), so that a child who cannot read, or a game without sound or network, can follow it.
+- **The voice fits the person.** A male visitor always has a male voice, and a female visitor always has a female voice, with the right age: child, adult or grandparent. This is true for recorded sounds (giggle, hum, sigh) and for AI voices. Each visitor's data file says it: `"voice": {"sex": "male", "age": "child"}`. The game refuses a voice that does not match, and a test checks all visitors. Kofi and Sami are male. Juno, Nell, Ada and Ruth are female.
 - Visitors speak rarely: at the start, after a pause in the work, and when the wish is fulfilled. Never over each other, and not at all when muted.
 
 ## Visitors with a voice (optional, MiniMax)
