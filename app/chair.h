@@ -28,6 +28,7 @@ class Chair : public QQuickItem {
     Q_PROPERTY(qreal floor READ floor WRITE setFloor NOTIFY floorChanged) // from the face down, where cut hair lands
 public:
     static constexpr qreal Fov = 22; // of the camera, up and down
+    static constexpr qreal Finger = 56; // the margin round head and hair where a touch is for the tool, in window points
     qreal yaw() const { return yaw_; }
     void setYaw(qreal degrees);
     QVector3D eye() const;

@@ -67,6 +67,64 @@ private slots:
         QTest::touchEvent(&w, screen).release(1, QPoint(390, 300));
         QCOMPARE(total(), before);
     }
+    // A stroke that starts a finger's width outside the hair is for the tool; far outside, it turns the head.
+    void theEdgeOfTheHairIsForTheToolOnEverybody() {
+        auto read = [](const QString &path) {
+            QFile f(path);
+            return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).toVariant().toMap() : QVariantMap();
+        };
+        for (const QString &name : visitorOrder()) {
+            const QString who = QStringLiteral(VISITOR "/../") + name;
+            QVariantMap person = read(who + ".json");
+            person["hair"] = read(who + "/hair3d.json");
+            chair->setCharacter(person);
+            for (const double yaw : {0.0, 60.0, -90.0, 180.0}) {
+                chair->setYaw(yaw);
+                const salon_State &s = chair->core().state();
+                const double c = std::cos(qDegreesToRadians(yaw)), n = std::sin(qDegreesToRadians(yaw));
+                const QVector3D e = chair->eye();
+                QList<QPointF> hair; // in window points
+                for (unsigned i = 0; i < s.strands; i++)
+                    for (int k = 0; k < 16 && k <= s.look.length[i]; k++) {
+                        const salon_Point &q = s.point[i * 16 + k];
+                        const double x = q.x * c + q.z * n, z = -q.x * n + q.z * c, t = e.z() / (e.z() - z);
+                        hair << QPointF(390 + 1.29 * (e.x() + (x - e.x()) * t), 242 - 1.29 * (e.y() + (q.y - e.y()) * t));
+                    }
+                double top = 1e9, bottom = -1e9;
+                for (const QPointF &p : hair) {
+                    top = std::min(top, p.y()); bottom = std::max(bottom, p.y());
+                }
+                auto starts = [&](QPointF at) { // whether a finger put down there works with the tool
+                    QTest::touchEvent(&w, screen).press(1, at.toPoint());
+                    const bool busy = chair->busy();
+                    QTest::touchEvent(&w, screen).release(1, at.toPoint());
+                    return busy;
+                };
+                const auto where = [&](QPointF at) {
+                    return qPrintable(QString("%1 turned %2 at %3 %4").arg(name).arg(yaw).arg(at.x()).arg(at.y()));
+                };
+                for (double y = std::max(top + 10, 10.0); y < std::min(bottom, 780.0); y += 30) {
+                    double left = 1e9, right = -1e9;
+                    for (const QPointF &p : hair)
+                        if (std::abs(p.y() - y) < 15) { left = std::min(left, p.x()); right = std::max(right, p.x()); }
+                    if (left > right)
+                        continue;
+                    for (const QPointF at : {QPointF(left - 40, y), QPointF(right + 40, y)})
+                        QVERIFY2(starts(at), where(at));
+                }
+                // And there is room to turn on both sides, level with the face.
+                double near = 1e9, far = -1e9; // how far the hair reaches at the height of the face
+                for (const QPointF &p : hair)
+                    if (std::abs(p.y() - 242) < 70) { near = std::min(near, p.x()); far = std::max(far, p.x()); }
+                const double head = 1.29 * std::hypot(s.head.rx * c, s.head.rz * n); // half the turned head
+                for (const QPointF at : {QPointF(std::min(near, 390 - head) - 70, 242), QPointF(std::max(far, 390 + head) + 70, 242)}) {
+                    QVERIFY2(at.x() > 0 && at.x() < 665, where(at)); // short of the jars and tools
+                    QVERIFY2(!starts(at), where(at));
+                }
+                chair->undo();
+            }
+        }
+    }
     void aDragBesideTheHeadTurnsItAndCutsNothing() {
         const float before = total();
         QTest::touchEvent(&w, screen).press(1, QPoint(900, 300));

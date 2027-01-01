@@ -87,20 +87,32 @@ salon_Reach Chair::reach(QPointF from, QPointF to, float radius) const {
     return {turned(e.x(), e.y(), e.z()), turned(from.x(), -from.y(), 0), turned(to.x(), -to.y(), 0), radius};
 }
 
+// A finger is wide and hides the edge of what it means, so a stroke that starts this near the head or the hair is
+// for the tool. Only clearly beside them does a drag turn the head.
 bool Chair::beside(QPointF p) const {
     const salon_State &s = core_.state();
-    if (std::hypot(p.x() / (s.head.rx * 1.2), p.y() / (s.head.ry * 1.2)) < 1)
+    const double reach = Finger / zoom_;
+    const double c = std::cos(qDegreesToRadians(yaw_)), n = std::sin(qDegreesToRadians(yaw_));
+    const double wide = std::hypot(s.head.rx * c, s.head.rz * n); // half the width of the head as it is turned
+    if (std::hypot(p.x() / (wide + reach), p.y() / (s.head.ry + reach)) < 1)
         return false;
-    // Hair near the finger, as it is seen now.
-    const float c = std::cos(qDegreesToRadians(yaw_)), n = std::sin(qDegreesToRadians(yaw_));
+    // The hair as it is seen now, strand by strand: long hair has its points far apart.
     const QVector3D e = eye();
-    for (unsigned i = 0; i < s.strands; i++)
-        for (int k = 0; k < 16 && k <= s.look.length[i]; k++) {
-            const salon_Point &q = s.point[i * 16 + k];
-            const double x = q.x * c + q.z * n, z = -q.x * n + q.z * c, t = e.z() / std::max(e.z() - z, 1.0);
-            if (std::hypot(e.x() + (x - e.x()) * t - p.x(), -(e.y() + (q.y - e.y()) * t) - p.y()) < 36)
+    auto seen = [&](const salon_Point &q) {
+        const double x = q.x * c + q.z * n, z = -q.x * n + q.z * c, t = e.z() / std::max(e.z() - z, 1.0);
+        return QPointF(e.x() + (x - e.x()) * t, -(e.y() + (q.y - e.y()) * t));
+    };
+    for (unsigned i = 0; i < s.strands; i++) {
+        QPointF a = seen(s.point[i * 16]);
+        for (int k = 1; k < 16 && k <= std::ceil(s.look.length[i]); k++) {
+            const QPointF b = seen(s.point[i * 16 + k]), way = b - a;
+            const double t = std::clamp(QPointF::dotProduct(p - a, way) / (QPointF::dotProduct(way, way) + 1e-6), 0.0, 1.0);
+            const QPointF off = p - a - way * t;
+            if (std::hypot(off.x(), off.y()) < reach)
                 return false;
+            a = b;
         }
+    }
     return true;
 }
 

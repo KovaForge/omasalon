@@ -24,7 +24,7 @@ One space for the core, the models, the data files and Qt Quick 3D, so that noth
 | Unit | 1 = one stage point, as before. A grown-up's head is about 119 wide, 125 high and 115 deep from its middle |
 | Size of a child | Already in the numbers. Mesh files, bodies and hair are written at their final size; the window scales nothing |
 
-**Turning the head** turns the whole visitor (head, body, hair, chair seat, cut hair) about the y axis. The core knows nothing of it: the window turns each ray back into this space before it passes it on. Gravity points to -y, which a turn does not change.
+**Turning the head** is a drag that starts more than a finger's width (56 window points) from the head and from all hair that is seen; nearer than that, the touch is for the tool. It turns the whole visitor (head, body, hair, chair seat, cut hair) about the y axis. The core knows nothing of it: the window turns each ray back into this space before it passes it on. Gravity points to -y, which a turn does not change.
 
 ## Rules
 
