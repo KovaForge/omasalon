@@ -201,6 +201,12 @@ Window {
             y: at[1] + (window.mirror ? 0 : 60)
             width: at[2]
             height: at[3]
+            // Around the face, as wide as the glass is for its height. Taken from the layout and not from the chair,
+            // whose own values are not there yet when this is first worked out.
+            readonly property rect face: {
+                const c = window.layout.character, z = window.layout.zoom, sits = window.visitor.sits ?? 0
+                return Qt.rect(c[0] - 210 * z, c[1] + sits - 230 * z, 420 * z, 420 * z * (at[3] - 32) / (at[2] - 32))
+            }
             opacity: window.mirror ? 1 : 0
             visible: opacity > 0
             Behavior on y { NumberAnimation { duration: 300 * window.pace; easing.type: Easing.OutBack } }
@@ -216,8 +222,7 @@ Window {
                 anchors.fill: parent
                 anchors.margins: 16
                 sourceItem: glass.visible ? seat : null
-                // Around the face, as wide as the glass is for its height.
-                sourceRect: Qt.rect(chair.origin.x - 210 * chair.zoom, chair.origin.y - 230 * chair.zoom, 420 * chair.zoom, 420 * chair.zoom * height / Math.max(width, 1))
+                sourceRect: glass.face
                 textureSize: Qt.size(width * window.fit * Screen.devicePixelRatio, height * window.fit * Screen.devicePixelRatio)
                 transform: Scale { origin.x: (glass.width - 32) / 2; xScale: -1 }
             }

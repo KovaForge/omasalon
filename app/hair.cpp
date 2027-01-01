@@ -21,7 +21,7 @@ void Hair::setChair(Chair *chair) {
 }
 
 void Hair::rebuild() {
-    const size_t count = chair_ ? chair_->core().vertices(pieces_) : 0;
+    const size_t count = chair_ && chair_->core().state().strands ? chair_->core().vertices(pieces_) : 0; // nobody yet
     if (count == 0)
         return;
     QElapsedTimer t;

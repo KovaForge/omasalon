@@ -101,10 +101,18 @@ if(BUILD_TESTING)
   add_executable(sound_test tests/sound_test.cpp)
   target_link_libraries(sound_test PRIVATE sound)
   add_test(NAME sound COMMAND sound_test ${CMAKE_SOURCE_DIR}/data/sounds)
-  foreach(shape landscape portrait)
-    add_test(NAME window_${shape}
-      COMMAND omasalon --data ${CMAKE_SOURCE_DIR}/data --demo 2 --shape ${shape} --shot ${CMAKE_BINARY_DIR}/${shape}.png)
-    set_tests_properties(window_${shape} PROPERTIES TIMEOUT 120
-      ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
-  endforeach()
+  # The whole program, playing by itself. Qt Quick 3D draws nothing without a graphics interface, so these two
+  # need a virtual X screen: without xvfb-run they are not there.
+  find_program(XVFB_RUN xvfb-run)
+  if(XVFB_RUN)
+    foreach(shape landscape portrait)
+      add_test(NAME window_${shape}
+        COMMAND ${XVFB_RUN} -a -s "-screen 0 1600x1200x24" $<TARGET_FILE:omasalon>
+          --data ${CMAKE_SOURCE_DIR}/data --demo 2 --shape ${shape} --shot ${CMAKE_BINARY_DIR}/${shape}.png)
+      set_tests_properties(window_${shape} PROPERTIES TIMEOUT 120
+        ENVIRONMENT "QT_QPA_PLATFORM=xcb;WAYLAND_DISPLAY=;DBUS_SESSION_BUS_ADDRESS=disabled:")
+    endforeach()
+  else()
+    message(WARNING "no xvfb-run: the tests window_landscape and window_portrait are left out")
+  endif()
 endif()

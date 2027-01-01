@@ -9,7 +9,6 @@
 #include <QTest>
 #include "chair.h"
 #include "door.h"
-#include "parts.h"
 #include "standin.h"
 #include "voice.h"
 #include "sounds.h"
@@ -146,12 +145,11 @@ private slots:
         const QString look = data.absoluteFilePath("looks/workshop"), who = data.absoluteFilePath("visitors/juno");
         const QVariantMap l = read(look + "/look.json");
         QVariantMap person = read(who + ".json");
-        person["hair"] = read(who + "/hair.json");
+        person["hair"] = read(who + "/hair3d.json");
         stations = l.value("layouts").toMap().value("landscape").toMap().value("stations").toList();
         sounds.reset(new Sounds(data.absoluteFilePath("sounds"))); // never opened: nothing is heard
         door.reset(new Door(data.absolutePath(), "juno", QString())); // turns go on, nothing is saved
         engine.reset(new QQmlApplicationEngine);
-        engine->addImageProvider("part", new Parts);
         engine->setInitialProperties({{"look", l}, {"visitor", person},
             {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(who)},
             {"sounds", QVariant::fromValue<QObject *>(sounds.data())}, {"door", QVariant::fromValue<QObject *>(door.data())}});
@@ -248,7 +246,7 @@ private slots:
                 return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).toVariant().toMap() : QVariantMap();
             };
             QVariantMap who = read(name + ".json");
-            who["hair"] = read(name + "/hair.json");
+            who["hair"] = read(name + "/hair3d.json");
             Chair other;
             other.setCharacter(who);
             QCOMPARE(other.character().value("name"), who.value("name"));
@@ -433,7 +431,7 @@ private slots:
         for (const QString name : {"nell", "juno", "kofi", "ada", "sami", "ruth"}) {
             const QString data = QStringLiteral(DATA "/visitors/");
             QVariantMap who = read(data + name + ".json");
-            who["hair"] = read(data + name + "/hair.json");
+            who["hair"] = read(data + name + "/hair3d.json");
             Chair other;
             other.setCharacter(who);
             Wisher hopes;
@@ -630,11 +628,8 @@ private slots:
     }
     void everybodyInTurnRoundAfterRound() {
         w->setProperty("pace", 0.02);
-        QQuickItem *litter = w->findChild<QQuickItem *>("litter");
-        QVERIFY(litter);
         const QStringList turns{"juno", "nell", "sami", "ada", "ruth", "kofi"};
         int after = 0;
-        QList<int> dropped;
         for (int round = 0; round < 3; round++) {
             for (int i = 0; i < 6; i++) {
                 QCOMPARE(name(), turns[i]);
@@ -644,10 +639,7 @@ private slots:
                 QTRY_COMPARE(phase(), "goodbye");
                 QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
                 QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-                if (round == 0)
-                    dropped << int(litter->childItems().size());
-                else
-                    QCOMPARE(int(litter->childItems().size()), dropped[i]);
+                QCOMPARE(lying(), 0); // the next one finds a swept floor
                 QCOMPARE(chair->core().crashes(), 0);
             }
             if (round == 1)

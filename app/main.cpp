@@ -181,7 +181,8 @@ int main(int argc, char **argv) {
         int n = 0;
         QObject::connect(&play, &QTimer::timeout, w, [&, n]() mutable {
             const int k = n++ % 90;
-            const QPointF p(150 * std::cos(n * 0.05), 90 + 60 * std::sin(n * 0.031));
+            // On the head: a drag that starts beside it would turn it and not work on the hair.
+            const QPointF p(90 * std::cos(n * 0.05), 20 + 60 * std::sin(n * 0.031));
             if (k == 0) chair->press(p);
             else if (k < 70) chair->drag(p);
             else if (k == 70) chair->release(false);
@@ -190,8 +191,8 @@ int main(int argc, char **argv) {
             chair->stats = {};
             clock.restart();
             cpu = cpuMs();
-            chair->press({-180, -20});
-            chair->drag({-80, -50});
+            chair->press({-100, -60});
+            chair->drag({100, -60});
             chair->release(false);
             play.start(16);
         });

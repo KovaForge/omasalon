@@ -30,7 +30,7 @@ private slots:
             return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).toVariant().toMap() : QVariantMap();
         };
         QVariantMap who = read(VISITOR ".json");
-        who["hair"] = read(VISITOR "/hair.json");
+        who["hair"] = read(VISITOR "/hair3d.json");
         QVERIFY(!who.value("name").toString().isEmpty());
         w.resize(1080, 810);
         chair = new Chair;
@@ -57,15 +57,32 @@ private slots:
         QCOMPARE(total(), before);
     }
     void aSecondFingerChangesNothing() {
-        QTest::touchEvent(&w, screen).press(1, QPoint(800, 100));
+        QTest::touchEvent(&w, screen).press(1, QPoint(390, 300)); // on the chin, where there is no hair to cut
         const float before = total();
         QTest::touchEvent(&w, screen).stationary(1).press(2, QPoint(470, 320));
         QTest::touchEvent(&w, screen).stationary(1).move(2, QPoint(600, 320));
         QTest::touchEvent(&w, screen).stationary(1).release(2, QPoint(600, 320));
         QVERIFY(chair->busy());
         QCOMPARE(total(), before);
-        QTest::touchEvent(&w, screen).release(1, QPoint(800, 100));
+        QTest::touchEvent(&w, screen).release(1, QPoint(390, 300));
+        QCOMPARE(total(), before);
+    }
+    void aDragBesideTheHeadTurnsItAndCutsNothing() {
+        const float before = total();
+        QTest::touchEvent(&w, screen).press(1, QPoint(900, 300));
+        QVERIFY(!chair->busy());
+        QTest::touchEvent(&w, screen).move(1, QPoint(780, 300));
+        QTRY_COMPARE(chair->yaw(), -120 / 1.29 / 2); // half a degree for each point
+        QTest::touchEvent(&w, screen).stationary(1).press(2, QPoint(470, 320)); // a second finger while turning
+        QTest::touchEvent(&w, screen).stationary(1).move(2, QPoint(600, 320));
+        QTest::touchEvent(&w, screen).stationary(1).release(2, QPoint(600, 320));
+        QTest::touchEvent(&w, screen).release(1, QPoint(780, 300));
+        QCOMPARE(total(), before);
         QVERIFY(!chair->canUndo());
+        QTest::touchEvent(&w, screen).press(1, QPoint(900, 300)); // and on round to the other side
+        QTest::touchEvent(&w, screen).move(1, QPoint(1060, 300));
+        QTRY_COMPARE(chair->yaw(), 40 / 1.29 / 2);
+        QTest::touchEvent(&w, screen).release(1, QPoint(1060, 300));
     }
     void aTouchThatIsTakenAwayLeavesNothing() {
         const float before = total();
@@ -101,13 +118,15 @@ private slots:
             last = chair->core().state().next_piece;
         });
         for (int y = 120; y <= 360; y += 12) { // one thin slice after another, across the head
-            chair->press(QPointF((150 - 390) / 1.29, (y - 242) / 1.29));
+            chair->press(QPointF((290 - 390) / 1.29, (y - 242) / 1.29));
+            QVERIFY(chair->busy()); // on the hair, not beside the head
             chair->drag(QPointF((630 - 390) / 1.29, (y - 242) / 1.29));
             chair->release(false);
         }
         QVERIFY(wraps > 0);
         QVERIFY(most > 0);
-        QVERIFY2(most <= 72, qPrintable(QString::number(most)));
+        QVERIFY2(most < 96, // the ring of pieces holds 96
+                 qPrintable(QString::number(most)));
     }
     void oneStrokeOfPinkLooksPink() {
         const QColor pink("#e27d93");
