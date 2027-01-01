@@ -5,15 +5,23 @@
 
 // PipeWire asks for sound on its own thread.
 static void process(void *data);
+static void changed(void *data, pw_stream_state, pw_stream_state state, const char *);
 static const pw_stream_events events = [] {
     pw_stream_events e{};
     e.version = PW_VERSION_STREAM_EVENTS;
     e.process = process;
+    e.state_changed = changed;
     return e;
 }();
 
 namespace { struct Output { Sounds *sounds; pw_stream *stream; }; }
 static Output output;
+
+// A restarted PipeWire leaves the stream in error, or unconnected. It does not come back by itself.
+static void changed(void *data, pw_stream_state, pw_stream_state state, const char *) {
+    if (state == PW_STREAM_STATE_ERROR || state == PW_STREAM_STATE_UNCONNECTED)
+        static_cast<Output *>(data)->sounds->lost();
+}
 
 static void process(void *data) {
     auto *o = static_cast<Output *>(data);
@@ -38,7 +46,7 @@ Sounds::Sounds(const QString &folder, QObject *parent) : QObject(parent) {
         qWarning("no sounds in %s", qPrintable(folder));
     connect(&rest_, &QTimer::timeout, this, [this] {
         quiet_ = mixer_.idle() ? quiet_ + 1 : 0;
-        if (quiet_ >= 5 && running_) {
+        if (quiet_ >= 5 && running_ && stream_ && !lost_) {
             pw_thread_loop_lock(loop_);
             pw_stream_set_active(stream_, false);
             pw_thread_loop_unlock(loop_);
@@ -53,13 +61,29 @@ bool Sounds::open() {
     loop_ = pw_thread_loop_new("omasalon-sound", nullptr);
     if (!loop_)
         return false;
+    if (!connectStream() || pw_thread_loop_start(loop_) < 0) {
+        if (stream_)
+            pw_stream_destroy(stream_);
+        stream_ = nullptr;
+        pw_thread_loop_destroy(loop_);
+        loop_ = nullptr;
+        pw_deinit();
+        return false;
+    }
+    running_ = true;
+    rest_.start(1000);
+    return true;
+}
+
+bool Sounds::connectStream() {
     // 256 frames are 5 ms: most of the 50 ms from touch to sound are the screen's and the speaker's.
     pw_properties *about = pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Playback",
         PW_KEY_MEDIA_ROLE, "Game", PW_KEY_APP_NAME, "OmaSalon", PW_KEY_NODE_LATENCY, "256/48000", nullptr);
+    output = {this, nullptr};
     stream_ = pw_stream_new_simple(pw_thread_loop_get_loop(loop_), "OmaSalon", about, &events, &output);
     if (!stream_)
         return false;
-    output = {this, stream_};
+    output.stream = stream_;
     uint8_t space[1024];
     spa_pod_builder builder = SPA_POD_BUILDER_INIT(space, sizeof space);
     spa_audio_info_raw info{};
@@ -69,14 +93,7 @@ bool Sounds::open() {
     info.position[0] = SPA_AUDIO_CHANNEL_MONO;
     const spa_pod *format = spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &info);
     const auto flags = pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS | PW_STREAM_FLAG_RT_PROCESS);
-    if (pw_stream_connect(stream_, PW_DIRECTION_OUTPUT, PW_ID_ANY, flags, &format, 1) < 0 || pw_thread_loop_start(loop_) < 0) {
-        pw_stream_destroy(stream_);
-        stream_ = nullptr;
-        return false;
-    }
-    running_ = true;
-    rest_.start(1000);
-    return true;
+    return pw_stream_connect(stream_, PW_DIRECTION_OUTPUT, PW_ID_ANY, flags, &format, 1) >= 0;
 }
 
 Sounds::~Sounds() {
@@ -92,6 +109,28 @@ Sounds::~Sounds() {
 
 void Sounds::wake() {
     quiet_ = 0;
+    if (!loop_)
+        return;
+    // The next touch after PipeWire went away opens a new stream, and tries again at most once a second.
+    if (lost_ && (!tried_.isValid() || tried_.elapsed() >= 1000)) {
+        tried_.start();
+        pw_thread_loop_lock(loop_);
+        if (stream_)
+            pw_stream_destroy(stream_);
+        stream_ = nullptr;
+        lost_ = false;
+        if (!connectStream()) {
+            if (stream_)
+                pw_stream_destroy(stream_);
+            stream_ = nullptr;
+            lost_ = true;
+        }
+        pw_thread_loop_unlock(loop_);
+        running_ = stream_ != nullptr;
+        if (running_)
+            rest_.start(1000);
+        return;
+    }
     if (!stream_ || running_)
         return;
     pw_thread_loop_lock(loop_);
