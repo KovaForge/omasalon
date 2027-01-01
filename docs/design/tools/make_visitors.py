@@ -10,6 +10,14 @@ import shutil
 import subprocess
 from pathlib import Path
 
+VOICES = {  # the voice fits the person: data/voices.json says what each one is
+    'kofi': {'sex': 'male', 'age': 'child', 'id': 'English_Strong-WilledBoy'},
+    'juno': {'sex': 'female', 'age': 'child', 'id': 'English_PlayfulGirl'},
+    'nell': {'sex': 'female', 'age': 'child', 'id': 'English_LovelyGirl'},
+    'sami': {'sex': 'male', 'age': 'adult', 'id': 'English_Jovialman'},
+    'ada': {'sex': 'female', 'age': 'adult', 'id': 'English_Upbeat_Woman'},
+    'ruth': {'sex': 'female', 'age': 'grandparent', 'id': 'English_Wiselady'},
+}
 ROOT = Path(__file__).resolve().parents[3]
 EYE, LIP, WALL, INK = '#2b211c', '#7a3e2e', '#ccd5c2', '#3f4a3c'
 MOODS = ('smile', 'calm', 'surprise', 'delight')
@@ -283,7 +291,7 @@ def write_visitor(v):
     part(folder / 'blink.svg', blink(v))
     scale = 0.83 if v['child'] else 1
     about = {
-        'name': v['name'], 'age': v['age'], 'skin': v['skin'], 'hairColour': v['hair'], 'hairstyle': v['hairstyle'],
+        'name': v['name'], 'age': v['age'], 'voice': VOICES[key], 'skin': v['skin'], 'hairColour': v['hair'], 'hairstyle': v['hairstyle'],
         'smiles': v['smiles'], 'scale': scale, **({'sits': v['sits']} if 'sits' in v else {}),
         'art': [BOX[0] // 2, BOX[1] // 2, BOX[2] // 2, BOX[3] // 2],
         'eyes': [[-v['eye_x'] / 2, 5], [v['eye_x'] / 2, 5]],

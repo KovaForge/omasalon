@@ -1,6 +1,11 @@
 {
   "name": "Ruth",
   "age": 76,
+  "voice": {
+    "sex": "female",
+    "age": "grandparent",
+    "id": "English_Wiselady"
+  },
   "skin": "#c68e68",
   "hairColour": "#b9b6b0",
   "hairstyle": "low-bun",

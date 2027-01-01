@@ -1,6 +1,11 @@
 {
   "name": "Ada",
   "age": 38,
+  "voice": {
+    "sex": "female",
+    "age": "adult",
+    "id": "English_Upbeat_Woman"
+  },
   "skin": "#a9704c",
   "hairColour": "#4a2a20",
   "hairstyle": "side-braid",

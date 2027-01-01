@@ -2,6 +2,7 @@
 #include <QColor>
 #include <QRandomGenerator>
 #include <QVariantMap>
+#include <algorithm>
 
 // Milliseconds. A visitor speaks rarely: at the start, after a pause in the work, and when the wish is met.
 static constexpr int Greet = 1200, Pause = 5000, Quiet = 14000, Long = 7000, Short = 4000;
@@ -88,12 +89,23 @@ bool Wisher::ask(const QString &wish) {
     return true;
 }
 
-QStringList Wisher::offers() const {
-    if (!chair_)
-        return {};
-    auto fits = [this](const QString &wish) {
+QStringList Wisher::offers() const { return chair_ ? offersFor(*chair_) : QStringList(); }
+
+void Wisher::progress(int &brushed, int &shorter, int &curlier, int &colour) const {
+    salon_Verdict v{};
+    const auto all = wants(wish_);
+    if (!chair_ || all.empty() || chair_->core().judge(all, v) != Core::Ok)
+        return;
+    for (size_t i = 0; i < all.size(); i++) {
+        const int done = std::clamp(int(v.done[i] * 100), 0, 100);
+        (all[i].what == 1 ? brushed : all[i].what == 2 ? shorter : all[i].what == 5 ? colour : curlier) = done;
+    }
+}
+
+QStringList Wisher::offersFor(const Chair &chair) const {
+    auto fits = [&chair](const QString &wish) {
         salon_Verdict v{};
-        return chair_->core().judge(wants(wish), v) == Core::Ok && v.possible;
+        return chair.core().judge(wants(wish), v) == Core::Ok && v.possible;
     };
     QStringList out;
     for (const char *one : {"brush", "shorter", "curly", "straight"})

@@ -5,10 +5,13 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include "chair.h"
 #include "door.h"
 #include "parts.h"
+#include "standin.h"
+#include "voice.h"
 #include "sounds.h"
 #include "wisher.h"
 
@@ -382,6 +385,57 @@ private slots:
             QVERIFY(offers.size() > 20);
             QVERIFY(!offers.contains(who.value("hairColour").toString().toLower()));
         }
+    }
+    void visitorsSpeakWithTheStandInService() {
+        Standin service;
+        QTemporaryDir dir;
+        talk::Key(dir.path() + "/key").save("test-key-not-real-0123456789abcdefghij");
+        Voice voice(dir.path(), Speaker::service(service.url()), read(QStringLiteral(DATA "/voices.json")));
+        voice.follow(chair, wisher(), door.data(), sounds.data());
+        w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
+        // The visitor in the chair, and ahead of time the next one.
+        QTRY_VERIFY_WITH_TIMEOUT(service.count("/v1/t2a_v2") >= 2, 30000);
+        QStringList asked;
+        for (const auto &r : std::as_const(service.requests))
+            if (r.path == "/v1/chat/completions")
+                asked << Standin::facts(r).value("visitor").toObject().value("name").toString();
+        QVERIFY(asked.contains("Juno") && asked.contains("Nell"));
+        QTRY_VERIFY_WITH_TIMEOUT(wisher()->showing() == "wish", 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(heard().contains("voice"), 30000);
+        // Nearly and done are fetched while the child plays.
+        QTRY_VERIFY_WITH_TIMEOUT(service.count("/v1/t2a_v2") >= 2 && service.count("/v1/chat/completions") >= 4, 30000);
+        voice.removeKey();
+        QTRY_VERIFY(!voice.hasKey());
+        w->setProperty("voice", QVariant());
+    }
+    void theGrownUpsCornerNeedsHoldingAndReading() {
+        QObject *grownups = nullptr;
+        for (QQuickItem *item : w->contentItem()->childItems())
+            if (item->property("need").isValid())
+                grownups = item;
+        QVERIFY(grownups);
+        QTemporaryDir dir;
+        Voice voice(dir.path(), Speaker::service("http://127.0.0.1:1"), {});
+        w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
+        const QPoint button(52, 758);
+        grownups->setProperty("need", 300);
+        QTest::mouseClick(w, Qt::LeftButton, {}, button); // a tap does nothing
+        QCOMPARE(grownups->property("page").toString(), "");
+        QTest::mousePress(w, Qt::LeftButton, {}, button);
+        QTRY_COMPARE(grownups->property("page").toString(), "ask");
+        QTest::mouseRelease(w, Qt::LeftButton, {}, button);
+        QVERIFY(!chair->seated()); // nothing behind it can be touched
+        const QVariantList code = grownups->property("code").toList();
+        QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, (code[0].toInt() + 1) % 10));
+        QCOMPARE(grownups->property("page").toString(), "");
+        QVERIFY(chair->seated());
+        QMetaObject::invokeMethod(grownups, "ask");
+        for (const QVariant &digit : grownups->property("code").toList())
+            QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, digit));
+        QCOMPARE(grownups->property("page").toString(), "panel");
+        picture("5-grownups");
+        QMetaObject::invokeMethod(grownups, "close");
+        w->setProperty("voice", QVariant());
     }
     void everybodyInTurnRoundAfterRound() {
         w->setProperty("pace", 0.02);

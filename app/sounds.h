@@ -27,6 +27,10 @@ public:
     Q_INVOKABLE void hush() { mixer_.stopAll(); }
     Q_INVOKABLE void bell();
     Q_INVOKABLE void step();
+    void say(std::vector<int16_t> sentence) { // a visitor's own words
+        wake();
+        mixer_.say(std::move(sentence));
+    }
     void lost() { lost_ = true; } // the sound server went away; PipeWire says so on its own thread
 
 signals:

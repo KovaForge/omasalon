@@ -1,6 +1,11 @@
 {
   "name": "Sami",
   "age": 34,
+  "voice": {
+    "sex": "male",
+    "age": "adult",
+    "id": "English_Jovialman"
+  },
   "skin": "#d79c74",
   "hairColour": "#3a2b24",
   "hairstyle": "spikes",

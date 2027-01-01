@@ -1,6 +1,11 @@
 {
   "name": "Kofi",
   "age": 7,
+  "voice": {
+    "sex": "male",
+    "age": "child",
+    "id": "English_Strong-WilledBoy"
+  },
   "skin": "#8a5638",
   "hairColour": "#251912",
   "hairstyle": "curls",

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(omasalon VERSION 0.0.6 LANGUAGES CXX)
+project(omasalon VERSION 0.0.7 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,7 @@ set(APP_ID io.github.kovaforge.omasalon)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Svg Network)
 qt_standard_project_setup(REQUIRES 6.8)
+find_package(ZXing 3 REQUIRED) # the QR code that holds the voice's key
 
 # The game core is Blood. SALON_CORE_DIR takes one that is already built (libsalon.a and salon.h):
 # tools/package does that for the iPad, because the build container has no Blood.
@@ -47,19 +48,21 @@ target_include_directories(sound PUBLIC app)
 qt_add_executable(omasalon app/main.cpp)
 qt_add_qml_module(omasalon
   URI OmaSalon
-  QML_FILES app/Main.qml app/Visitor.qml app/Station.qml app/Bubble.qml
-  SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h)
+  QML_FILES app/Main.qml app/Visitor.qml app/Station.qml app/Bubble.qml app/Grownups.qml
+  SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
+      app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
   APP_ID="${APP_ID}" APP_VERSION="${PROJECT_VERSION}"
   DATA_DIR="${CMAKE_INSTALL_PREFIX}/share/omasalon")
-target_link_libraries(omasalon PRIVATE engine sound PkgConfig::PIPEWIRE Qt6::Quick Qt6::Svg Qt6::Network)
+target_link_libraries(omasalon PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Svg Qt6::Network)
 # The iPad has 16 KB memory pages.
 target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
 
 include(GNUInstallDirs)
 install(TARGETS omasalon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY data/looks data/sounds data/visitors DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
+install(FILES data/voices.json DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
 install(FILES packaging/${APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/${APP_ID}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 
@@ -79,13 +82,20 @@ if(BUILD_TESTING)
   qt_add_qml_module(window_test
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
-    QML_FILES app/Main.qml app/Visitor.qml app/Station.qml app/Bubble.qml
-    SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h)
+    QML_FILES app/Main.qml app/Visitor.qml app/Station.qml app/Bubble.qml app/Grownups.qml
+    SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
+      app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h)
   target_include_directories(window_test PRIVATE app)
   target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
-  target_link_libraries(window_test PRIVATE engine sound PkgConfig::PIPEWIRE Qt6::Quick Qt6::Svg Qt6::Test)
+  target_link_libraries(window_test PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Svg Qt6::Network Qt6::Test)
   add_test(NAME tiles COMMAND window_test)
   set_tests_properties(tiles PROPERTIES TIMEOUT 600 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+  qt_add_executable(voice_test tests/voice_test.cpp app/speaker.cpp app/speaker.h app/talk.cpp app/talk.h app/qr.cpp app/qr.h)
+  target_include_directories(voice_test PRIVATE app)
+  target_compile_definitions(voice_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
+  target_link_libraries(voice_test PRIVATE ZXing::ZXing Qt6::Gui Qt6::Network Qt6::Test)
+  add_test(NAME voice COMMAND voice_test)
+  set_tests_properties(voice PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
   add_executable(sound_test tests/sound_test.cpp)
   target_link_libraries(sound_test PRIVATE sound)
   add_test(NAME sound COMMAND sound_test ${CMAKE_SOURCE_DIR}/data/sounds)

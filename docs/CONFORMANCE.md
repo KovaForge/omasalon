@@ -2,7 +2,7 @@
 
 The skeleton is built and has not run on an iPad. Empty rows are not looked at yet. This checklist follows version 0.1 of the [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec).
 
-- **App and version:** OmaSalon 0.0.6, the hair tools with sound, visits one after another, and wishes in pictures
+- **App and version:** OmaSalon 0.0.7, the hair tools with sound, visits one after another, wishes in pictures, and optional AI voices
 - **Devices it was used on:** none. An x86_64 computer, and aarch64 under emulation
 - **Omarchy A version:**
 - **Not tested:** anything on an iPad: speed, memory, touch, rotation, sleep
@@ -109,7 +109,7 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 | SL1 | **Must** save continuously, in small steps | no | nothing is saved yet |
 | SL2 | **Must** write to a new file, flush it, then rename it over the old one | no | nothing is saved yet |
 | SL3 | **Must** come back from sleep to the same state, and check again what may have changed: theme, network, sound, size, time | | |
-| SL4 | An app that holds a device, such as the camera, **must** let it go before sleep with a logind delay lock, and take it back afterwards | n/a |  |
+| SL4 | An app that holds a device, such as the camera, **must** let it go before sleep with a logind delay lock, and take it back afterwards | not yet | the camera is on only during a scan: it stops when the window is left and after a minute. No logind lock |
 | SL5 | **Must** use the Wayland idle inhibitor only while something really plays or runs, and end it at once afterwards | | |
 | SL6 | **Must** quit cleanly on `SIGTERM`, with everything saved | not yet | nothing to save yet |
 | SL7 | **Must** never restart, shut down, or reload the desktop | yes |  |
@@ -118,12 +118,12 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 
 | No. | Rule | Met | Proof |
 |---|---|---|---|
-| PR1 | **Must** work without a network and without an account, unless the network is the purpose | yes |  |
+| PR1 | **Must** work without a network and without an account, unless the network is the purpose | yes | voices are off without a key, docs/VOICES.md |
 | PR2 | **Must not** contain tracking, analytics or advertising | yes |  |
-| PR3 | **Must** treat everything from outside as untrusted: codes, files, links, names of networks | | |
+| PR3 | **Must** treat everything from outside as untrusted: codes, files, links, names of networks | yes | the scanned code and the service's answers are checked, tests/voice_test.cpp |
 | PR4 | **Must** show where a link leads before it opens, never shorten the host name, and open only `http` and `https` | | |
 | PR5 | **Must not** start a shell with text from outside | yes | starts no programs |
-| PR6 | **Must not** write passwords, scanned codes, clipboard text, network names or document contents to logs, notifications or crash reports | | |
+| PR6 | **Must not** write passwords, scanned codes, clipboard text, network names or document contents to logs, notifications or crash reports | yes | tests/voice_test.cpp looks for the key in the log |
 | PR7 | **Must** run as the normal user | yes |  |
 | PR8 | Screenshots in issues and documentation **must** use invented data | | |
 
@@ -134,7 +134,7 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 | CH1 | **Must** be playable without reading: icons, sounds and spoken prompts | not yet | no text on the screen, sounds for the tools. No spoken prompts yet |
 | CH2 | **Must** make targets at least 64 px, and ignore a resting palm | yes | 64 and more; a second touch does nothing |
 | CH3 | **Must** make every choice reversible | yes | undo |
-| CH4 | **Must** put links out, settings, sharing, deleting and saving to shared folders behind a check for a grown-up | | |
+| CH4 | **Must** put links out, settings, sharing, deleting and saving to shared folders behind a check for a grown-up | yes | app/Grownups.qml, tests/window_test.cpp |
 | CH5 | **Must not** have purchases, countdowns, limited offers or rewards for coming back every day | yes |  |
 | CH6 | **Must** keep photos and recordings on the device | n/a | no photos yet |
 | CH7 | **Must** show people with different skin tones and hair, and have every tool work for all of them, where people appear | | |

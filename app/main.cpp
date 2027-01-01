@@ -16,6 +16,7 @@
 #include "door.h"
 #include "parts.h"
 #include "sounds.h"
+#include "voice.h"
 #include "steadyclock.h"
 #include "wisher.h"
 
@@ -151,6 +152,16 @@ int main(int argc, char **argv) {
             w->requestActivate();
         });
     });
+
+    // Voices need a key that a grown-up has given. Self-play never has them: it must not cost anything.
+    std::unique_ptr<Voice> voice;
+    if (!demo) {
+        voice = std::make_unique<Voice>(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/voice",
+                                        Speaker::service(qEnvironmentVariable("OMASALON_VOICE_SERVICE")),
+                                        Door::read(data.absoluteFilePath("voices.json")));
+        voice->follow(chair, w->property("wisher").value<Wisher *>(), &entrance, &sounds);
+        w->setProperty("voice", QVariant::fromValue<QObject *>(voice.get()));
+    }
 
     QElapsedTimer clock;
     clock.start();

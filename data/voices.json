@@ -1,0 +1,26 @@
+{
+  "English_Strong-WilledBoy": {
+    "sex": "male",
+    "age": "child"
+  },
+  "English_PlayfulGirl": {
+    "sex": "female",
+    "age": "child"
+  },
+  "English_LovelyGirl": {
+    "sex": "female",
+    "age": "child"
+  },
+  "English_Jovialman": {
+    "sex": "male",
+    "age": "adult"
+  },
+  "English_Upbeat_Woman": {
+    "sex": "female",
+    "age": "adult"
+  },
+  "English_Wiselady": {
+    "sex": "female",
+    "age": "grandparent"
+  }
+}
