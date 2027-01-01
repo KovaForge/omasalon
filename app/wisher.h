@@ -37,6 +37,7 @@ public:
     QStringList offers() const;
     QStringList offersFor(const Chair &chair) const; // for somebody who has not sat down yet
     bool greeted() const { return greeted_; }
+    QString before() const { return before_; } // what the last visitor asked for: not the same again
     // How far each part of the wish has come, in per cent, for the voice's facts.
     void progress(int &brushed, int &shorter, int &curlier, int &colour) const;
 

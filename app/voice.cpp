@@ -25,7 +25,7 @@ Voice::Voice(const QString &folder, const QUrl &service, const QVariantMap &know
                 ready_.insert(visitor + '/' + moment, {wish, sound});
                 // Still in time for the visitor in the chair, who has not asked for anything yet.
                 if (moment == "greet" && wisher_ && chair_ && wisher_->showing().isEmpty() && !wisher_->greeted()
-                    && chair_->character().value("name") == visitor && wisher_->offers().contains(wish))
+                    && chair_->character().value("name") == visitor && wish != wisher_->before() && wisher_->offers().contains(wish))
                     wisher_->ask(wish);
             });
     connect(speaker_, &Speaker::done, this, [this](const talk::Facts &f) { asked_.remove(f.name + '/' + f.moment); });
@@ -82,17 +82,21 @@ void Voice::seated() {
     ready_.remove(name + "/nearly");
     ready_.remove(name + "/done");
     const auto greet = ready_.constFind(name + "/greet");
-    if (greet != ready_.constEnd() && wisher_->offers().contains(greet->wish)) {
+    QStringList offers = wisher_->offers();
+    offers.removeAll(wisher_->before());
+    if (greet != ready_.constEnd() && offers.contains(greet->wish)) {
         if (!wisher_->greeted())
             wisher_->ask(greet->wish);
     } else {
-        fetch(chair_->character(), "greet", wisher_->offers());
+        fetch(chair_->character(), "greet", offers);
     }
     const QVariantMap next = door_->visitor(door_->peek()).value("visitor").toMap();
     ready_.remove(next.value("name").toString() + "/greet");
     Chair other; // only to see what can be asked of that hair
     other.setCharacter(next);
-    fetch(next, "greet", wisher_->offersFor(other));
+    QStringList later = wisher_->offersFor(other);
+    later.removeAll(wisher_->wish());
+    fetch(next, "greet", later);
 }
 
 void Voice::shown() {

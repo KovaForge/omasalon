@@ -149,6 +149,11 @@ private slots:
         QCOMPARE(service.requests[1].path, "/v1/t2a_v2");
         QCOMPARE(service.requests[1].body, talk::speechRequest("Can you help me, please?", "English_PlayfulGirl"));
 
+        for (const auto &r : std::as_const(service.requests)) { // the stand-in has left a cookie by the second one
+            QCOMPARE(r.language, "en");
+            QCOMPARE(r.cookie, "");
+        }
+
         QVERIFY(fetch(greet, "brush")); // the same words again: the sound is not paid for twice
         QCOMPARE(service.count("/v1/t2a_v2"), 1);
         QCOMPARE(ready.size(), 2);
@@ -192,6 +197,16 @@ private slots:
         speaker.fetch(juno("greet", {"brush"}), "English_PlayfulGirl", "brush");
         QVERIFY(done.wait(10000));
         QCOMPARE(other.requests.size(), 0);
+    }
+    void withoutANetworkTheDaysSentencesAreNotUsedUp() {
+        QTemporaryDir dir;
+        Speaker speaker(dir.path(), Speaker::service("http://127.0.0.1:1")); // nobody listens there
+        QSignalSpy done(&speaker, &Speaker::done), stands(&speaker, &Speaker::stands);
+        speaker.saveKey(FakeKey);
+        speaker.fetch(juno("greet", {"brush"}), "English_PlayfulGirl", "brush");
+        QVERIFY(done.size() || done.wait(10000));
+        QCOMPARE(stands.last()[1].toInt(), 0);
+        QCOMPARE(talk::Ledger(dir.path() + "/spoken.json").used(QDate::currentDate()), 0);
     }
     void theDaysSentencesRunOutAndComeBack() {
         QTemporaryDir dir;

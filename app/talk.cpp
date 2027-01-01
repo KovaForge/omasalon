@@ -219,6 +219,13 @@ bool Ledger::take(const QDate &today) {
     return true;
 }
 
+void Ledger::giveBack(const QDate &today) {
+    if (day_ != today || used_ == 0)
+        return;
+    used_--;
+    save();
+}
+
 QString Shelf::file(const QString &visitor, const QString &moment, const Line &line) const {
     const QByteArray name = QCryptographicHash::hash((line.wish + '\n' + line.text).toUtf8(), QCryptographicHash::Sha256).toHex().left(24);
     return folder_ + "/" + visitor + "/" + moment + "/" + name;

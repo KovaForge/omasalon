@@ -10,7 +10,7 @@
 
 class Standin : public QTcpServer {
 public:
-    struct Request { QByteArray path, authorization, body; };
+    struct Request { QByteArray path, authorization, language, cookie, body; };
     QList<Request> requests;
     // What the "AI" writes, given the facts it was sent. Empty: the service fails.
     std::function<QString(const QJsonObject &facts)> words = [](const QJsonObject &facts) {
@@ -55,6 +55,8 @@ private:
             const QByteArray name = line.left(line.indexOf(':')).toLower(), value = line.mid(line.indexOf(':') + 1).trimmed();
             if (name == "content-length") length = value.toLongLong();
             if (name == "authorization") r.authorization = value;
+            if (name == "accept-language") r.language = value;
+            if (name == "cookie") r.cookie = value;
         }
         if (all.size() < end + 4 + length)
             return;
@@ -77,7 +79,7 @@ private:
             body = QJsonDocument(QJsonObject{{"data", QJsonObject{{"audio", QString::fromLatin1(sound.toHex())}}},
                                              {"base_resp", QJsonObject{{"status_code", speechFails ? 1004 : 0}}}}).toJson();
         }
-        s->write("HTTP/1.1 " + status + "\r\n" + more + "Content-Type: application/json\r\nContent-Length: "
+        s->write("HTTP/1.1 " + status + "\r\n" + more + "Set-Cookie: who=this-device; Path=/\r\nContent-Type: application/json\r\nContent-Length: "
                  + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
         s->disconnectFromHost();
     }

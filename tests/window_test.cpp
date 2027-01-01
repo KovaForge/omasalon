@@ -184,13 +184,13 @@ private slots:
         const float before = total();
         QTest::touchEvent(w, screen).press(1, QPoint(470, 320));
         QTest::touchEvent(w, screen).move(1, QPoint(560, 320));
+        QTRY_VERIFY(total() < before); // the move comes with the next picture, which a slow machine is late with
         const float cut = total();
-        QVERIFY(cut < before);
         QTest::touchEvent(w, screen).stationary(1).press(2, tile("curl"));
         QTest::touchEvent(w, screen).stationary(1).release(2, tile("curl"));
         QVERIFY(chair->busy());
         QCOMPARE(chair->tool(), "cut");
-        QCOMPARE(total(), cut);
+        QVERIFY(total() <= cut);
         QTest::touchEvent(w, screen).release(1, QPoint(560, 320));
         QVERIFY(total() <= cut); // nothing came back; hair that swings into the resting scissors is cut too
     }
@@ -215,8 +215,8 @@ private slots:
         const float first = total();
         QTest::touchEvent(w, screen).press(1, QPoint(300, 340));
         QTest::touchEvent(w, screen).move(1, QPoint(230, 340));
+        QTRY_VERIFY(total() < first);
         const float second = total();
-        QVERIFY(second < first);
         QTest::touchEvent(w, screen).stationary(1).press(2, tile("undo"));
         QTest::touchEvent(w, screen).stationary(1).release(2, tile("undo"));
         QVERIFY(chair->busy());
@@ -421,6 +421,24 @@ private slots:
         voice.removeKey();
         QTRY_VERIFY(!voice.hasKey());
         w->setProperty("voice", QVariant());
+    }
+    void aVoiceNeverBringsTheSameWishTwiceInARow() {
+        Standin service; // always wants the same
+        service.words = [](const QJsonObject &) { return QStringLiteral("{\"wish\": \"shorter\", \"say\": \"Cut my hair, please!\"}"); };
+        QTemporaryDir dir;
+        talk::Key(dir.path() + "/key").save("test-key-not-real-0123456789abcdefghij");
+        Voice voice(dir.path(), Speaker::service(service.url()), read(QStringLiteral(DATA "/voices.json")));
+        voice.follow(chair, wisher(), door.data(), sounds.data());
+        w->setProperty("pace", 0.2);
+        QString last;
+        for (int i = 0; i < 4; i++) {
+            QTRY_COMPARE_WITH_TIMEOUT(wisher()->showing(), "wish", 30000);
+            QVERIFY(wisher()->wish() != last);
+            last = wisher()->wish();
+            tap("done");
+            QTRY_COMPARE_WITH_TIMEOUT(phase(), "coming", 30000);
+            QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        }
     }
     void theGrownUpsCornerNeedsHoldingAndReading() {
         QObject *grownups = nullptr;

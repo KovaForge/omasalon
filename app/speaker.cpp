@@ -20,7 +20,7 @@ QUrl Speaker::service(const QString &wanted) {
     return QUrl("https://api.minimax.io");
 }
 
-void Speaker::post(const QString &path, const QByteArray &body, std::function<void(const QByteArray &)> then) {
+void Speaker::post(const QString &path, const QByteArray &body, std::function<void(const QByteArray &, bool reached)> then) {
     if (!net_)
         net_ = new QNetworkAccessManager(this);
     QUrl url = service_;
@@ -28,6 +28,10 @@ void Speaker::post(const QString &path, const QByteArray &body, std::function<vo
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     request.setRawHeader("Authorization", "Bearer " + key_.read().toLatin1());
+    // Nothing that tells one device from another: not its language, and no cookie that an answer leaves behind.
+    request.setRawHeader("Accept-Language", "en");
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     request.setTransferTimeout(Patience);
     // The key is not sent on to wherever an answer points.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -42,7 +46,11 @@ void Speaker::post(const QString &path, const QByteArray &body, std::function<vo
         const bool good = reply->error() == QNetworkReply::NoError && status == 200;
         if (!good) // the number only: never what was sent or answered
             qInfo("the voice service did not answer (%d, %d)", int(reply->error()), status);
-        then(good ? reply->readAll() : QByteArray());
+        // Without a network nothing was asked. A timeout is another matter: the service may have had the request.
+        const auto e = reply->error();
+        const bool reached = e != QNetworkReply::HostNotFoundError && e != QNetworkReply::ConnectionRefusedError
+            && e != QNetworkReply::TemporaryNetworkFailureError && e != QNetworkReply::UnknownNetworkError;
+        then(good ? reply->readAll() : QByteArray(), reached);
     });
 }
 
@@ -65,7 +73,12 @@ void Speaker::fetch(const talk::Facts &facts, const QString &voice, const QStrin
         }
         return emit done(facts);
     }
-    post("/v1/chat/completions", talk::chatRequest(facts), [this, facts, voice, fallback](const QByteArray &body) {
+    post("/v1/chat/completions", talk::chatRequest(facts), [this, facts, voice, fallback](const QByteArray &body, bool reached) {
+        if (!reached) {
+            ledger_.giveBack(QDate::currentDate());
+            report();
+            return emit done(facts);
+        }
         auto line = talk::chatAnswer(body, facts);
         if (!line)
             line = talk::Line{fallback, talk::ownSentence(facts.moment, fallback)};
@@ -80,7 +93,7 @@ void Speaker::fetch(const talk::Facts &facts, const QString &voice, const QStrin
 void Speaker::speak(const talk::Facts &facts, const QString &voice, const talk::Line &line) {
     if (key_.read().isEmpty()) // removed meanwhile
         return emit done(facts);
-    post("/v1/t2a_v2", talk::speechRequest(line.text, voice), [this, facts, line](const QByteArray &body) {
+    post("/v1/t2a_v2", talk::speechRequest(line.text, voice), [this, facts, line](const QByteArray &body, bool) {
         talk::Kept kept{line, talk::speechAnswer(body)};
         if (!kept.sound.empty()) {
             shelf_.put(facts.name, facts.moment, kept);

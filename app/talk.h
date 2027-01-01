@@ -71,6 +71,8 @@ public:
     int used(const QDate &today) const { return day_ == today ? used_ : 0; }
     // Counts one more, or says that the day's sentences are used up.
     bool take(const QDate &today);
+    // One that never left this computer does not count.
+    void giveBack(const QDate &today);
 
 private:
     void save() const;

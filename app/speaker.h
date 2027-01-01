@@ -33,7 +33,7 @@ signals:
     void done(const talk::Facts &facts); // the fetch has ended, with or without a sentence
 
 private:
-    void post(const QString &path, const QByteArray &body, std::function<void(const QByteArray &)> then);
+    void post(const QString &path, const QByteArray &body, std::function<void(const QByteArray &, bool reached)> then);
     void speak(const talk::Facts &facts, const QString &voice, const talk::Line &line);
     void give(const talk::Facts &facts, const talk::Kept &kept);
 
