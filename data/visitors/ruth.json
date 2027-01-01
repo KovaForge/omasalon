@@ -5,8 +5,14 @@
   "age": 76,
   "seed": 67,
   "skin": "#a66b42",
-  "face": {"rx": 92, "ry": 112, "freckles": false, "glasses": true, "lines": true},
-  "body": {"width": 1.05},
+  "face": {
+    "rx": 92, "ry": 112, "freckles": false, "glasses": true, "lines": true,
+    "eye_size": 0.85, "eye_spacing": 44, "iris": "#5a6a7a",
+    "brow_colour": "#9a9893", "brow_weight": 4, "brow_arch": 1, "brow_tilt": 0,
+    "nose": 18, "mouth": "small", "mouth_width": 24, "blush": 0.15
+  },
+  "body": {"width": 1.05, "shoulder": 0},
+  "neck": {"width": 30},
   "clothes": {"name": "plum cardigan", "colour": "#7d4f8c"},
   "hair": {"style": "thin", "arriving": "Thin grey hair", "colour": "#c9c6c0", "cap": "#b8a090", "highlight": "#e8e6e1"},
   "voice": null

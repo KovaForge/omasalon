@@ -5,8 +5,14 @@
   "age": 7,
   "seed": 37,
   "skin": "#6b422a",
-  "face": {"rx": 96, "ry": 106, "freckles": false, "glasses": false, "lines": false},
-  "body": {"width": 0.95},
+  "face": {
+    "rx": 96, "ry": 106, "freckles": false, "glasses": false, "lines": false,
+    "eye_size": 1.05, "eye_spacing": 46, "iris": "#1e1410",
+    "brow_colour": "#1a110d", "brow_weight": 6, "brow_arch": 3, "brow_tilt": 0,
+    "nose": 16, "mouth": "open", "mouth_width": 36, "blush": 0.3
+  },
+  "body": {"width": 0.95, "shoulder": -8},
+  "neck": {"width": 32},
   "clothes": {"name": "honey jumper", "colour": "#dc9a30"},
   "hair": {"style": "tight", "arriving": "Tight coils", "colour": "#2b1d17", "cap": "#1a110d", "highlight": "#5a3d2e"},
   "voice": null

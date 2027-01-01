@@ -5,8 +5,14 @@
   "age": 38,
   "seed": 41,
   "skin": "#b97a4e",
-  "face": {"rx": 94, "ry": 114, "freckles": false, "glasses": false, "lines": true},
-  "body": {"width": 1.0},
+  "face": {
+    "rx": 94, "ry": 114, "freckles": false, "glasses": false, "lines": true,
+    "eye_size": 0.85, "eye_spacing": 46, "iris": "#4a2c1a",
+    "brow_colour": "#3a2116", "brow_weight": 4, "brow_arch": 0, "brow_tilt": 0,
+    "nose": 18, "mouth": "small", "mouth_width": 26, "blush": 0.25
+  },
+  "body": {"width": 1.0, "shoulder": 0},
+  "neck": {"width": 34},
   "clothes": {"name": "coral dress", "colour": "#e5705f"},
   "hair": {"style": "curly", "arriving": "Loose curls", "colour": "#6e3b24", "cap": "#4a2716", "highlight": "#a06c48"},
   "voice": null

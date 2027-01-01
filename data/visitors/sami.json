@@ -5,8 +5,14 @@
   "age": 34,
   "seed": 53,
   "skin": "#e2b28a",
-  "face": {"rx": 100, "ry": 116, "freckles": false, "glasses": false, "lines": true},
-  "body": {"width": 1.25},
+  "face": {
+    "rx": 100, "ry": 116, "freckles": false, "glasses": false, "lines": true,
+    "eye_size": 0.8, "eye_spacing": 48, "iris": "#2b2d42",
+    "brow_colour": "#1f2133", "brow_weight": 8, "brow_arch": -2, "brow_tilt": -2,
+    "nose": 20, "mouth": "closed", "mouth_width": 30, "blush": 0.15
+  },
+  "body": {"width": 1.25, "shoulder": 0},
+  "neck": {"width": 40},
   "clothes": {"name": "sky shirt", "colour": "#4f9fd6"},
   "hair": {"style": "crop", "arriving": "Short crop", "colour": "#2b2d42", "cap": "#1f2133", "highlight": "#4a4e68"},
   "voice": null
