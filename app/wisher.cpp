@@ -29,6 +29,8 @@ void Wisher::setChair(Chair *chair) {
             if (chair_->busy()) { // the visitor waits while a tool is in use
                 pause_.stop();
                 hide();
+            } else if (awake_ && greeted_ && !told_) { // also after a touch that the system took away
+                pause_.start(paced(Pause));
             }
         });
     }
@@ -137,7 +139,8 @@ void Wisher::greet() {
         const QStringList &from = tools.isEmpty() || (!colours.isEmpty() && dice->bounded(2)) ? colours : tools;
         ask(from.at(dice->bounded(int(from.size()))));
     }
-    show("wish", Long);
+    if (!chair_->busy()) // a child who is at work already sees it in the first pause
+        show("wish", Long);
 }
 
 int Wisher::judge() {

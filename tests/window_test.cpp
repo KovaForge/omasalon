@@ -361,6 +361,20 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
         QTRY_VERIFY_WITH_TIMEOUT(!wisher()->wish().isEmpty() && wisher()->wish() != "brush+#efcf6a", 30000);
     }
+    void aWishWaitsForATool() {
+        w->setProperty("pace", 0.1);
+        chair->setProperty("tool", "brush");
+        chair->press(QPointF(0, -120)); // at work before the visitor has said anything
+        QTRY_VERIFY_WITH_TIMEOUT(!wisher()->wish().isEmpty(), 30000);
+        QCOMPARE(wisher()->showing(), "");
+        QVERIFY(wisher()->ask("curly"));
+        chair->release(false);
+        QTRY_COMPARE_WITH_TIMEOUT(wisher()->showing(), "wish", 30000); // in the first pause
+        chair->press(QPointF(0, -120));
+        QCOMPARE(wisher()->showing(), "");
+        chair->release(true); // the system took the touch away: the pause counts from here all the same
+        QTRY_COMPARE_WITH_TIMEOUT(wisher()->showing(), "wish", 30000);
+    }
     void everyVisitorHasWishesThatMakeSense() {
         QCOMPARE(wisher()->ask("a pony"), false);
         QCOMPARE(wisher()->ask("brush+curly+shorter"), false);
