@@ -459,3 +459,22 @@ test "the potion reaches short hair that came to rest behind the face" {
         for i in 0..300u64 { assert s.look.length[i] == s.first.length[i] }
     }
 }
+
+test "drawn hair comes off as short tufts" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    for k in 0u64..3u64 { locks[0].p[6 + k].y = 300.0f32 }
+    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, -230.0f32, 20.0f32, -170.0f32, 20.0f32, 9.0f32, 1.0f32, 0) == salon.OK
+    assert salon.end(mut s) == salon.OK
+    let n: u64 = 0
+    for i in 0..192u64 {
+        if s.piece[i].state == salon.NONE { continue }
+        let dx: f32 = s.piece[i].shape[7].x - s.piece[i].shape[0].x
+        let dy: f32 = s.piece[i].shape[7].y - s.piece[i].shape[0].y
+        assert (dx * dx + dy * dy).sqrt() < 40.0f32
+        n += 1
+    }
+    assert n > 6
+}

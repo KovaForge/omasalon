@@ -33,7 +33,7 @@ The game is two programs in one. They can be built and tested apart, as long as 
 |---|---|
 | `salon_limits(out)` | Sizes. The window compares them once at the start and refuses a core that does not fit |
 | `salon_setup(s, character)` | A new character and the hairstyle it arrives with, both from its data file: size of the head, lengths, curl, colour, and the shape (`parting`, `sideOut`, `backOut`, `sideBend`, `backBend`, `fringeBend`). Clears undo |
-| `salon_setup_locks(s, character, locks, n)` | Starts a character whose hair is drawn as locks. A lock is nine points (roots, middle, ends), a number of strands, their width, round or straight ends, and a curl. The layer behind the head is laid first. Drawn strands are one flat colour |
+| `salon_setup_locks(s, character, locks, n)` | Starts a character whose hair is drawn as locks. A lock is nine points (roots, middle, ends), a number of strands, their width, round or straight ends, and a curl. The layer behind the head is laid first. Drawn strands are one flat colour, blended towards the next strand's so that a dyed lock has no steps |
 | `salon_step(s, x, y, radius, dx, dy)` | One step. The tool pushes the hair by (dx, dy). Radius 0 is no tool. When `s.moving` is 0 afterwards, neither a step nor a picture is needed |
 | `salon_begin(s)` | The finger went down. Everything until the end is one undo step |
 | `salon_apply(s, tool, x0, y0, x1, y1, radius, amount, value)` | The tool moved from one point to another |
@@ -47,7 +47,7 @@ The game is two programs in one. They can be built and tested apart, as long as 
 
 | Tool | Number | `amount` | `value` | State |
 |---|---|---|---|---|
-| Cut | 1 | ignored | ignored | Shortens every strand it crosses. The rest falls as a lock |
+| Cut | 1 | ignored | ignored | Shortens every strand it crosses. The rest falls as a lock, drawn hair as up to three short tufts |
 | Colour | 2 | 0 to 1, how strongly | the colour | Soft edge; repeated calls arrive at exactly that colour |
 | Curl | 3 | above 0 curls, below 0 straightens | ignored | Soft edge, between 0 and 1 |
 | Grow back | 4 | 0 to 1, how fast | ignored | Up to the length the character arrived with |
