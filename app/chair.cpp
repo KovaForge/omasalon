@@ -275,8 +275,12 @@ void Chair::itemChange(ItemChange change, const ItemChangeData &data) {
 void Chair::wake() {
     if (!window())
         return;
-    if (!clock_.isValid())
+    // Starting from rest, one step is due at once: a picture can follow within a few milliseconds, and without a
+    // step nothing would move, so the clock would stop again with the step never taken.
+    if (!clock_.isValid()) {
         clock_.start();
+        late_ = Step;
+    }
     window()->update();
 }
 
