@@ -121,3 +121,9 @@ if(BUILD_TESTING)
     message(WARNING "no xvfb-run: the tests window_landscape, window_portrait and faces are left out")
   endif()
 endif()
+
+# The speech helper (ear/), only where sherpa-onnx is at hand.
+set(SALON_SHERPA_DIR "" CACHE PATH "Unpacked sherpa-onnx shared release, to build omasalon-ear")
+if(SALON_SHERPA_DIR)
+  add_subdirectory(ear)
+endif()
