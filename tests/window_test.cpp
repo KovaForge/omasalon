@@ -25,6 +25,17 @@ class WindowTest : public QObject {
         QTest::touchEvent(w, screen).press(1, tile(what));
         QTest::touchEvent(w, screen).release(1, tile(what));
     }
+    // The Done tile as it is on the screen.
+    bool doneShown() const {
+        QList<QQuickItem *> todo{w->contentItem()};
+        while (!todo.isEmpty()) {
+            QQuickItem *item = todo.takeLast();
+            if (item->property("modelData").toMap().value("do") == "done")
+                return item->isVisible();
+            todo += item->childItems();
+        }
+        return false;
+    }
     int lying() const {
         int n = 0;
         for (const salon_Piece &p : chair->core().state().piece) n += p.state != 0;
@@ -196,13 +207,17 @@ private slots:
         lift(QPoint(600, 320));
         QVERIFY(chair->canUndo());
         QVERIFY(lying() > 0);
+        QVERIFY(doneShown());
         tap("done");
         QTRY_COMPARE(phase(), "goodbye");
+        QVERIFY(!doneShown());
         QTRY_COMPARE_WITH_TIMEOUT(phase(), "coming", 30000);
+        QVERIFY(!doneShown());
         QCOMPARE(name(), "nell"); // juno was here
         QVERIFY(heard().contains("bell"));
         QTRY_VERIFY(heard().contains("step"));
         QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        QVERIFY(doneShown());
         QVERIFY(!chair->canUndo());
         QCOMPARE(lying(), 0);
         stroke("cut", QPoint(200, 130), QPoint(590, 130)); // and the chair works as before, here on two puffs

@@ -152,6 +152,8 @@ Window {
                 Station {
                     look: window.look
                     folder: window.lookFolder
+                    // Gone from the tap until the next one sits: faded, it would float over whoever walks in.
+                    visible: modelData.do !== "done" || window.phase === "here"
                     usable: modelData.do !== "undo" || chair.canUndo || window.phase === "goodbye"
                     aside: window.phase !== "here" && modelData.do !== "sound" && !(modelData.do === "undo" && window.phase === "goodbye")
                     icon: (modelData.do === "sound" && window.sounds && window.sounds.muted ? modelData.off : modelData.icon) ?? ""
