@@ -1,6 +1,6 @@
 # OmaSalon looks: two directions for step 1
 
-Recommendation: **look A, Workshop warmth** (`data/looks/workshop`). Cheaper option: **look B, Paper and pebble** (`data/looks/paper`). Mike chooses. The app loads whichever look folder is named, so switching needs no code change.
+Recommendation: **look A, Workshop warmth** (`data/looks/workshop`). Cheaper option: **look B, Paper and pebble** (`data/looks/paper`). The owner chooses. The app loads whichever look folder is named, so switching needs no code change.
 
 ## Recommendation: look A
 
@@ -30,7 +30,7 @@ All stations are at least 64 pt, and the tools and undo button are 120 pt. Every
 ## Look B: what differs from the earlier still
 
 - The earlier still drew its own character. It is replaced by `data/characters/first`, as in look A.
-- The window moved from the top right to the top left. The twelve colours need the top-right grid that look A uses, so the window has to move. This is a placement choice for Mike to confirm.
+- The window moved from the top right to the top left. The twelve colours need the top-right grid that look A uses, so the window has to move. This is a placement choice for the owner to confirm.
 - The earlier note listed thirteen hair colours. The spec says at least twelve, so both looks use the twelve from look A.
 - The floor starts at 650 pt, as in look A. The earlier still had it at 600 pt.
 
