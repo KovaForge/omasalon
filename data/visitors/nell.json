@@ -1,0 +1,13 @@
+{
+  "id": "nell",
+  "order": 1,
+  "name": "Nell",
+  "age": 8,
+  "seed": 11,
+  "skin": "#f1cfb0",
+  "face": {"rx": 86, "ry": 100, "freckles": true, "glasses": false, "lines": false},
+  "body": {"width": 0.8},
+  "clothes": {"name": "moss jumper", "colour": "#6e8f4a"},
+  "hair": {"style": "straight", "arriving": "Long and straight", "colour": "#8c5a3c", "cap": "#6b4226", "highlight": "#b07a4c"},
+  "voice": null
+}

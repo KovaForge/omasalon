@@ -1,0 +1,13 @@
+{
+  "id": "juno",
+  "order": 2,
+  "name": "Juno",
+  "age": 10,
+  "seed": 23,
+  "skin": "#d9a070",
+  "face": {"rx": 88, "ry": 108, "freckles": true, "glasses": false, "lines": false},
+  "body": {"width": 0.9},
+  "clothes": {"name": "teal dungarees", "colour": "#2f8f86"},
+  "hair": {"style": "bob", "arriving": "Bob with a fringe", "colour": "#7a4228", "cap": "#5c2f1a", "highlight": "#a8663c"},
+  "voice": null
+}

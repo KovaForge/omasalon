@@ -1,0 +1,13 @@
+{
+  "id": "sami",
+  "order": 5,
+  "name": "Sami",
+  "age": 34,
+  "seed": 53,
+  "skin": "#e2b28a",
+  "face": {"rx": 100, "ry": 116, "freckles": false, "glasses": false, "lines": true},
+  "body": {"width": 1.25},
+  "clothes": {"name": "sky shirt", "colour": "#4f9fd6"},
+  "hair": {"style": "crop", "arriving": "Short crop", "colour": "#2b2d42", "cap": "#1f2133", "highlight": "#4a4e68"},
+  "voice": null
+}

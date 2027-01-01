@@ -1,0 +1,13 @@
+{
+  "id": "ruth",
+  "order": 6,
+  "name": "Ruth",
+  "age": 76,
+  "seed": 67,
+  "skin": "#a66b42",
+  "face": {"rx": 92, "ry": 112, "freckles": false, "glasses": true, "lines": true},
+  "body": {"width": 1.05},
+  "clothes": {"name": "plum cardigan", "colour": "#7d4f8c"},
+  "hair": {"style": "thin", "arriving": "Thin grey hair", "colour": "#c9c6c0", "cap": "#b8a090", "highlight": "#e8e6e1"},
+  "voice": null
+}

@@ -1,0 +1,13 @@
+{
+  "id": "kofi",
+  "order": 3,
+  "name": "Kofi",
+  "age": 7,
+  "seed": 37,
+  "skin": "#6b422a",
+  "face": {"rx": 96, "ry": 106, "freckles": false, "glasses": false, "lines": false},
+  "body": {"width": 0.95},
+  "clothes": {"name": "honey jumper", "colour": "#dc9a30"},
+  "hair": {"style": "tight", "arriving": "Tight coils", "colour": "#2b1d17", "cap": "#1a110d", "highlight": "#5a3d2e"},
+  "voice": null
+}
