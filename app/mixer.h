@@ -20,6 +20,8 @@ public:
     void loop(const std::string &name, float gain = 1);  // goes on until stop(); again only sets the loudness
     void stop(const std::string &name);                  // fades a loop out
     void stopAll();
+    // A spoken sentence, 48 kHz mono. It takes the place of the one before: never two voices at once.
+    void say(std::vector<int16_t> sentence);
     void setMuted(bool muted);
 
     void render(int16_t *out, size_t frames);
@@ -40,6 +42,7 @@ private:
     };
     std::map<std::string, std::vector<std::vector<int16_t>>> sounds_; // not changed after load()
     std::map<std::string, size_t> last_;
+    std::vector<int16_t> sentence_; // what say() was given, while it is heard
     std::vector<Voice> voices_;
     mutable std::mutex lock_;
     uint32_t dice_ = 2463534242u;

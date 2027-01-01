@@ -19,8 +19,11 @@ public:
 
     QString who() const { return who_; }
     // The visitor's description with the hair in it, and the folder of the drawings.
-    Q_INVOKABLE QVariantMap visitor() const {
-        const QString folder = data_.absoluteFilePath("visitors/" + who_);
+    Q_INVOKABLE QVariantMap visitor() const { return visitor(who_); }
+    // Who comes after the one in the chair, so that their words can be fetched ahead.
+    QString peek() const { return visitorOrder().at((visitorOrder().indexOf(who_) + 1) % visitorOrder().size()); }
+    QVariantMap visitor(const QString &who) const {
+        const QString folder = data_.absoluteFilePath("visitors/" + who);
         QVariantMap person = read(folder + ".json");
         person["hair"] = read(folder + "/hair.json");
         return {{"visitor", person}, {"folder", QUrl::fromLocalFile(folder)}};

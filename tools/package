@@ -2,7 +2,7 @@
 # Builds the package from a pushed commit, never from the working folder.
 # Usage: tools/package x86_64|aarch64 [COMMIT] [OUT_DIR]
 # aarch64 runs in a container: set BUILDER to an Arch Linux ARM image with base-devel, cmake, ninja,
-# qt6-base, qt6-declarative and qt6-svg. The core is cross-built here, because that takes seconds.
+# qt6-base, qt6-declarative, qt6-svg, libpipewire and zxing-cpp. The core is cross-built here, because that takes seconds.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 arch=${1:?x86_64 or aarch64}

@@ -1,6 +1,11 @@
 {
   "name": "Nell",
   "age": 8,
+  "voice": {
+    "sex": "female",
+    "age": "child",
+    "id": "English_LovelyGirl"
+  },
   "skin": "#f6d3b8",
   "hairColour": "#c9642f",
   "hairstyle": "puffs",

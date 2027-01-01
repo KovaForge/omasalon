@@ -24,6 +24,11 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 
 **To prove first:** a Blood library built with an explicit CPU setting runs on the iPad and is fast enough for the hair. If it does not, the core is C++ behind the same interface, and work goes on without another decision.
 
+## Voices (0.0.7), 1 January 2027
+
+- The key comes in as a QR code, read with zxing-cpp through plain V4L2, as the camera app of Omarchy A does it. Not tried with a camera yet.
+- The text is asked through MiniMax's OpenAI-style address, which documents `thinking`. The request and answer forms are from MiniMax's public API pages. No live call was made from the code.
+
 ## Hardware facts, checked on 1 January 2027
 - The chip is ARMv8.0 without LSE atomics or dot product. Blood's default for Linux arm64 is ARMv8.2 with both, so default builds will not run here. `BLOOD_CPU` changes that.
 - labwc turns off mouse emulation for touch, so a window that does not listen for touch gets no finger input at all.

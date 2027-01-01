@@ -12,6 +12,7 @@ Window {
     property var door: null            // gives the next visitor; without it, Done does nothing
     property real pace: 1              // of the goodbye, the arrival and the wishes: the tests are in a hurry
     property alias wisher: wisher
+    property var voice: null          // the visitors' own words; without it, there is no grown-ups' corner
 
     // A visit: "here" in the chair, then "goodbye" after Done, then "coming" for the next one.
     property string phase: "here"
@@ -95,6 +96,7 @@ Window {
 
     Item {
         id: stage
+        enabled: !grownups.open
         width: window.layout.width
         height: window.layout.height
         scale: window.fit
@@ -117,7 +119,7 @@ Window {
             zoom: window.layout.zoom
             character: window.visitor
             floor: (window.layout.hairAt - origin.y) / window.layout.zoom
-            seated: window.phase === "here" && window.gone === 0
+            seated: window.phase === "here" && window.gone === 0 && !grownups.open
         }
 
         Loader {
@@ -248,5 +250,15 @@ Window {
                 }
             }
         }
+    }
+
+    Grownups {
+        id: grownups
+        anchors.fill: parent
+        voice: window.voice
+        look: window.look
+        spot: window.layout.grownups
+        fit: window.fit
+        corner: Qt.point(stage.x, stage.y)
     }
 }

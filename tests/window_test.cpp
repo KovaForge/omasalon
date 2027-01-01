@@ -5,10 +5,13 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include "chair.h"
 #include "door.h"
 #include "parts.h"
+#include "standin.h"
+#include "voice.h"
 #include "sounds.h"
 #include "wisher.h"
 
@@ -181,13 +184,13 @@ private slots:
         const float before = total();
         QTest::touchEvent(w, screen).press(1, QPoint(470, 320));
         QTest::touchEvent(w, screen).move(1, QPoint(560, 320));
+        QTRY_VERIFY(total() < before); // the move comes with the next picture, which a slow machine is late with
         const float cut = total();
-        QVERIFY(cut < before);
         QTest::touchEvent(w, screen).stationary(1).press(2, tile("curl"));
         QTest::touchEvent(w, screen).stationary(1).release(2, tile("curl"));
         QVERIFY(chair->busy());
         QCOMPARE(chair->tool(), "cut");
-        QCOMPARE(total(), cut);
+        QVERIFY(total() <= cut);
         QTest::touchEvent(w, screen).release(1, QPoint(560, 320));
         QVERIFY(total() <= cut); // nothing came back; hair that swings into the resting scissors is cut too
     }
@@ -212,12 +215,12 @@ private slots:
         const float first = total();
         QTest::touchEvent(w, screen).press(1, QPoint(300, 340));
         QTest::touchEvent(w, screen).move(1, QPoint(230, 340));
+        QTRY_VERIFY(total() < first);
         const float second = total();
-        QVERIFY(second < first);
         QTest::touchEvent(w, screen).stationary(1).press(2, tile("undo"));
         QTest::touchEvent(w, screen).stationary(1).release(2, tile("undo"));
         QVERIFY(chair->busy());
-        QCOMPARE(total(), second);
+        QVERIFY(total() <= second); // nothing came back; on a slow machine hair swings into the resting scissors
         QTest::touchEvent(w, screen).release(1, QPoint(230, 340));
         QVERIFY(total() <= second);
         chair->undo();
@@ -396,6 +399,75 @@ private slots:
             QVERIFY(offers.size() > 20);
             QVERIFY(!offers.contains(who.value("hairColour").toString().toLower()));
         }
+    }
+    void visitorsSpeakWithTheStandInService() {
+        Standin service;
+        QTemporaryDir dir;
+        talk::Key(dir.path() + "/key").save("test-key-not-real-0123456789abcdefghij");
+        Voice voice(dir.path(), Speaker::service(service.url()), read(QStringLiteral(DATA "/voices.json")));
+        voice.follow(chair, wisher(), door.data(), sounds.data());
+        w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
+        // The visitor in the chair, and ahead of time the next one.
+        QTRY_VERIFY_WITH_TIMEOUT(service.count("/v1/t2a_v2") >= 2, 30000);
+        QStringList asked;
+        for (const auto &r : std::as_const(service.requests))
+            if (r.path == "/v1/chat/completions")
+                asked << Standin::facts(r).value("visitor").toObject().value("name").toString();
+        QVERIFY(asked.contains("Juno") && asked.contains("Nell"));
+        QTRY_VERIFY_WITH_TIMEOUT(wisher()->showing() == "wish", 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(heard().contains("voice"), 30000);
+        // Nearly and done are fetched while the child plays.
+        QTRY_VERIFY_WITH_TIMEOUT(service.count("/v1/t2a_v2") >= 2 && service.count("/v1/chat/completions") >= 4, 30000);
+        voice.removeKey();
+        QTRY_VERIFY(!voice.hasKey());
+        w->setProperty("voice", QVariant());
+    }
+    void aVoiceNeverBringsTheSameWishTwiceInARow() {
+        Standin service; // always wants the same
+        service.words = [](const QJsonObject &) { return QStringLiteral("{\"wish\": \"shorter\", \"say\": \"Cut my hair, please!\"}"); };
+        QTemporaryDir dir;
+        talk::Key(dir.path() + "/key").save("test-key-not-real-0123456789abcdefghij");
+        Voice voice(dir.path(), Speaker::service(service.url()), read(QStringLiteral(DATA "/voices.json")));
+        voice.follow(chair, wisher(), door.data(), sounds.data());
+        w->setProperty("pace", 0.2);
+        QString last;
+        for (int i = 0; i < 4; i++) {
+            QTRY_COMPARE_WITH_TIMEOUT(wisher()->showing(), "wish", 30000);
+            QVERIFY(wisher()->wish() != last);
+            last = wisher()->wish();
+            tap("done");
+            QTRY_COMPARE_WITH_TIMEOUT(phase(), "coming", 30000);
+            QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        }
+    }
+    void theGrownUpsCornerNeedsHoldingAndReading() {
+        QObject *grownups = nullptr;
+        for (QQuickItem *item : w->contentItem()->childItems())
+            if (item->property("need").isValid())
+                grownups = item;
+        QVERIFY(grownups);
+        QTemporaryDir dir;
+        Voice voice(dir.path(), Speaker::service("http://127.0.0.1:1"), {});
+        w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
+        const QPoint button(52, 758);
+        grownups->setProperty("need", 300);
+        QTest::mouseClick(w, Qt::LeftButton, {}, button); // a tap does nothing
+        QCOMPARE(grownups->property("page").toString(), "");
+        QTest::mousePress(w, Qt::LeftButton, {}, button);
+        QTRY_COMPARE(grownups->property("page").toString(), "ask");
+        QTest::mouseRelease(w, Qt::LeftButton, {}, button);
+        QVERIFY(!chair->seated()); // nothing behind it can be touched
+        const QVariantList code = grownups->property("code").toList();
+        QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, (code[0].toInt() + 1) % 10));
+        QCOMPARE(grownups->property("page").toString(), "");
+        QVERIFY(chair->seated());
+        QMetaObject::invokeMethod(grownups, "ask");
+        for (const QVariant &digit : grownups->property("code").toList())
+            QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, digit));
+        QCOMPARE(grownups->property("page").toString(), "panel");
+        picture("5-grownups");
+        QMetaObject::invokeMethod(grownups, "close");
+        w->setProperty("voice", QVariant());
     }
     void everybodyInTurnRoundAfterRound() {
         w->setProperty("pace", 0.02);

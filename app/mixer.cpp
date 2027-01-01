@@ -73,6 +73,15 @@ void Mixer::play(const std::string &name, float gain) {
     voices_.push_back({&found->second[v], name, v, 0, gain, gain, 1, false, std::chrono::steady_clock::now()});
 }
 
+void Mixer::say(std::vector<int16_t> sentence) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    std::erase_if(voices_, [](const Voice &v) { return v.name == "voice"; });
+    sentence_ = std::move(sentence);
+    if (muted_ || sentence_.empty())
+        return;
+    voices_.push_back({&sentence_, "voice", 0, 0, 1, 1, 1, false, std::chrono::steady_clock::now()});
+}
+
 void Mixer::loop(const std::string &name, float gain) {
     const std::lock_guard<std::mutex> hold(lock_);
     const auto found = sounds_.find(name);
