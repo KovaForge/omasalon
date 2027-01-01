@@ -626,6 +626,37 @@ private slots:
         QMetaObject::invokeMethod(grownups, "close");
         w->setProperty("voice", QVariant());
     }
+    void theCogSaysToHoldAndAWobblingFingerOpensIt() {
+        QQuickItem *grownups = nullptr;
+        for (QQuickItem *item : w->contentItem()->childItems())
+            if (item->property("need").isValid())
+                grownups = item;
+        QVERIFY(grownups);
+        QTemporaryDir dir;
+        Voice voice(dir.path(), Speaker::service("http://127.0.0.1:1"), {});
+        w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
+        auto *hint = grownups->findChild<QQuickItem *>("grownups-hint");
+        QVERIFY(hint);
+        QVERIFY(!hint->isVisible());
+        const QPoint button(52, 758);
+        grownups->setProperty("need", 1000);
+        QTest::touchEvent(w, screen).press(1, button); // a short press only says what to do
+        QTest::touchEvent(w, screen).release(1, button);
+        QVERIFY(hint->isVisible());
+        QCOMPARE(grownups->property("page").toString(), "");
+        QCOMPARE(grownups->property("progress").toDouble(), 0);
+        QTRY_VERIFY(!hint->isVisible());
+        QTest::touchEvent(w, screen).press(1, button);
+        for (int i = 0; i < 100 && grownups->property("page").toString().isEmpty(); i++) {
+            QTest::touchEvent(w, screen).move(1, button + QPoint(i % 2 ? 14 : -14, i % 3 * 9 - 9));
+            QTest::qWait(30);
+        }
+        QCOMPARE(grownups->property("page").toString(), "ask");
+        QTest::touchEvent(w, screen).release(1, button);
+        QVERIFY(!chair->canUndo()); // and nothing of it reached the hair
+        QMetaObject::invokeMethod(grownups, "close");
+        w->setProperty("voice", QVariant());
+    }
     void everybodyInTurnRoundAfterRound() {
         w->setProperty("pace", 0.02);
         const QStringList turns{"juno", "nell", "sami", "ada", "ruth", "kofi"};

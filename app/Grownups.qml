@@ -37,7 +37,19 @@ Item {
     }
     Timer { running: camera.scanning; interval: 60000; onTriggered: camera.scanning = false }
 
+    // A short press says what is wanted, and a ring fills round the button for as long as it is held.
+    property real progress: 0 // of the holding, 0 to 1
+    NumberAnimation { id: filling; target: area; property: "progress"; from: 0; to: 1; duration: area.need }
+    Timer { id: held; interval: area.need; onTriggered: { area.release(); hint.stop(); area.ask() } }
+    Timer { id: hint; interval: 2000 }
+    function release() {
+        held.stop()
+        filling.stop()
+        progress = 0
+    }
+
     Rectangle {
+        id: cog
         objectName: "grownups-button"
         visible: area.voice !== null && !area.open
         x: area.corner.x + area.spot[0] * area.fit
@@ -50,16 +62,55 @@ Item {
         border.color: area.look.lid
         opacity: hold.pressed ? 1 : 0.6
         scale: hold.pressed ? 1.25 : 1
-        Behavior on scale { NumberAnimation { duration: area.need } }
+        Behavior on scale { NumberAnimation { duration: 150 } }
         Text { anchors.centerIn: parent; text: "\u2699"; font.pixelSize: parent.width * 0.6; color: area.look.lid }
+        Canvas { // the ring
+            anchors.fill: parent
+            anchors.margins: -parent.width * 0.14
+            visible: area.progress > 0
+            readonly property real done: area.progress
+            onDoneChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d")
+                c.reset()
+                c.lineWidth = width * 0.09
+                c.strokeStyle = area.look.chosen
+                c.arc(width / 2, height / 2, (width - c.lineWidth) / 2, -Math.PI / 2, -Math.PI / 2 + done * 2 * Math.PI)
+                c.stroke()
+            }
+        }
         MouseArea {
             id: hold
             anchors.fill: parent
-            onPressed: held.restart()
-            onReleased: held.stop()
-            onCanceled: held.stop()
+            preventStealing: true // a finger that wobbles goes on holding
+            onPressed: {
+                held.restart()
+                filling.restart()
+                hint.restart()
+            }
+            onReleased: area.release()
+            onCanceled: area.release()
         }
-        Timer { id: held; interval: area.need; onTriggered: area.ask() }
+    }
+    Rectangle {
+        objectName: "grownups-hint"
+        visible: cog.visible && (hold.pressed || hint.running)
+        // Beside the button, on the side that has room.
+        x: cog.x < area.width / 2 ? cog.x + cog.width * 1.3 : cog.x - width - cog.width * 0.3
+        anchors.verticalCenter: cog.verticalCenter
+        width: says.implicitWidth + 28
+        height: says.implicitHeight + 16
+        radius: 14
+        color: area.look.tile
+        border.width: 3
+        border.color: area.look.lid
+        Text {
+            id: says
+            anchors.centerIn: parent
+            text: "Hold for " + Math.round(area.need / 1000) + " seconds"
+            font.pixelSize: Math.max(18, 22 * area.fit)
+            color: "#2a1d14"
+        }
     }
 
     component Button: Rectangle {
