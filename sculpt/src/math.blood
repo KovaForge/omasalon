@@ -1,0 +1,33 @@
+/// Points and the few things done with them.
+namespace sculpt
+
+@derive(Copy)
+pub struct V3 { pub x: f32, pub y: f32, pub z: f32 }
+
+pub const PI: f32 = 3.14159265f32
+
+pub fn v(x: f32, y: f32, z: f32) -> V3 { V3 { x, y, z } }
+pub fn add(a: V3, b: V3) -> V3 { V3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+pub fn sub(a: V3, b: V3) -> V3 { V3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+pub fn scale(a: V3, s: f32) -> V3 { V3 { x: a.x * s, y: a.y * s, z: a.z * s } }
+pub fn dot(a: V3, b: V3) -> f32 { a.x * b.x + a.y * b.y + a.z * b.z }
+pub fn cross(a: V3, b: V3) -> V3 { V3 { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x } }
+pub fn len(a: V3) -> f32 { std.f32.sqrt(dot(a, a)) }
+pub fn unit(a: V3) -> V3 {
+    let l = len(a)
+    if l > 0.000001f32 { scale(a, 1.0f32 / l) } else { v(0.0f32, 1.0f32, 0.0f32) }
+}
+pub fn mix(a: V3, b: V3, t: f32) -> V3 { add(a, scale(sub(b, a), t)) }
+pub fn sat(x: f32) -> f32 { std.f32.min(std.f32.max(x, 0.0f32), 1.0f32) }
+pub fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = sat((x - a) / (b - a))
+    t * t * (3.0f32 - 2.0f32 * t)
+}
+pub fn sin(x: f32) -> f32 { std.f32.sin(x) }
+pub fn cos(x: f32) -> f32 { std.f32.cos(x) }
+
+/// A colour as written on paper, `0xRRGGBB`, as linear light.
+pub fn hex(c: u32) -> V3 {
+    v(light(c >> 16u32), light(c >> 8u32), light(c))
+}
+priv fn light(c: u32) -> f32 { std.f32.pow((c & 255u32).to_f32() / 255.0f32, 2.2f32) }

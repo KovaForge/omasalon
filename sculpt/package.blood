@@ -1,0 +1,7 @@
+/// Makes data/models from numbers. Run by hand; the game's build does not need it.
+Package {
+    name: "sculpt"
+    toolchain: "0.0.25"
+    entry: "sculpt.main"
+    caps: [.Fs, .Stdio, .Env]
+}

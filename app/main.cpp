@@ -9,21 +9,44 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <sys/resource.h>
 #include "chair.h"
 #include "door.h"
-#include "parts.h"
+#include "pace.h"
+#include <QInputDevice>
+#include <QQuick3D>
 #include "sounds.h"
 #include "voice.h"
 #include "steadyclock.h"
 #include "wisher.h"
 
+// The light setting is for a small touch computer: no edge smoothing, thirty pictures a second, half the corners
+// in the hair and one soft shadow that does not move. OMASALON_LIGHT=0 or 1 chooses by hand.
+static bool lightSetting() {
+    const QByteArray chosen = qgetenv("OMASALON_LIGHT");
+    if (!chosen.isEmpty())
+        return chosen != "0";
+    const auto devices = QInputDevice::devices();
+    const bool touch = std::any_of(devices.begin(), devices.end(), [](const QInputDevice *d) {
+        return d->type() == QInputDevice::DeviceType::TouchScreen;
+    });
+    QFile memory("/proc/meminfo");
+    if (!touch || !memory.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray line = memory.readLine(); // MemTotal:  3012345 kB
+    return line.simplified().split(' ').value(1).toLongLong() <= 4 * 1024 * 1024;
+}
+
 static int warnings = 0;
 static QtMessageHandler before = nullptr;
 static void count(QtMsgType type, const QMessageLogContext &c, const QString &m) {
-    if (type != QtDebugMsg && type != QtInfoMsg)
+    // Not what the desktop says about itself, and none of it the game's: its portal turns Qt away when the game is
+    // not installed (qt.qpa.services), and the theme plugin qtengine finds no settings of its own.
+    const bool desktops = !qstrcmp(c.category, "qt.qpa.services") || !qstrncmp(c.category, "qtengine.", 9);
+    if (type != QtDebugMsg && type != QtInfoMsg && !desktops)
         warnings++;
     before(type, c, m);
 }
@@ -75,6 +98,9 @@ int main(int argc, char **argv) {
     if (qgetenv("OMASALON_STEADY") != "0")
         steadyClock(600);
     QGuiApplication app(argc, argv);
+    const bool light = lightSetting();
+    if (!light)
+        QSurfaceFormat::setDefaultFormat(QQuick3D::idealSurfaceFormat(4));
     app.setApplicationName("omasalon");
     app.setApplicationVersion(APP_VERSION);
     app.setDesktopFileName(APP_ID);
@@ -118,8 +144,7 @@ int main(int argc, char **argv) {
     const QVariantMap first = entrance.visitor();
     Sounds sounds(data.absoluteFilePath("sounds"));
     QQmlApplicationEngine engine;
-    engine.addImageProvider("part", new Parts); // the engine owns it
-    engine.setInitialProperties({{"look", Door::read(look + "/look.json")}, {"visitor", first.value("visitor")},
+    engine.setInitialProperties({{"light", light}, {"look", Door::read(look + "/look.json")}, {"visitor", first.value("visitor")},
                                  {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", first.value("folder")},
                                  {"door", QVariant::fromValue<QObject *>(&entrance)},
                                  {"sounds", QVariant::fromValue<QObject *>(&sounds)}});
@@ -127,6 +152,8 @@ int main(int argc, char **argv) {
     auto *w = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!w)
         return 1;
+    if (light)
+        new Pace(w); // thirty pictures a second, see pace.h
     auto *chair = w->property("chair").value<Chair *>();
     w->setTitle("OmaSalon");
     if (args.isSet("wish") && !w->property("wisher").value<Wisher *>()->ask(args.value("wish")))
@@ -181,7 +208,8 @@ int main(int argc, char **argv) {
         int n = 0;
         QObject::connect(&play, &QTimer::timeout, w, [&, n]() mutable {
             const int k = n++ % 90;
-            const QPointF p(150 * std::cos(n * 0.05), 90 + 60 * std::sin(n * 0.031));
+            // On the head: a drag that starts beside it would turn it and not work on the hair.
+            const QPointF p(90 * std::cos(n * 0.05), 20 + 60 * std::sin(n * 0.031));
             if (k == 0) chair->press(p);
             else if (k < 70) chair->drag(p);
             else if (k == 70) chair->release(false);
@@ -190,8 +218,8 @@ int main(int argc, char **argv) {
             chair->stats = {};
             clock.restart();
             cpu = cpuMs();
-            chair->press({-180, -20});
-            chair->drag({-80, -50});
+            chair->press({-100, -60});
+            chair->drag({100, -60});
             chair->release(false);
             play.start(16);
         });

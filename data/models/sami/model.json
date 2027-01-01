@@ -1,0 +1,9 @@
+{"parts": [
+  {"name": "head", "mesh": "head.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.62, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "eye-left", "mesh": "eye-left.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.18, "metalness": 0.0, "opacity": 1.0, "pivot": [-45.0, -5.0, 94.13965]},
+  {"name": "eye-right", "mesh": "eye-right.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.18, "metalness": 0.0, "opacity": 1.0, "pivot": [45.0, -5.0, 94.13965]},
+  {"name": "brows", "mesh": "brows.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.85, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "mouth", "mesh": "mouth.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.45, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "body", "mesh": "body.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.9, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "beard", "mesh": "beard.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.9, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]}
+]}

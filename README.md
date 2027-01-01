@@ -13,7 +13,7 @@ A hair salon game for children, for Omarchy on the iPad first and on any Omarchy
 
 ## Build and try
 
-Needs Blood 0.0.25, CMake, Ninja, and Qt 6.8 or newer with Qt Quick and Qt SVG, and the PipeWire library.
+Needs Blood 0.0.25, CMake, Ninja, and Qt 6.8 or newer with Qt Quick, Qt Quick 3D, Qt Shader Tools and Qt SVG, and the PipeWire library.
 
 ```sh
 cmake -S . -B build -G Ninja && cmake --build build

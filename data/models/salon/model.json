@@ -1,0 +1,20 @@
+{"parts": [
+  {"name": "room-wall", "mesh": "room-wall.mesh", "group": "room", "colour": "#ffffff", "roughness": 0.95, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "room-floor", "mesh": "room-floor.mesh", "group": "room", "colour": "#ffffff", "roughness": 0.7, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "room-window", "mesh": "room-window.mesh", "group": "room", "colour": "#ffffff", "roughness": 0.8, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "room-curtain", "mesh": "room-curtain.mesh", "group": "room", "colour": "#ffffff", "roughness": 0.98, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "room-plant", "mesh": "room-plant.mesh", "group": "room", "colour": "#ffffff", "roughness": 0.85, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "room-shelf", "mesh": "room-shelf.mesh", "group": "room", "colour": "#ffffff", "roughness": 0.6, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "room-lamp", "mesh": "room-lamp.mesh", "group": "room", "colour": "#ffffff", "roughness": 0.4, "metalness": 0.2, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "chair-cushions", "mesh": "chair-cushions.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.92, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "chair-frame", "mesh": "chair-frame.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.55, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "chair-foot", "mesh": "chair-foot.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.3, "metalness": 0.9, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "tool-cut", "mesh": "tool-cut.mesh", "group": "tool", "colour": "#ffffff", "roughness": 0.25, "metalness": 0.85, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "tool-brush", "mesh": "tool-brush.mesh", "group": "tool", "colour": "#ffffff", "roughness": 0.45, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "tool-curl", "mesh": "tool-curl.mesh", "group": "tool", "colour": "#ffffff", "roughness": 0.3, "metalness": 0.2, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "tool-straighten", "mesh": "tool-straighten.mesh", "group": "tool", "colour": "#ffffff", "roughness": 0.3, "metalness": 0.2, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "tool-grow", "mesh": "tool-grow.mesh", "group": "tool", "colour": "#ffffff", "roughness": 0.2, "metalness": 0.1, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "jar", "mesh": "jar.mesh", "group": "jar", "colour": "#ffffff", "roughness": 0.05, "metalness": 0.0, "opacity": 0.28, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "jar-paint", "mesh": "jar-paint.mesh", "group": "jar", "colour": "#ffffff", "roughness": 0.25, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "jar-lid", "mesh": "jar-lid.mesh", "group": "jar", "colour": "#ffffff", "roughness": 0.6, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]}
+]}

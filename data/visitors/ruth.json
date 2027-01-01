@@ -49,5 +49,11 @@
       "part": "bun-swirl",
       "hair": "over"
     }
-  ]
+  ],
+  "bodies": {
+    "head": {"at": [0, 0, 0], "radii": [112, 126, 108]},
+    "neck": {"at": [0, -134, -10], "radii": [46, 60, 46]},
+    "shoulders": {"at": [0, -254, -20], "radii": [175, 85, 95]}
+  },
+  "floor": -430
 }

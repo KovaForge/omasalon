@@ -4,12 +4,14 @@
 #include <QJsonDocument>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include "chair.h"
 #include "door.h"
-#include "parts.h"
+#include "pace.h"
+#include "shape.h"
 #include "standin.h"
 #include "voice.h"
 #include "sounds.h"
@@ -146,12 +148,11 @@ private slots:
         const QString look = data.absoluteFilePath("looks/workshop"), who = data.absoluteFilePath("visitors/juno");
         const QVariantMap l = read(look + "/look.json");
         QVariantMap person = read(who + ".json");
-        person["hair"] = read(who + "/hair.json");
+        person["hair"] = read(who + "/hair3d.json");
         stations = l.value("layouts").toMap().value("landscape").toMap().value("stations").toList();
         sounds.reset(new Sounds(data.absoluteFilePath("sounds"))); // never opened: nothing is heard
         door.reset(new Door(data.absolutePath(), "juno", QString())); // turns go on, nothing is saved
         engine.reset(new QQmlApplicationEngine);
-        engine->addImageProvider("part", new Parts);
         engine->setInitialProperties({{"look", l}, {"visitor", person},
             {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(who)},
             {"sounds", QVariant::fromValue<QObject *>(sounds.data())}, {"door", QVariant::fromValue<QObject *>(door.data())}});
@@ -248,7 +249,7 @@ private slots:
                 return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).toVariant().toMap() : QVariantMap();
             };
             QVariantMap who = read(name + ".json");
-            who["hair"] = read(name + "/hair.json");
+            who["hair"] = read(name + "/hair3d.json");
             Chair other;
             other.setCharacter(who);
             QCOMPARE(other.character().value("name"), who.value("name"));
@@ -296,6 +297,45 @@ private slots:
         qWarning() << "busy" << chair->busy() << total() << chair->tool() << chair->at() << lying();
         lift(QPoint(600, 320));
         QVERIFY(chair->canUndo());
+    }
+    void aTurnedVisitorLooksInTheMirrorAndLeavesTheCutHair() {
+        QObject *visitor = w->findChild<QObject *>("visitor"), *cut = w->findChild<QObject *>("cut-hair");
+        QVERIFY(visitor && cut);
+        stroke("cut", QPoint(470, 320), QPoint(600, 320));
+        lift(QPoint(600, 320));
+        QVERIFY(lying() > 0);
+        chair->setYaw(150);
+        tap("done");
+        QTRY_COMPARE(phase(), "goodbye");
+        QTRY_VERIFY_WITH_TIMEOUT(w->property("delighted").toBool(), 10000);
+        QCOMPARE(chair->yaw(), 0.0); // the face, not the back of the head
+        QTRY_VERIFY_WITH_TIMEOUT(w->property("gone").toDouble() > 0.1, 10000);
+        QVERIFY(visitor->property("x").toDouble() < -50);
+        QCOMPARE(cut->property("x").toDouble(), 0.0);
+        QVERIFY(lying() > 0);
+    }
+    void aDamagedMeshIsRefused() {
+        QFile good(DATA "/models/juno/head.mesh");
+        QVERIFY(good.open(QIODevice::ReadOnly));
+        const QByteArray all = good.readAll();
+        quint32 vertices = 0;
+        std::memcpy(&vertices, all.constData() + 4, 4);
+        QByteArray wrong = all;
+        const quint32 none = vertices; // one past the last corner
+        std::memcpy(wrong.data() + 40 + vertices * 40 + 12, &none, 4);
+        QTemporaryDir dir;
+        int n = 0;
+        for (const QByteArray &bytes : {all, all.left(all.size() / 2), wrong}) {
+            QFile f(dir.filePath(QString::number(n)));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(bytes);
+            f.close();
+            if (n)
+                QTest::ignoreMessage(QtWarningMsg, QRegularExpression("^not a mesh: "));
+            Shape shape;
+            shape.setSource(QUrl::fromLocalFile(f.fileName()));
+            QCOMPARE(shape.vertexData().isEmpty(), n++ > 0);
+        }
     }
     void undoDuringTheGoodbyeBringsThemBack() {
         stroke("cut", QPoint(470, 320), QPoint(600, 320));
@@ -433,7 +473,7 @@ private slots:
         for (const QString name : {"nell", "juno", "kofi", "ada", "sami", "ruth"}) {
             const QString data = QStringLiteral(DATA "/visitors/");
             QVariantMap who = read(data + name + ".json");
-            who["hair"] = read(data + name + "/hair.json");
+            who["hair"] = read(data + name + "/hair3d.json");
             Chair other;
             other.setCharacter(who);
             Wisher hopes;
@@ -628,13 +668,124 @@ private slots:
         QMetaObject::invokeMethod(grownups, "close");
         w->setProperty("voice", QVariant());
     }
+    void theCogSaysToHoldAndAWobblingFingerOpensIt() {
+        QQuickItem *grownups = nullptr;
+        for (QQuickItem *item : w->contentItem()->childItems())
+            if (item->property("need").isValid())
+                grownups = item;
+        QVERIFY(grownups);
+        QTemporaryDir dir;
+        Voice voice(dir.path(), Speaker::service("http://127.0.0.1:1"), {});
+        w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
+        auto *hint = grownups->findChild<QQuickItem *>("grownups-hint");
+        QVERIFY(hint);
+        QVERIFY(!hint->isVisible());
+        const QPoint button(52, 758);
+        grownups->setProperty("need", 1000);
+        QTest::touchEvent(w, screen).press(1, button); // a short press only says what to do
+        QTest::touchEvent(w, screen).release(1, button);
+        QVERIFY(hint->isVisible());
+        QCOMPARE(grownups->property("page").toString(), "");
+        QCOMPARE(grownups->property("progress").toDouble(), 0);
+        QTRY_VERIFY(!hint->isVisible());
+        QTest::touchEvent(w, screen).press(1, button);
+        for (int i = 0; i < 100 && grownups->property("page").toString().isEmpty(); i++) {
+            QTest::touchEvent(w, screen).move(1, button + QPoint(i % 2 ? 14 : -14, i % 3 * 9 - 9));
+            QTest::qWait(30);
+        }
+        QCOMPARE(grownups->property("page").toString(), "ask");
+        QTest::touchEvent(w, screen).release(1, button);
+        QVERIFY(!chair->canUndo()); // and nothing of it reached the hair
+        QMetaObject::invokeMethod(grownups, "close");
+        w->setProperty("voice", QVariant());
+    }
+    // The limit of the light setting. Something asks for a picture all the time, as swinging hair does.
+    void thirtyPicturesASecondAndTheThreadStaysFree() {
+        new Pace(w);
+        bool again = true;
+        int pictures = 0;
+        connect(w, &QQuickWindow::frameSwapped, this, [&] { ++pictures; });
+        connect(w, &QQuickWindow::afterAnimating, this, [&] { if (again) w->update(); });
+        w->update();
+        QTest::qWait(500);
+        // A short timer on the window's thread stands for the finger: how long does it ever wait?
+        QElapsedTimer since;
+        qint64 longest = 0;
+        QTimer finger;
+        finger.setTimerType(Qt::PreciseTimer);
+        connect(&finger, &QTimer::timeout, this, [&] { longest = std::max(longest, since.restart()); });
+        pictures = 0;
+        since.start();
+        finger.start(5);
+        QElapsedTimer whole;
+        whole.start();
+        QTest::qWait(2000);
+        const double rate = pictures * 1000.0 / whole.elapsed();
+        finger.stop();
+        qInfo("%.1f pictures a second, the thread was away for %lld ms at most", rate, longest);
+        QVERIFY(rate > 24 && rate < 32);
+        QVERIFY(longest < 25); // a thread that sleeps until the next picture is due is away for about thirty
+        // One request on its own, too early, is held back and not lost.
+        again = false;
+        QTest::qWait(200);
+        pictures = 0;
+        w->update();
+        QTRY_VERIFY(pictures >= 1);
+        const int first = pictures;
+        w->update();
+        QTRY_VERIFY(pictures > first);
+        // Nor does a window that was away stay still.
+        w->hide();
+        QTest::qWait(200);
+        again = true;
+        w->show();
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        pictures = 0;
+        w->update();
+        QTRY_VERIFY(pictures > 10);
+        w->disconnect(this);
+    }
+    // Run by the test "faces" under a virtual X screen: Qt Quick 3D draws nothing with the software backend.
+    void everyFaceKeepsItsHeadAndIsItsOwn() {
+        if (w->rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("no 3D with the software backend: the test \"faces\" runs this one");
+        QQuickItem *seat = w->findChild<QQuickItem *>("seat");
+        QVERIFY(seat);
+        QTest::qWait(2000);
+        // The face from the brows to the chin, which no hair and nothing that moves by itself covers.
+        auto face = [&](const char *pose) {
+            seat->setProperty("hold", pose);
+            QTest::qWait(900); // the change is eased
+            const QImage all = w->grabWindow();
+            const QString folder = qEnvironmentVariable("SALON_SHOTS");
+            if (!folder.isEmpty())
+                all.save(folder + "/face-" + pose + ".png");
+            return all.copy(390 - 70, 242 - 30, 140, 120).convertToFormat(QImage::Format_RGB32);
+        };
+        // How many parts in a hundred of the picture differ clearly.
+        auto differs = [](const QImage &a, const QImage &b) {
+            int n = 0;
+            for (int y = 0; y < a.height(); y++)
+                for (int x = 0; x < a.width(); x++) {
+                    const QRgb p = a.pixel(x, y), q = b.pixel(x, y);
+                    n += std::abs(qRed(p) - qRed(q)) + std::abs(qGreen(p) - qGreen(q)) + std::abs(qBlue(p) - qBlue(q)) > 48;
+                }
+            return 100.0 * n / (a.width() * a.height());
+        };
+        const QImage calm = face("calm"), surprise = face("surprise"), delight = face("delight"), blink = face("blink");
+        const double s = differs(calm, surprise), d = differs(calm, delight), b = differs(calm, blink);
+        const double sd = differs(surprise, delight);
+        qInfo("differs from calm: surprise %.1f, delight %.1f, blink %.1f; surprise from delight %.1f", s, d, b, sd);
+        // Each changes something, and none of them as much as a head that is gone.
+        for (const double part : {s, d, b, sd})
+            QVERIFY(part > 0.3);
+        for (const double part : {s, d, b})
+            QVERIFY(part < 25);
+    }
     void everybodyInTurnRoundAfterRound() {
         w->setProperty("pace", 0.02);
-        QQuickItem *litter = w->findChild<QQuickItem *>("litter");
-        QVERIFY(litter);
         const QStringList turns{"juno", "nell", "sami", "ada", "ruth", "kofi"};
         int after = 0;
-        QList<int> dropped;
         for (int round = 0; round < 3; round++) {
             for (int i = 0; i < 6; i++) {
                 QCOMPARE(name(), turns[i]);
@@ -644,10 +795,7 @@ private slots:
                 QTRY_COMPARE(phase(), "goodbye");
                 QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
                 QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-                if (round == 0)
-                    dropped << int(litter->childItems().size());
-                else
-                    QCOMPARE(int(litter->childItems().size()), dropped[i]);
+                QCOMPARE(lying(), 0); // the next one finds a swept floor
                 QCOMPARE(chair->core().crashes(), 0);
             }
             if (round == 1)

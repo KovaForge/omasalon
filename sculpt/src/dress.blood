@@ -1,0 +1,121 @@
+/// Bodies, beard and the things a visitor wears. Where an accessory sits follows the clips in hair3d.json.
+namespace sculpt
+
+priv fn ring(mut m: Mesh, at: V3, across: V3, up: V3, thick: f32, colour: V3) {
+    let path: Vec<V3> = []
+    let radii: Vec<f32> = []
+    for i in 0..29u64 {
+        let a = i.to_f32() / 28.0f32 * 2.0f32 * PI
+        path.push(add(at, add(scale(across, sin(a)), scale(up, cos(a)))))
+        radii.push(thick)
+    }
+    m.tube(path, radii, 8, colour)
+}
+
+priv fn strap(mut m: Mesh, a: V3, through: V3, b: V3, thick: f32, colour: V3) {
+    m.tube(curve(a, through, b, 12), tapered(12, thick, thick), 8, colour)
+}
+
+priv fn star(at: V3, r: f32, colour: V3) -> Mesh {
+    let m = Mesh.new()
+    let front_mid = m.point(add(at, v(0.0f32, 0.0f32, r * 0.35f32)), colour)
+    let back_mid = m.point(add(at, v(0.0f32, 0.0f32, 0.0f32 - r * 0.25f32)), colour)
+    let first = m.pos.len().to_u32()
+    for i in 0..10u64 {
+        let a = i.to_f32() / 10.0f32 * 2.0f32 * PI
+        let out = if i % 2 == 0 { r } else { r * 0.48f32 }
+        let _ = m.point(add(at, v(0.0f32 - sin(a) * out, cos(a) * out, 0.0f32)), colour)
+    }
+    for i in 0..10u32 {
+        let (a, b) = (first + i, first + (i + 1u32) % 10u32)
+        m.tri(front_mid, a, b)
+        m.tri(back_mid, b, a)
+    }
+    m
+}
+
+pub struct Part {
+    pub name: str
+    pub mesh: Mesh
+    pub roughness: f32
+    pub metalness: f32
+}
+
+priv fn part(name: str, move mesh: Mesh, roughness: f32, metalness: f32) -> Part { Part { name: name.clone(), mesh, roughness, metalness } }
+
+pub fn worn(w: Who, k: Skin) -> Vec<Part> {
+    let s = w.s
+    let hair = hex(w.hair)
+    let out: Vec<Part> = []
+    if w.name == "nell" {
+        for side in [-1.0f32, 1.0f32] {
+            let m = Mesh.new()
+            ring(mut m, v(side * 88.0f32, 106.2f32, 0.0f32), v(9.0f32, side * -10.0f32, 0.0f32), v(0.0f32, 0.0f32, 14.0f32), 5.5f32, hex(0xe4736a))
+            out.push(part(if side < 0.0f32 { "tie-left" } else { "tie-right" }, move m, 0.5f32, 0.0f32))
+        }
+    }
+    if w.name == "juno" { out.push(part("star", star(v(78.0f32, 72.6f32, 66.0f32), 19.0f32, hex(0xf2c14e)), 0.4f32, 0.05f32)) }
+    if w.name == "kofi" {
+        let m = Mesh.new()
+        let x = w.head.x + 5.0f32
+        strap(mut m, v(x - 2.0f32, -3.0f32, -14.0f32), v(x + 13.0f32, -12.0f32, -18.0f32), v(x, -33.0f32, -12.0f32), 5.0f32, hex(0x2f9fd0))
+        strap(mut m, v(x, -33.0f32, -12.0f32), v(x - 2.0f32, -36.0f32, -2.0f32), v(x - 5.0f32, -22.0f32, 2.0f32), 1.6f32, hex(0xf3ead8))
+        m.blob(v(x - 5.0f32, -21.0f32, 3.0f32), v(6.0f32, 6.0f32, 5.0f32), 2.0f32, 7, 12, hex(0x2f9fd0))
+        out.push(part("hearing-aid", move m, 0.35f32, 0.1f32))
+    }
+    if w.name == "ada" {
+        let m = Mesh.new()
+        for side in [-1.0f32, 1.0f32] {
+            ring(mut m, v(side * (w.head.x + 5.0f32), -55.0f32, -8.0f32), v(13.0f32 * 0.8f32, 0.0f32, 13.0f32 * 0.6f32 * side), v(0.0f32, 15.0f32, 0.0f32), 2.6f32, hex(0xe8b54a))
+        }
+        out.push(part("hoops", move m, 0.3f32, 0.1f32))
+        let seams: [(f32, f32); 6] = [(132.0f32, -41.0f32), (148.0f32, -79.5f32), (156.5f32, -124.5f32), (161.0f32, -166.0f32), (164.5f32, -206.0f32), (167.5f32, -246.0f32)]
+        for i in 0..6u64 {
+            let (x, y) = seams[i]
+            let seam = Mesh.new()
+            strap(mut seam, v(x - 17.0f32, y + 10.0f32, 31.0f32), v(x - 6.0f32, y - 2.0f32, 37.0f32), v(x, y - 7.0f32, 37.0f32), 2.4f32, scale(hair, 0.35f32))
+            strap(mut seam, v(x, y - 7.0f32, 37.0f32), v(x + 6.0f32, y - 2.0f32, 37.0f32), v(x + 17.0f32, y + 10.0f32, 31.0f32), 2.4f32, scale(hair, 0.35f32))
+            out.push(part("braid-seam-$i", move seam, 0.8f32, 0.0f32))
+        }
+        let tie = Mesh.new()
+        ring(mut tie, v(172.0f32, -276.5f32, 22.0f32), v(13.0f32, 0.0f32, 0.0f32), v(0.0f32, 0.0f32, 13.0f32), 5.0f32, hex(0xc4483f))
+        out.push(part("braid-tie", move tie, 0.5f32, 0.0f32))
+    }
+    if w.name == "ruth" {
+        let m = Mesh.new()
+        let red = hex(0xb5523f)
+        let z = k.eye[1].z + 19.0f32
+        for side in [-1.0f32, 1.0f32] {
+            ring(mut m, v(side * 42.5f32, -6.0f32, z), v(31.0f32, 0.0f32, side * -2.0f32), v(0.0f32, 31.0f32, 0.0f32), 3.0f32, red)
+            strap(mut m, v(side * 73.0f32, -4.0f32, z - 3.0f32), v(side * (w.head.x + 5.0f32), 0.0f32, w.head.z * 0.6f32), v(side * (w.head.x + 6.0f32), -8.0f32, -10.0f32), 2.6f32, red)
+        }
+        strap(mut m, v(-11.5f32, -3.0f32, z), v(0.0f32, 3.0f32, z + 2.0f32), v(11.5f32, -3.0f32, z), 2.6f32, red)
+        out.push(part("glasses", move m, 0.3f32, 0.2f32))
+        let swirl = Mesh.new()
+        let path: Vec<V3> = []
+        let radii: Vec<f32> = []
+        for i in 0..41u64 {
+            let t = i.to_f32() / 40.0f32
+            let a = t * 3.6f32 * PI
+            let r = 30.0f32 * (1.0f32 - 0.85f32 * t)
+            path.push(v(123.0f32 + r * cos(a), -94.5f32 + r * sin(a), -14.0f32 + 7.0f32 * t))
+            radii.push(if i == 0 || i == 40 { 0.0f32 } else { 3.2f32 })
+        }
+        swirl.tube(path, radii, 8, hex(0xdedbd5))
+        out.push(part("bun-swirl", move swirl, 0.6f32, 0.0f32))
+    }
+    if w.name == "sami" { out.push(part("beard", beard(w, k), 0.9f32, 0.0f32)) }
+    out
+}
+
+/// A full, short beard: the lower face made a little thicker, shaved above, with the mouth in an opening.
+priv fn beard(w: Who, k: Skin) -> Mesh {
+    let hair = hex(w.hair)
+    let thick = 8.0f32
+    let jaw = skull(v(0.0f32, -2.0f32, 1.0f32), v(w.head.x + thick, w.head.y + thick, w.head.z + thick), w.taper, w.jaw, hair)
+    let chin = ball(v(0.0f32, 0.0f32 - w.head.y - 6.0f32, w.head.z * 0.42f32), v(58.0f32, 34.0f32, 40.0f32), 26.0f32, hair)
+    let forms: Vec<Form> = [jaw, chin]
+    forms.push(shave(-60.0f32, 56.0f32, 19.0f32, hair))
+    forms.push(hollow(v(0.0f32, -72.0f32, front(k.shape, 0.0f32, -72.0f32) + 4.0f32), v(41.0f32, 20.0f32, 46.0f32), 4.0f32, hair))
+    skin(forms, v(0.0f32 - w.head.x - 20.0f32, 0.0f32 - w.head.y - 48.0f32, -22.0f32), v(w.head.x + 20.0f32, 0.0f32, w.head.z + 30.0f32), 4.5f32)
+}

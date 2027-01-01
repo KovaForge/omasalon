@@ -31,6 +31,15 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 - 0.0.9: the visitors talk through the whole visit, with new words each time. The mirror and the goodbye do not wait the ten seconds, or they would never be heard. The writing model is asked to think at `low`. Tried with the stand-in only.
 - 0.0.8: played with the real service for the first time. The QR code was read by the iPad's camera and the voices spoke, but most greetings were the hairdresser's ("What would you like for your hair today?"). The instructions now say who speaks, and a sentence from the wrong side is refused.
 
+## The game in 3D (0.1.0), 1 January 2027
+
+- The salon is drawn with Qt Quick 3D. Bubbles, buttons and the grown-ups' corner stay Qt Quick. The flat game stays as the 0.0.7 package; there is no switch between the two.
+- **Licence:** Qt offers Qt Quick 3D under GPL 3 or a commercial licence only, not under the LGPL. This repository has no licence yet. Nothing that links Qt Quick 3D is published as a package before the owner has chosen one.
+- The hair stays in the Blood core, now with depth: `docs/CORE_API.md` (API 8). It gives the same hair on x86_64 and aarch64.
+- Heads, bodies, tools and the room are made by a program, `sculpt/`, and their meshes are committed.
+- A small touch computer gets a light setting, chosen at the start: no edge smoothing, the whole window at thirty pictures a second (a request for a picture that comes early is held back, and no thread sleeps), half the corners along each strand, no moving shadows. `OMASALON_LIGHT=0` or `1` chooses by hand.
+- The room does not move, so it is a view of its own, drawn only when it changes.
+
 ## Hardware facts, checked on 1 January 2027
 - The chip is ARMv8.0 without LSE atomics or dot product. Blood's default for Linux arm64 is ARMv8.2 with both, so default builds will not run here. `BLOOD_CPU` changes that.
 - labwc turns off mouse emulation for touch, so a window that does not listen for touch gets no finger input at all.

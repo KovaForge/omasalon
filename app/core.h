@@ -17,11 +17,10 @@ public:
     Core();
     bool usable() const { return usable_; } // false if the library and this program do not fit together
 
-    Result setup(const salon_Character &c);
-    Result setup(const salon_Character &c, const std::vector<salon_Lock> &locks); // hair drawn as locks
-    Result step(float x, float y, float radius, float dx, float dy);
+    Result setup(const salon_Character &c, const std::vector<salon_Lock> &locks);
+    Result step(const salon_Reach &reach);
     Result begin();
-    Result apply(Tool tool, float x0, float y0, float x1, float y1, float radius, float amount, unsigned value);
+    Result apply(Tool tool, const salon_Reach &reach, float amount, unsigned value);
     Result end();
     Result cancel();
     Result undo();
@@ -30,8 +29,9 @@ public:
     // How near the hair is to a wish. Reads only.
     Result judge(const std::vector<salon_Want> &wants, salon_Verdict &out) const;
 
-    size_t vertices(int layer) const; // 0 behind the head, 1 in front of it, 2 falling hair
-    Result mesh(int layer, float scale, salon_Vertex *out, size_t count) const;
+    static constexpr int Rows = 24, PieceRows = 8, Pieces = 192;
+    size_t vertices(bool pieces) const; // the strands, or the cut hair
+    Result mesh(bool pieces, salon_Vertex *out, size_t count) const;
 
     const salon_State &state() const { return *now_; }
     bool moving() const { return now_->moving != 0; }

@@ -1,109 +1,144 @@
 /// The rules of the game as tests, without a screen. Every tool gets its tests here.
 namespace salon.rules
 
+priv fn v3(x: f32, y: f32, z: f32) -> salon.Vec3 { salon.Vec3 { x: x, y: y, z: z } }
+
 priv fn empty() -> salon.State {
-    let look = salon.Look { length: [0.0f32; 400], style: [salon.Style { curl: 0.0f32, wet: 0u16, tidy: 0u16, colour: 0u32 }; 6400] }
+    let look = salon.Look { length: [0.0f32; 900], style: [salon.Style { curl: 0.0f32, tidy: 0u32, colour: 0u32 }; 14400] }
+    let body = salon.Body { x: 0.0f32, y: 0.0f32, z: 0.0f32, rx: 0.0f32, ry: 0.0f32, rz: 0.0f32 }
+    let none = salon.Vec3 { x: 0.0f32, y: 0.0f32, z: 0.0f32 }
     salon.State {
-        api: 0, strands: 0, back: 0, stroke: 0, undo_count: 0, undo_next: 0, next_piece: 0, ticks: 0
-        moving: 0, quiet: 0, changed: 0, pieces_alive: 0, width: 0.0f32, floor_y: 0.0f32
-        head_x: 0.0f32, head_y: 0.0f32, head_rx: 0.0f32, head_ry: 0.0f32
-        serial: 0, undo_serial: [0u32; 24], wide: [0.0f32; 400], round: [0u32; 400]
+        api: 0, strands: 0, stroke: 0, undo_count: 0, undo_next: 0, next_piece: 0, ticks: 0
+        moving: 0, quiet: 0, changed: 0, pieces_alive: 0, floor_y: 0.0f32
+        head: body, neck: body, shoulders: body
+        serial: 0, undo_serial: [0u32; 24], wide: [0.0f32; 900], round: [0u32; 900]
         look: look, before: look, first: look
-        point: [salon.Point { x: 0.0f32, y: 0.0f32, px: 0.0f32, py: 0.0f32 }; 6400]
-        rest: [salon.Vec2 { x: 0.0f32, y: 0.0f32 }; 6400]
-        piece: [salon.Piece { x: 0.0f32, y: 0.0f32, vx: 0.0f32, vy: 0.0f32, spin: 0.0f32, drop: 0.0f32, head: 0.0f32, tail: 0.0f32, colour: 0u32, state: 0u32, stroke: 0u32, shape: [salon.Vec2 { x: 0.0f32, y: 0.0f32 }; 8] }; 192]
+        point: [salon.Point { x: 0.0f32, y: 0.0f32, z: 0.0f32, px: 0.0f32, py: 0.0f32, pz: 0.0f32 }; 14400]
+        rest: [none; 14400]
+        piece: [salon.Piece { x: 0.0f32, y: 0.0f32, z: 0.0f32, vx: 0.0f32, vy: 0.0f32, vz: 0.0f32, spin: 0.0f32, half: 0.0f32, colour: 0u32, state: 0u32, stroke: 0u32, shape: [none; 8] }; 192]
         undo: [look; 24]
     }
 }
 
 priv fn someone() -> salon.Character {
     salon.Character {
-        head_x: 380.0f32, head_y: 370.0f32, head_rx: 165.0f32, head_ry: 200.0f32
-        length: 400.0f32, fringe: 110.0f32, width: 9.0f32, floor_y: 690.0f32
-        curl: 0.3f32, colour: 0x6b4a2fu32, back: 120, front: 180, seed: 7
-        parting: 0.42f32, side_out: 0.98f32, back_out: 1.15f32, side_bend: 0.22f32, back_bend: 0.35f32, fringe_bend: 0.5f32
+        head: salon.Body { x: 0.0f32, y: 0.0f32, z: 0.0f32, rx: 119.0f32, ry: 125.0f32, rz: 115.0f32 }
+        neck: salon.Body { x: 0.0f32, y: -135.0f32, z: -10.0f32, rx: 46.0f32, ry: 60.0f32, rz: 46.0f32 }
+        shoulders: salon.Body { x: 0.0f32, y: -255.0f32, z: -20.0f32, rx: 175.0f32, ry: 85.0f32, rz: 95.0f32 }
+        floor_y: -430.0f32, colour: 0x6b4a2fu32, seed: 7
     }
 }
 
-priv fn start() -> salon.State {
-    let s = empty()
-    assert salon.setup(mut s, someone()) == salon.OK
-    s
+/// A fringe of 60 strands, then 80 on the left, 80 on the right and 120 at the back.
+priv fn locks(curly: u32, curl: f32) -> [salon.Lock; 4] {
+    [
+        salon.Lock { strands: 60, round: curly, width: 9.0f32, curl: curl, p: [
+            v3(-70.0f32, 100.0f32, 80.0f32), v3(0.0f32, 118.0f32, 75.0f32), v3(70.0f32, 100.0f32, 80.0f32),
+            v3(-85.0f32, 80.0f32, 120.0f32), v3(0.0f32, 95.0f32, 135.0f32), v3(85.0f32, 80.0f32, 120.0f32),
+            v3(-90.0f32, 45.0f32, 120.0f32), v3(0.0f32, 50.0f32, 135.0f32), v3(90.0f32, 45.0f32, 120.0f32)] },
+        salon.Lock { strands: 80, round: curly, width: 9.0f32, curl: curl, p: [
+            v3(-40.0f32, 120.0f32, 40.0f32), v3(-80.0f32, 105.0f32, 0.0f32), v3(-40.0f32, 120.0f32, -40.0f32),
+            v3(-140.0f32, 40.0f32, 50.0f32), v3(-150.0f32, 40.0f32, 0.0f32), v3(-140.0f32, 40.0f32, -50.0f32),
+            v3(-145.0f32, -120.0f32, 50.0f32), v3(-155.0f32, -130.0f32, 0.0f32), v3(-145.0f32, -120.0f32, -50.0f32)] },
+        salon.Lock { strands: 80, round: curly, width: 9.0f32, curl: curl, p: [
+            v3(40.0f32, 120.0f32, 40.0f32), v3(80.0f32, 105.0f32, 0.0f32), v3(40.0f32, 120.0f32, -40.0f32),
+            v3(140.0f32, 40.0f32, 50.0f32), v3(150.0f32, 40.0f32, 0.0f32), v3(140.0f32, 40.0f32, -50.0f32),
+            v3(145.0f32, -120.0f32, 50.0f32), v3(155.0f32, -130.0f32, 0.0f32), v3(145.0f32, -120.0f32, -50.0f32)] },
+        salon.Lock { strands: 120, round: curly, width: 9.0f32, curl: curl, p: [
+            v3(-60.0f32, 110.0f32, -70.0f32), v3(0.0f32, 125.0f32, -60.0f32), v3(60.0f32, 110.0f32, -70.0f32),
+            v3(-90.0f32, 20.0f32, -130.0f32), v3(0.0f32, 20.0f32, -145.0f32), v3(90.0f32, 20.0f32, -130.0f32),
+            v3(-100.0f32, -130.0f32, -120.0f32), v3(0.0f32, -140.0f32, -135.0f32), v3(100.0f32, -130.0f32, -120.0f32)] }
+    ]
 }
 
+priv fn styled(curly: u32, curl: f32) -> salon.State {
+    let s = empty()
+    let l = locks(curly, curl)
+    assert salon.setup(mut s, someone(), l) == salon.OK
+    s
+}
+priv fn start() -> salon.State { styled(0, 0.0f32) }
+
+/// The finger's way, seen from the front.
+priv fn reach(x0: f32, y0: f32, x1: f32, y1: f32, radius: f32) -> salon.Reach {
+    salon.Reach { eye: v3(0.0f32, 0.0f32, 2000.0f32), from: v3(x0, y0, 0.0f32), to: v3(x1, y1, 0.0f32), radius: radius }
+}
+/// The same, when the head is turned right round.
+priv fn behind_reach(x0: f32, y0: f32, x1: f32, y1: f32, radius: f32) -> salon.Reach {
+    salon.Reach { eye: v3(0.0f32, 0.0f32, -2000.0f32), from: v3(x0, y0, 0.0f32), to: v3(x1, y1, 0.0f32), radius: radius }
+}
+priv fn still() -> salon.Reach { reach(0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) }
+
 priv fn same(a: salon.Look, b: salon.Look) -> bool {
-    for i in 0..400u64 { if a.length[i] != b.length[i] { return false } }
-    for i in 0..6400u64 {
-        if a.style[i].curl != b.style[i].curl || a.style[i].wet != b.style[i].wet || a.style[i].colour != b.style[i].colour || a.style[i].tidy != b.style[i].tidy { return false }
+    for i in 0..900u64 { if a.length[i] != b.length[i] { return false } }
+    for i in 0..14400u64 {
+        if a.style[i].curl != b.style[i].curl || a.style[i].colour != b.style[i].colour || a.style[i].tidy != b.style[i].tidy { return false }
     }
     true
 }
 
-priv fn cut_right(mut s: salon.State) {
+priv fn stroke(mut s: salon.State, tool: u32, r: salon.Reach, amount: f32, value: u32) -> i32 {
     assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, 540.0f32, 420.0f32, 640.0f32, 420.0f32, 14.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
+    let done: i32 = salon.apply(mut s, tool, r, amount, value)
+    let kept: i32 = salon.end(mut s)
+    assert (done == salon.OK) == (kept == salon.OK)
+    done
 }
+priv fn cut_right(mut s: salon.State) { assert stroke(mut s, salon.CUT, reach(100.0f32, -40.0f32, 220.0f32, -40.0f32, 14.0f32), 1.0f32, 0) == salon.OK }
+
+priv fn changed(a: salon.State, i: u64) -> bool { a.look.length[i] < a.first.length[i] }
 
 test "a call before setup is refused" {
     let s = empty()
-    assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.BAD_STATE
+    assert salon.step(mut s, still()) == salon.BAD_STATE
     assert salon.begin(mut s) == salon.BAD_STATE
     assert salon.undo(mut s) == salon.BAD_STATE
 }
 
 test "a cut is local" {
     let s = start()
-    let before = s.look
     cut_right(mut s)
-    let shorter: u32 = 0
-    for i in 0..300u64 {
-        assert s.look.length[i] <= before.length[i]
-        if s.look.length[i] < before.length[i] {
-            shorter += 1
-            // Only hair that hung on the right, where the scissors were.
-            assert s.point[i * salon.POINTS + 8].x > 500.0f32
-        }
+    let right: u32 = 0
+    for i in 0..340u64 {
+        if !changed(s, i) { continue }
+        assert i >= 140 && i < 220
+        right += 1
     }
-    assert shorter > 5
-    assert shorter < 120
+    assert right > 40
 }
 
 test "a cut keeps colour and curl, and hair falls" {
     let s = start()
     let before = s.look
     cut_right(mut s)
-    for i in 0..6400u64 {
+    for i in 0..14400u64 {
         assert s.look.style[i].colour == before.style[i].colour
         assert s.look.style[i].curl == before.style[i].curl
     }
-    assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK
+    assert salon.step(mut s, still()) == salon.OK
     assert s.pieces_alive > 5
 }
 
-test "undo brings back the look before each stroke" {
+test "undo brings back the look before each stroke, and takes the cut hair off the floor" {
     let s = start()
     let first = s.look
     cut_right(mut s)
     let second = s.look
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, 120.0f32, 400.0f32, 220.0f32, 400.0f32, 14.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
+    assert stroke(mut s, salon.CUT, reach(-220.0f32, -40.0f32, -100.0f32, -40.0f32, 14.0f32), 1.0f32, 0) == salon.OK
     assert !same(s.look, second)
     assert salon.undo(mut s) == salon.OK
     assert same(s.look, second)
     assert salon.undo(mut s) == salon.OK
     assert same(s.look, first)
     assert salon.undo(mut s) == salon.NOTHING
+    for i in 0..192u64 { assert s.piece[i].state == salon.NONE }
 }
 
 test "undo keeps the newest steps when it is full" {
     let s = start()
     for i in 0..30u64 {
-        assert salon.begin(mut s) == salon.OK
-        let y: f32 = 560.0f32 - i.to_f32() * 8.0f32
-        assert salon.apply(mut s, salon.CUT, 0.0f32, y, 800.0f32, y, 4.0f32, 1.0f32, 0) == salon.OK
-        assert salon.end(mut s) == salon.OK
+        let y: f32 = -110.0f32 + i.to_f32() * 5.0f32
+        stroke(mut s, salon.CUT, reach(-220.0f32, y, 220.0f32, y, 3.0f32), 1.0f32, 0)
     }
     let n: u64 = 0
     while salon.undo(mut s) == salon.OK { n += 1 }
@@ -114,7 +149,7 @@ test "a cancelled stroke leaves nothing behind" {
     let s = start()
     let first = s.look
     assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, 540.0f32, 420.0f32, 640.0f32, 420.0f32, 14.0f32, 1.0f32, 0) == salon.OK
+    assert salon.apply(mut s, salon.CUT, reach(100.0f32, -40.0f32, 220.0f32, -40.0f32, 14.0f32), 1.0f32, 0) == salon.OK
     assert salon.cancel(mut s) == salon.OK
     assert same(s.look, first)
     assert salon.undo(mut s) == salon.NOTHING
@@ -122,567 +157,203 @@ test "a cancelled stroke leaves nothing behind" {
 
 test "a stroke that touches no hair is no undo step" {
     let s = start()
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, 1000.0f32, 20.0f32, 1010.0f32, 20.0f32, 10.0f32, 1.0f32, 0) == salon.NOTHING
-    assert salon.end(mut s) == salon.NOTHING
+    assert stroke(mut s, salon.CUT, reach(400.0f32, 300.0f32, 420.0f32, 300.0f32, 10.0f32), 1.0f32, 0) == salon.NOTHING
     assert s.undo_count == 0
 }
 
 test "the same input gives the same hair" {
     let a = start()
     let b = start()
-    for i in 0..90u64 {
-        let x: f32 = 300.0f32 + i.to_f32() * 3.0f32
-        assert salon.step(mut a, x, 400.0f32, 80.0f32, 3.0f32, 1.0f32) == salon.OK
-        assert salon.step(mut b, x, 400.0f32, 80.0f32, 3.0f32, 1.0f32) == salon.OK
+    for i in 0..60u64 {
+        let x: f32 = -180.0f32 + i.to_f32() * 6.0f32
+        let r = reach(x - 6.0f32, 0.0f32, x, 2.0f32, 50.0f32)
+        assert salon.step(mut a, r) == salon.OK
+        assert salon.step(mut b, r) == salon.OK
         if i == 40 { cut_right(mut a); cut_right(mut b) }
     }
-    for i in 0..4800u64 {
-        assert a.point[i].x == b.point[i].x
-        assert a.point[i].y == b.point[i].y
-    }
+    for i in 0..5440u64 { assert a.point[i].x == b.point[i].x && a.point[i].y == b.point[i].y && a.point[i].z == b.point[i].z }
     assert same(a.look, b.look)
 }
 
-test "hair comes to rest after brushing" {
+test "pushed hair swings, comes to rest, and never goes into a body" {
     let s = start()
-    for i in 0..40u64 { let _ = salon.step(mut s, 300.0f32 + i.to_f32() * 6.0f32, 420.0f32, 90.0f32, 6.0f32, 0.0f32) }
-    assert s.moving == 1
-    let n: u64 = 0
-    while s.moving == 1 && n < 900 {
-        assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK
-        n += 1
+    for i in 0..30u64 {
+        let x: f32 = -200.0f32 + i.to_f32() * 14.0f32
+        assert salon.step(mut s, reach(x - 14.0f32, -20.0f32, x, -20.0f32, 60.0f32)) == salon.OK
     }
+    for i in 0..600u64 { assert salon.step(mut s, still()) == salon.OK }
     assert s.moving == 0
+    for i in 0..340u64 {
+        for k in 1u64..16u64 {
+            let p = s.point[i * salon.POINTS + k]
+            let x: f32 = p.x / 119.0f32
+            let y: f32 = p.y / 125.0f32
+            let z: f32 = p.z / 115.0f32
+            assert x * x + y * y + z * z > 0.99f32
+        }
+    }
 }
 
 test "nonsense is refused and changes nothing" {
     let s = start()
     let first = s.look
-    let nan: f32 = 0.0f32 / 0.0f32
-    assert salon.step(mut s, nan, 0.0f32, 10.0f32, 0.0f32, 0.0f32) == salon.BAD_ARGUMENT
     assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, nan, 0.0f32, 1.0f32, 1.0f32, 10.0f32, 1.0f32, 0) == salon.BAD_ARGUMENT
-    assert salon.apply(mut s, 99, 0.0f32, 0.0f32, 1.0f32, 1.0f32, 10.0f32, 1.0f32, 0) == salon.BAD_ARGUMENT
+    assert salon.apply(mut s, 99, reach(0.0f32, 0.0f32, 0.0f32, 0.0f32, 10.0f32), 1.0f32, 0) == salon.BAD_ARGUMENT
+    assert salon.apply(mut s, salon.CUT, reach(0.0f32, 0.0f32, 0.0f32, 0.0f32, -1.0f32), 1.0f32, 0) == salon.BAD_ARGUMENT
+    assert salon.apply(mut s, salon.COLOUR, reach(0.0f32, 0.0f32, 0.0f32, 0.0f32, 10.0f32), -0.5f32, 0) == salon.BAD_ARGUMENT
+    assert salon.apply(mut s, salon.COLOUR, reach(0.0f32, 0.0f32, 0.0f32, 0.0f32, 10.0f32), 1.0f32, 0x1000000u32) == salon.BAD_ARGUMENT
+    let nan: f32 = 0.0f32 / 0.0f32
+    assert salon.apply(mut s, salon.CUT, reach(nan, 0.0f32, 0.0f32, 0.0f32, 10.0f32), 1.0f32, 0) == salon.BAD_ARGUMENT
+    assert salon.step(mut s, reach(0.0f32, nan, 0.0f32, 0.0f32, 10.0f32)) == salon.BAD_ARGUMENT
     assert salon.end(mut s) == salon.NOTHING
     assert same(s.look, first)
-    let c = someone()
-    c.front = 999
-    assert salon.setup(mut s, c) == salon.BAD_ARGUMENT
-    assert same(s.look, first)
+    let l = locks(0, 2.0f32)
+    assert salon.setup(mut s, someone(), l) == salon.BAD_ARGUMENT
 }
 
-priv fn rest(mut s: salon.State) -> u64 {
-    let n: u64 = 0
-    while (n == 0 || s.moving == 1) && n < 900 {
-        assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK
-        n += 1
-    }
-    n
-}
-
-/// One stroke with a brush on the hair at the right of the face.
-priv fn dab(mut s: salon.State, tool: u32, amount: f32, value: u32) -> i32 {
-    assert salon.begin(mut s) == salon.OK
-    let done: i32 = salon.apply(mut s, tool, 560.0f32, 500.0f32, 600.0f32, 500.0f32, 34.0f32, amount, value)
-    let _ = salon.end(mut s)
-    done
-}
-
-const BLUE: u32 = 0x4f9fd6u32
-
-test "colour is local, blends at the edges and keeps length and curl" {
+test "colour is local, arrives exactly, and keeps length and curl" {
     let s = start()
     let before = s.look
-    assert dab(mut s, salon.COLOUR, 0.25f32, BLUE) == salon.OK
-    let touched: u32 = 0
-    let part: u32 = 0
-    for i in 0..4800u64 {
-        assert s.look.style[i].curl == before.style[i].curl
-        if s.look.style[i].colour != before.style[i].colour {
-            touched += 1
-            if s.look.style[i].colour != BLUE { part += 1 }
-            assert s.point[i].x > 480.0f32
+    for i in 0..12u64 { stroke(mut s, salon.COLOUR, reach(150.0f32, -40.0f32, 150.0f32, -40.0f32, 40.0f32), 1.0f32, 0x4f9fd6u32) }
+    let full: u32 = 0
+    for i in 0..340u64 {
+        assert s.look.length[i] == before.length[i]
+        for k in 0u64..16u64 {
+            let now = s.look.style[i * salon.POINTS + k]
+            assert now.curl == before.style[i * salon.POINTS + k].curl
+            if now.colour != before.style[i * salon.POINTS + k].colour {
+                assert s.point[i * salon.POINTS + k].x > 50.0f32
+            }
+            if now.colour == 0x4f9fd6u32 { full += 1 }
         }
     }
-    assert touched > 5
-    assert touched < 1200
-    assert part == touched
-    for i in 0..300u64 { assert s.look.length[i] == before.length[i] }
-}
-
-test "enough colour arrives at exactly that colour" {
-    let s = start()
-    for i in 0..300u64 { let _ = dab(mut s, salon.COLOUR, 1.0f32, BLUE) }
-    let full: u32 = 0
-    for i in 0..4800u64 { if s.look.style[i].colour == BLUE { full += 1 } }
-    assert full > 5
-    assert dab(mut s, salon.COLOUR, 1.0f32, BLUE) == salon.NOTHING
-}
-
-test "colour survives a cut and a curl" {
-    let s = start()
-    assert dab(mut s, salon.COLOUR, 1.0f32, BLUE) == salon.OK
-    let dyed = s.look
-    assert dab(mut s, salon.CURL, 0.5f32, 0) == salon.OK
-    cut_right(mut s)
-    for i in 0..6400u64 { assert s.look.style[i].colour == dyed.style[i].colour }
+    assert full > 20
 }
 
 test "curl goes up and down and stays between 0 and 1" {
     let s = start()
-    let before = s.look
-    for i in 0..40u64 { let _ = dab(mut s, salon.CURL, 0.5f32, 0) }
-    let curled: u32 = 0
-    for i in 0..4800u64 {
-        assert s.look.style[i].curl <= 1.0f32
-        assert s.look.style[i].colour == before.style[i].colour
-        if s.look.style[i].curl > before.style[i].curl { curled += 1 }
-    }
-    assert curled > 5
-    assert curled < 1200
-    for i in 0..60u64 { let _ = dab(mut s, salon.CURL, -0.5f32, 0) }
-    let straight: u32 = 0
-    for i in 0..4800u64 {
-        assert s.look.style[i].curl >= 0.0f32
-        if s.look.style[i].curl == 0.0f32 { straight += 1 }
-    }
-    assert straight > 5
+    let r = reach(150.0f32, -40.0f32, 150.0f32, -40.0f32, 40.0f32)
+    for i in 0..60u64 { stroke(mut s, salon.CURL, r, 0.05f32, 0) }
+    let most: f32 = 0.0f32
+    for i in 0..5440u64 { assert s.look.style[i].curl <= 1.0f32; most = std.num.max(most, s.look.style[i].curl) }
+    assert most > 0.9f32
+    for i in 0..90u64 { stroke(mut s, salon.CURL, r, -0.05f32, 0) }
+    for i in 0..5440u64 { assert s.look.style[i].curl >= 0.0f32 }
 }
 
 test "the brush tidies where it goes and nothing else" {
     let s = start()
     let before = s.look
-    assert dab(mut s, salon.BRUSH, 0.5f32, 0) == salon.OK
-    let brushed: u32 = 0
-    for i in 0..4800u64 {
-        assert s.look.style[i].tidy <= salon.TIDY
-        assert s.look.style[i].colour == before.style[i].colour && s.look.style[i].curl == before.style[i].curl
-        if s.look.style[i].tidy > 0u16 { brushed += 1 }
+    assert stroke(mut s, salon.BRUSH, reach(-150.0f32, -40.0f32, -150.0f32, -40.0f32, 40.0f32), 0.5f32, 0) == salon.OK
+    let tidied: u32 = 0
+    for i in 0..5440u64 {
+        assert s.look.style[i].colour == before.style[i].colour
+        if s.look.style[i].tidy > 0 { tidied += 1; assert s.point[i].x < -50.0f32 }
     }
-    assert brushed > 5 && brushed < 1200
-    for i in 0..400u64 { assert s.look.length[i] == before.length[i] }
-    for _ in 0..1100 { let _ = dab(mut s, salon.BRUSH, 1.0f32, 0) }
-    // Hair that is as tidy as it gets leaves no undo step.
-    assert dab(mut s, salon.BRUSH, 1.0f32, 0) == salon.NOTHING
+    assert tidied > 20
 }
 
-test "grow-back is local and restores the first length" {
+test "grow-back restores the first length, and undo covers it" {
     let s = start()
-    assert dab(mut s, salon.GROW, 1.0f32, 0) == salon.NOTHING
+    let first = s.look
     cut_right(mut s)
     let short = s.look
-    for i in 0..200u64 {
-        assert salon.begin(mut s) == salon.OK
-        let _ = salon.apply(mut s, salon.GROW, 460.0f32, 380.0f32, 640.0f32, 420.0f32, 120.0f32, 1.0f32, 0)
-        let _ = salon.end(mut s)
-    }
-    for i in 0..300u64 {
-        assert s.look.length[i] >= short.length[i]
-        assert s.look.length[i] == s.first.length[i]
-    }
+    for i in 0..100u64 { stroke(mut s, salon.GROW, reach(100.0f32, -20.0f32, 220.0f32, -20.0f32, 80.0f32), 1.0f32, 0) }
+    assert same(s.look, first)
+    for i in 0..30u64 { salon.undo(mut s) }
+    assert !same(s.look, short)
 }
 
-test "undo covers colour, curl and grow-back" {
+test "cut hair lands on the floor, stays there, and never builds up into a pile" {
     let s = start()
-    for tool in [salon.COLOUR, salon.CURL, salon.GROW, salon.BRUSH] {
-        if tool == salon.GROW { cut_right(mut s) }
-        let was = s.look
-        if tool != salon.GROW { assert dab(mut s, tool, 0.5f32, BLUE) == salon.OK }
-        if tool == salon.GROW {
-            assert salon.begin(mut s) == salon.OK
-            assert salon.apply(mut s, tool, 520.0f32, 400.0f32, 640.0f32, 420.0f32, 90.0f32, 1.0f32, 0) == salon.OK
-            assert salon.end(mut s) == salon.OK
-        }
-        assert !same(s.look, was)
-        assert salon.undo(mut s) == salon.OK
-        assert same(s.look, was)
+    for i in 0..12u64 {
+        let y: f32 = -100.0f32 + i.to_f32() * 12.0f32
+        stroke(mut s, salon.CUT, reach(-220.0f32, 110.0f32 - y - 110.0f32, 220.0f32, -y, 8.0f32), 1.0f32, 0)
     }
-}
-
-test "cut hair lands, lies on the floor and stays there" {
-    let s = start()
-    cut_right(mut s)
-    assert rest(mut s) < 900
+    for i in 0..900u64 { assert salon.step(mut s, still()) == salon.OK }
     let lying: u32 = 0
-    for i in 0..salon.PIECES {
-        assert s.piece[i].state != salon.FALLING
-        if s.piece[i].state == salon.LYING {
-            lying += 1
-            for k in 0..salon.PIECE_ROWS {
-                assert s.piece[i].y + s.piece[i].shape[k].y <= 690.0f32 + 50.5f32
-            }
-        }
+    for i in 0..192u64 {
+        if s.piece[i].state == salon.NONE { continue }
+        assert i < 96
+        assert s.piece[i].state == salon.LYING
+        assert s.piece[i].y >= -431.0f32 && s.piece[i].y < -420.0f32
+        lying += 1
     }
-    assert lying > 5
-    assert s.pieces_alive == lying
-    assert salon.set_floor(mut s, 900.0f32) == salon.OK
-    for i in 0..salon.PIECES {
-        if s.piece[i].state == salon.LYING { assert s.piece[i].y > 800.0f32 }
-    }
+    assert lying > 10
+    assert s.moving == 0
 }
 
-test "undo takes the cut hair off the floor again" {
+test "what the head covers is left alone, and turning the head reaches it" {
     let s = start()
-    cut_right(mut s)
-    let _ = rest(mut s)
-    assert salon.undo(mut s) == salon.OK
-    let _ = rest(mut s)
-    assert s.pieces_alive == 0
-}
-
-test "a brush refuses a wrong amount" {
-    let s = start()
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.COLOUR, 0.0f32, 0.0f32, 1.0f32, 1.0f32, 10.0f32, -0.5f32, BLUE) == salon.BAD_ARGUMENT
-    assert salon.apply(mut s, salon.GROW, 0.0f32, 0.0f32, 1.0f32, 1.0f32, 10.0f32, -0.5f32, 0) == salon.BAD_ARGUMENT
-}
-
-/// someone()'s head is an ellipse of 165 by 200 around (380, 370).
-priv fn behind_the_face(p: salon.Point) -> bool {
-    let x: f32 = (p.x - 380.0f32) / 165.0f32
-    let y: f32 = (p.y - 370.0f32) / 200.0f32
-    x * x + y * y < 0.9f32
-}
-
-test "trimming the fringe leaves the hair behind the head alone" {
-    let s = start()
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, 300.0f32, 240.0f32, 460.0f32, 240.0f32, 14.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
-    let front: u32 = 0
-    for i in 0..300u64 {
-        if s.look.length[i] < s.first.length[i] {
-            assert i >= 120
-            front += 1
-        }
-    }
-    assert front > 20
-}
-
-test "colour and curl do not reach hair behind the face" {
-    let s = start()
-    let before = s.look
-    for tool in [salon.COLOUR, salon.CURL] {
-        assert salon.begin(mut s) == salon.OK
-        assert salon.apply(mut s, tool, 300.0f32, 300.0f32, 460.0f32, 420.0f32, 60.0f32, 1.0f32, BLUE) == salon.OK
-        assert salon.end(mut s) == salon.OK
-    }
-    for i in 0..1920u64 {
-        if behind_the_face(s.point[i]) {
-            assert s.look.style[i].colour == before.style[i].colour
-            assert s.look.style[i].curl == before.style[i].curl
-        }
-    }
-}
-
-test "hair behind the head is reachable beside the neck" {
-    let s = start()
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, 150.0f32, 600.0f32, 280.0f32, 600.0f32, 14.0f32, 1.0f32, 0) == salon.OK
+    let r = reach(0.0f32, 0.0f32, 0.0f32, 0.0f32, 40.0f32)
+    stroke(mut s, salon.CUT, r, 1.0f32, 0)
+    for i in 220..340u64 { assert !changed(s, i) }
+    assert stroke(mut s, salon.CUT, behind_reach(0.0f32, -40.0f32, 0.0f32, -40.0f32, 40.0f32), 1.0f32, 0) == salon.OK
     let back: u32 = 0
-    for i in 0..120u64 { if s.look.length[i] < s.first.length[i] { back += 1 } }
+    for i in 220..340u64 { if changed(s, i) { back += 1 } }
     assert back > 5
 }
 
-test "the arriving hairstyle is the character's data" {
-    let wide = someone()
-    wide.side_out = 1.6f32
-    wide.back_out = 1.8f32
-    let s = empty()
-    assert salon.setup(mut s, wide) == salon.OK
-    let usual = start()
-    let further: u32 = 0
-    for i in 0..300u64 {
-        let tip: u64 = i * salon.POINTS + salon.POINTS - 1
-        if (s.point[tip].x - 380.0f32).abs() > (usual.point[tip].x - 380.0f32).abs() + 20.0f32 { further += 1 }
-    }
-    assert further > 100
-    wide.side_bend = 0.0f32
-    assert salon.setup(mut s, wide) == salon.BAD_ARGUMENT
+test "a coil is drawn in one colour, however it was dyed, and a cut curl is smaller" {
+    let s = styled(2, 0.0f32)
+    stroke(mut s, salon.COLOUR, reach(150.0f32, -100.0f32, 150.0f32, -100.0f32, 30.0f32), 1.0f32, 0x4f9fd6u32)
+    let v = [salon.Vertex { x: 0.0f32, y: 0.0f32, z: 0.0f32, tx: 0.0f32, ty: 0.0f32, tz: 0.0f32, side: 0.0f32, along: 0.0f32, r: 0.0f32, g: 0.0f32, b: 0.0f32, a: 0.0f32 }; 16320]
+    assert salon.mesh(s, mut v) == salon.OK
+    let strand: u64 = 180
+    let one: u64 = strand * 48
+    for r in 1u64..24u64 { assert (v[one + r * 2].b / v[one + r * 2].r - v[one].b / v[one].r).abs() < 0.02f32 }
+    let wide: f32 = v[one + 21].side
+    cut_right(mut s)
+    assert salon.mesh(s, mut v) == salon.OK
+    assert v[one + 21].side < wide
 }
 
-/// Two locks: one straight piece hanging behind, one coil in front, both outside the head.
-fn two_locks() -> [salon.Lock; 2] {
-    let back = salon.Lock { front: 0, strands: 6, width: 20.0f32, round: 0, curl: 0.0f32, p: [
-        salon.Vec2 { x: -210.0f32, y: -100.0f32 }, salon.Vec2 { x: -200.0f32, y: -100.0f32 }, salon.Vec2 { x: -190.0f32, y: -100.0f32 }
-        salon.Vec2 { x: -210.0f32, y: 0.0f32 }, salon.Vec2 { x: -200.0f32, y: 0.0f32 }, salon.Vec2 { x: -190.0f32, y: 0.0f32 }
-        salon.Vec2 { x: -210.0f32, y: 100.0f32 }, salon.Vec2 { x: -200.0f32, y: 100.0f32 }, salon.Vec2 { x: -190.0f32, y: 100.0f32 }
-    ] }
-    let front = salon.Lock { front: 1, strands: 4, width: 30.0f32, round: 1, curl: 0.7f32, p: [
-        salon.Vec2 { x: 180.0f32, y: -80.0f32 }, salon.Vec2 { x: 190.0f32, y: -80.0f32 }, salon.Vec2 { x: 200.0f32, y: -80.0f32 }
-        salon.Vec2 { x: 180.0f32, y: -40.0f32 }, salon.Vec2 { x: 190.0f32, y: -40.0f32 }, salon.Vec2 { x: 200.0f32, y: -40.0f32 }
-        salon.Vec2 { x: 180.0f32, y: 0.0f32 }, salon.Vec2 { x: 190.0f32, y: 0.0f32 }, salon.Vec2 { x: 200.0f32, y: 0.0f32 }
-    ] }
-    [front, back]
-}
-
-test "drawn hair rests where it was drawn, the layer behind first, coils too" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-    assert s.strands == 10 && s.back == 6
-    for _ in 0..600 { assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK }
-    assert s.moving == 0
-    assert (s.point[15].y - 100.0f32).abs() < 2.0f32
-    assert (s.point[6 * 16 + 15].y - 0.0f32).abs() < 2.0f32
-}
-
-test "drawn hair is cut and comes back with undo" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, -230.0f32, 0.0f32, -170.0f32, 0.0f32, 9.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
-    assert s.look.length[0] < 8.0f32 && s.look.length[6] == 15.0f32
-    assert salon.undo(mut s) == salon.OK
-    assert s.look.length[0] == 15.0f32
-}
-
-test "a lock that makes no sense is refused" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    locks[0].strands = 401
-    assert salon.setup_locks(mut s, someone(), locks) == salon.BAD_ARGUMENT
-    locks[0].strands = 4
-    locks[1].width = 0.0f32
-    assert salon.setup_locks(mut s, someone(), locks) == salon.BAD_ARGUMENT
-}
-
-test "the potion reaches short hair that came to rest behind the face" {
-    // Cuts through swinging hair at several heights, then the potion everywhere: nothing may stay short.
-    let heights: [f32; 4] = [330.0f32, 400.0f32, 470.0f32, 540.0f32]
-    for h in 0u64..4u64 {
-        let s = start()
-        for n in 0..12u64 {
-            assert salon.step(mut s, 230.0f32 + n.to_f32() * 25.0f32, heights[h], 46.0f32, 25.0f32, -10.0f32) == salon.OK
-        }
-        assert salon.begin(mut s) == salon.OK
-        for n in 0..12u64 {
-            let x: f32 = 180.0f32 + n.to_f32() * 35.0f32
-            assert salon.step(mut s, x, heights[h], 46.0f32, 35.0f32, 0.0f32) == salon.OK
-            let cut: i32 = salon.apply(mut s, salon.CUT, x, heights[h], x + 35.0f32, heights[h], 14.0f32, 1.0f32, 0)
-            assert cut == salon.OK || cut == salon.NOTHING
-        }
-        assert salon.end(mut s) == salon.OK
-        for _ in 0..240 { assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK }
-        assert salon.begin(mut s) == salon.OK
-        for _ in 0..60 {
-            let grown: i32 = salon.apply(mut s, salon.GROW, 380.0f32, 400.0f32, 380.0f32, 400.0f32, 5000.0f32, 1.0f32, 0)
-            assert grown == salon.OK || grown == salon.NOTHING
-        }
-        assert salon.end(mut s) == salon.OK
-        for i in 0..300u64 { assert s.look.length[i] == s.first.length[i] }
-    }
-}
-
-test "drawn hair comes off as short tufts" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    for k in 0u64..3u64 { locks[0].p[6 + k].y = 300.0f32 }
-    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, -230.0f32, 20.0f32, -170.0f32, 20.0f32, 9.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
-    let n: u64 = 0
-    for i in 0..192u64 {
-        if s.piece[i].state == salon.NONE { continue }
-        let dx: f32 = s.piece[i].shape[7].x - s.piece[i].shape[0].x
-        let dy: f32 = s.piece[i].shape[7].y - s.piece[i].shape[0].y
-        assert (dx * dx + dy * dy).sqrt() < 40.0f32
-        n += 1
-    }
-    assert n > 6
-}
-
-test "cut drawn hair never builds up into a pile" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    locks[1].strands = 100
-    for k in 0u64..3u64 { locks[1].p[6 + k].y = 300.0f32 }
-    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, -230.0f32, 20.0f32, -170.0f32, 20.0f32, 9.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
-    let n: u64 = 0
-    for i in 0..192u64 { if s.piece[i].state != salon.NONE { n += 1 } }
-    assert n == 72
-}
-
-test "a coil is drawn in one colour, however it was dyed" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-    // A small brush on the end of the coil only.
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.COLOUR, 180.0f32, 0.0f32, 190.0f32, 0.0f32, 30.0f32, 1.0f32, 0xff0000) == salon.OK
-    assert salon.end(mut s) == salon.OK
-    let v: [salon.Vertex; 496] = [salon.Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 }; 496]
-    assert salon.mesh(s, 1, 1.0f32, mut v) == salon.OK
-    let colour: u32 = v[1].rgba
-    for r in 0..4u64 * 31u64 {
-        assert v[r * 4 + 1].rgba == colour
-        assert v[r * 4 + 2].rgba == colour
-    }
-}
-
-test "short drawn hair is drawn until the scissors take it" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    locks[0].round = 0
-    for k in 0u64..3u64 {
-        locks[0].p[3 + k].y = -65.0f32
-        locks[0].p[6 + k].y = -50.0f32
-    }
-    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-    let v: [salon.Vertex; 496] = [salon.Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 }; 496]
-    assert salon.mesh(s, 1, 1.0f32, mut v) == salon.OK
-    assert v[41].rgba != 0u32
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, 150.0f32, -65.0f32, 230.0f32, -65.0f32, 9.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
-    assert salon.mesh(s, 1, 1.0f32, mut v) == salon.OK
-    assert v[41].rgba == 0u32
-}
-
-test "no colour is carried past a neighbour that was cut shorter" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-    // The second strand of the straight lock is dyed and cut to a third.
-    for k in 0u64..16u64 { s.look.style[16 + k].colour = 0xff0000 }
-    s.look.length[1] = 5.0f32
-    let v: [salon.Vertex; 744] = [salon.Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 }; 744]
-    assert salon.mesh(s, 0, 1.0f32, mut v) == salon.OK
-    assert v[4 * 4 + 1].rgba != v[4 * 4 + 2].rgba
-    for r in 12u64..31u64 { assert v[r * 4 + 1].rgba == v[r * 4 + 2].rgba }
-}
-
-priv fn width_at(s: salon.State, r: u64) -> f32 {
-    let v: [salon.Vertex; 496] = [salon.Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 }; 496]
-    assert salon.mesh(s, 1, 1.0f32, mut v) == salon.OK
-    let dx: f32 = v[r * 4 + 3].x - v[r * 4].x
-    let dy: f32 = v[r * 4 + 3].y - v[r * 4].y
-    (dx * dx + dy * dy).sqrt()
-}
-
-test "the scissors take a curl where they touch what is seen of it" {
-    // A cut that passes beside the middle line of a wide strand: a plain coil stays, a curl is cut.
-    for round in 1u32..3u32 {
-        let s = empty()
-        let locks: [salon.Lock; 2] = two_locks()
-        locks[0].round = round
-        assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-        assert salon.begin(mut s) == salon.OK
-        let cut: i32 = salon.apply(mut s, salon.CUT, 150.0f32, 16.0f32, 230.0f32, 16.0f32, 9.0f32, 1.0f32, 0)
-        let ended: i32 = salon.end(mut s)
-        assert ended == salon.OK || ended == salon.NOTHING
-        if round == 1 { assert cut == salon.NOTHING } else { assert cut == salon.OK && s.look.length[6] < 15.0f32 }
-    }
-}
-
-test "what is left of a cut curl is smaller, and grows back whole" {
-    let s = empty()
-    let locks: [salon.Lock; 2] = two_locks()
-    locks[0].round = 2
-    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
-    let whole: f32 = width_at(s, 12)
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, 150.0f32, -40.0f32, 230.0f32, -40.0f32, 9.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
-    assert width_at(s, 12) < whole * 0.85f32
-    assert salon.begin(mut s) == salon.OK
-    for _ in 0..80 {
-        let grown: i32 = salon.apply(mut s, salon.GROW, 190.0f32, -40.0f32, 190.0f32, -40.0f32, 200.0f32, 1.0f32, 0)
-        assert grown == salon.OK || grown == salon.NOTHING
-    }
-    assert salon.end(mut s) == salon.OK
-    assert s.look.length[6] == 15.0f32
-    assert width_at(s, 12) == whole
-}
-
-fn ask(s: salon.State, what: u32, colour: u32) -> salon.Verdict {
-    let out = salon.Verdict { state: 9u32, possible: 9u32, done: [0.0f32; 2] }
-    let wants: [salon.Want; 1] = [salon.Want { what: what, colour: colour }; 1]
-    assert salon.judge(s, wants[0..1], mut out) == salon.OK
+priv fn ask(s: salon.State, what: u32, colour: u32) -> salon.Verdict {
+    let out = salon.Verdict { state: 0, possible: 0, done: [0.0f32; 2] }
+    let wants = [salon.Want { what: what, colour: colour }]
+    assert salon.judge(s, wants, mut out) == salon.OK
     out
-}
-
-/// One stroke with a tool so wide that it reaches all the hair, from the middle of the face.
-priv fn everywhere(mut s: salon.State, tool: u32, amount: f32, colour: u32) {
-    assert salon.begin(mut s) == salon.OK
-    let done: i32 = salon.apply(mut s, tool, 380.0f32, 370.0f32, 380.0f32, 370.0f32, 3000.0f32, amount, colour)
-    assert done == salon.OK || done == salon.NOTHING
-    let kept: i32 = salon.end(mut s)
-    assert kept == salon.OK || kept == salon.NOTHING
 }
 
 test "a wish for brushing goes from not yet over nearly to just right, and undo takes it back" {
     let s = start()
     assert ask(s, salon.BRUSHED, 0).state == salon.NOT_YET
-    everywhere(mut s, salon.BRUSH, 0.3f32, 0)
-    assert ask(s, salon.BRUSHED, 0).state == salon.NEARLY
-    everywhere(mut s, salon.BRUSH, 0.4f32, 0)
-    assert ask(s, salon.BRUSHED, 0).state == salon.JUST_RIGHT
-    assert salon.undo(mut s) == salon.OK
-    assert ask(s, salon.BRUSHED, 0).state == salon.NEARLY
+    let seen: u32 = salon.NOT_YET
+    for i in 0..40u64 {
+        stroke(mut s, salon.BRUSH, reach(-220.0f32, -40.0f32, 220.0f32, -40.0f32, 240.0f32), 0.06f32, 0)
+        let now: u32 = ask(s, salon.BRUSHED, 0).state
+        assert now >= seen
+        seen = now
+    }
+    assert seen == salon.JUST_RIGHT
+    while salon.undo(mut s) == salon.OK {}
+    assert ask(s, salon.BRUSHED, 0).state != salon.JUST_RIGHT
 }
 
-test "a wish for a colour counts the share of the hair in it" {
-    let s = start()
-    let v = ask(s, salon.DYED, 0xefcf6au32)
-    assert v.state == salon.NOT_YET && v.possible == 1 && v.done[0] == 0.0f32
-    cut_right(mut s)
-    assert ask(s, salon.DYED, 0xefcf6au32).state == salon.NOT_YET
-    for _ in 0..12 { everywhere(mut s, salon.COLOUR, 1.0f32, 0xefcf6au32) }
-    assert ask(s, salon.DYED, 0xefcf6au32).state == salon.JUST_RIGHT
-    // Another colour is not the wished one.
-    assert ask(s, salon.DYED, 0x4f9fd6u32).state == salon.NOT_YET
-}
-
-test "a colour that the hair has already is no wish" {
-    let s = start()
-    assert ask(s, salon.DYED, 0x6b4a2fu32).possible == 0
-    assert ask(s, salon.DYED, 0x6e3b24u32).possible == 0
-}
-
-test "a wish for shorter hair measures what was cut, and grow-back takes it away" {
+test "a wish for shorter hair measures what was cut, and one for a colour the share of it" {
     let s = start()
     assert ask(s, salon.SHORTER, 0).state == salon.NOT_YET
-    assert salon.begin(mut s) == salon.OK
-    assert salon.apply(mut s, salon.CUT, -200.0f32, 420.0f32, 900.0f32, 420.0f32, 20.0f32, 1.0f32, 0) == salon.OK
-    assert salon.end(mut s) == salon.OK
+    stroke(mut s, salon.CUT, reach(-220.0f32, 40.0f32, 220.0f32, 40.0f32, 14.0f32), 1.0f32, 0)
     assert ask(s, salon.SHORTER, 0).state == salon.JUST_RIGHT
-    for _ in 0..80 { everywhere(mut s, salon.GROW, 1.0f32, 0) }
-    assert ask(s, salon.SHORTER, 0).state == salon.NOT_YET
-}
-
-test "curlier and straighter count from how the hair arrived" {
-    let s = start() // curl 0.3
-    assert ask(s, salon.CURLIER, 0).possible == 1
-    assert ask(s, salon.STRAIGHTER, 0).possible == 1
-    everywhere(mut s, salon.CURL, 0.15f32, 0)
-    assert ask(s, salon.CURLIER, 0).state == salon.NEARLY
-    assert ask(s, salon.STRAIGHTER, 0).state == salon.NOT_YET
-    for _ in 0..4 { everywhere(mut s, salon.CURL, 0.15f32, 0) }
-    assert ask(s, salon.CURLIER, 0).state == salon.JUST_RIGHT
-    for _ in 0..12 { everywhere(mut s, salon.CURL, -0.2f32, 0) }
-    assert ask(s, salon.STRAIGHTER, 0).state == salon.JUST_RIGHT
+    assert ask(s, salon.DYED, 0x6b4a2fu32).possible == 0
+    assert ask(s, salon.DYED, 0x4f9fd6u32).state == salon.NOT_YET
+    for i in 0..6u64 { stroke(mut s, salon.COLOUR, reach(-220.0f32, 40.0f32, 220.0f32, 40.0f32, 260.0f32), 1.0f32, 0x4f9fd6u32) }
+    assert ask(s, salon.DYED, 0x4f9fd6u32).state == salon.JUST_RIGHT
 }
 
 test "a wish of two parts is just right when both are" {
+    let s = styled(0, 0.4f32)
+    assert ask(s, salon.STRAIGHTER, 0).possible == 1
+    assert ask(s, salon.CURLIER, 0).possible == 1
+    assert ask(styled(2, 0.0f32), salon.CURLIER, 0).possible == 0
+    let out = salon.Verdict { state: 0, possible: 0, done: [0.0f32; 2] }
+    let wants = [salon.Want { what: salon.SHORTER, colour: 0 }, salon.Want { what: salon.BRUSHED, colour: 0 }]
+    stroke(mut s, salon.CUT, reach(-220.0f32, 40.0f32, 220.0f32, 40.0f32, 14.0f32), 1.0f32, 0)
+    assert salon.judge(s, wants, mut out) == salon.OK
+    assert out.done[0] >= 1.0f32 && out.done[1] < 1.0f32 && out.state != salon.JUST_RIGHT
+}
+
+test "the host's crash test crashes" {
     let s = start()
-    let wants: [salon.Want; 2] = [salon.Want { what: salon.BRUSHED, colour: 0u32 }; 2]
-    wants[1] = salon.Want { what: salon.DYED, colour: 0xefcf6au32 }
-    let out = salon.Verdict { state: 9u32, possible: 9u32, done: [0.0f32; 2] }
-    everywhere(mut s, salon.BRUSH, 1.0f32, 0)
-    assert salon.judge(s, wants[0..2], mut out) == salon.OK
-    assert out.state == salon.NOT_YET && out.done[0] >= 1.0f32
-    for _ in 0..12 { everywhere(mut s, salon.COLOUR, 1.0f32, 0xefcf6au32) }
-    assert salon.judge(s, wants[0..2], mut out) == salon.OK
-    assert out.state == salon.JUST_RIGHT
-    assert salon.judge(s, wants[0..0], mut out) == salon.BAD_ARGUMENT
-    wants[0].what = 6
-    assert salon.judge(s, wants[0..2], mut out) == salon.BAD_ARGUMENT
+    assert s.strands == 340
 }

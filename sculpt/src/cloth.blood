@@ -1,0 +1,321 @@
+/// The clothed body. The torso and the limbs are drawn as grids, not as skin around shapes: so nothing tears at an elbow,
+/// and stripes, checks and hands have clean edges.
+namespace sculpt
+
+/// The outline of a torso at a height.
+priv fn wide(w: Who, y: f32) -> (f32, f32) {
+    let c = w.chest_at
+    let top = torso_top(w)
+    let neck = w.neck.x * 0.95f32
+    if y >= c.y {
+        let t = (y - c.y) / (w.chest.y * 0.97f32)
+        let k = std.f32.sqrt(std.f32.max(1.0f32 - t * t, 0.0f32))
+        // A short rise to the neck above the round of the shoulders.
+        let rise = std.f32.min(neck + std.f32.max(top - y, 0.0f32) * 1.1f32, w.chest.x * 0.55f32)
+        let rx = std.f32.max(w.chest.x * 0.95f32 * k, if y <= top { rise } else { neck })
+        let rz = std.f32.max(w.chest.z * 0.92f32 * k, if y <= top { std.f32.min(rise, w.chest.z * 0.7f32) } else { neck })
+        return (rx, rz)
+    }
+    // Below the shoulders the sides fall nearly straight, as in the drawing.
+    let low = smooth(0.0f32, c.y + 385.0f32, c.y - y)
+    (w.chest.x * (0.95f32 - 0.06f32 * low), w.chest.z * (0.92f32 - 0.12f32 * low))
+}
+
+priv fn torso_top(w: Who) -> f32 { 0.0f32 - 150.0f32 * w.s }
+
+/// The front of the torso at (x, y).
+priv fn chest_z(w: Who, x: f32, y: f32) -> f32 {
+    let (rx, rz) = wide(w, std.f32.min(y, torso_top(w)))
+    let u = std.f32.min(std.f32.abs(x) / rx, 0.985f32)
+    w.chest_at.z + rz * std.f32.pow(1.0f32 - std.f32.pow(u, 2.4f32), 1.0f32 / 2.4f32)
+}
+
+/// A point of the torso, `a` around from the front, and the way out of it there.
+priv fn around(w: Who, a: f32, y: f32, off: f32) -> V3 {
+    let (rx, rz) = wide(w, y)
+    let (sa, ca) = (sin(a), cos(a))
+    v((rx + off) * std.f32.copysign(std.f32.pow(std.f32.abs(sa), 2.0f32 / 2.4f32), sa), y, w.chest_at.z + (rz + off) * std.f32.copysign(std.f32.pow(std.f32.abs(ca), 2.0f32 / 2.4f32), ca))
+}
+
+/// A flat shape on the front of the torso: the four corners in turn, counter-clockwise, `off` before the cloth.
+priv fn patch(mut m: Mesh, w: Who, a: V3, b: V3, c: V3, d: V3, off: f32, colour: V3) {
+    let n = 10u64
+    let first = m.pos.len().to_u32()
+    for i in 0..n + 1 {
+        let t = i.to_f32() / n.to_f32()
+        for j in 0..n + 1 {
+            let u = j.to_f32() / n.to_f32()
+            let p = mix(mix(a, b, u), mix(d, c, u), t)
+            let _ = m.point(v(p.x, p.y, chest_z(w, p.x, p.y) + off), colour)
+        }
+    }
+    let k = (n + 1).to_u32()
+    for i in 0..n.to_u32() {
+        for j in 0..n.to_u32() {
+            let q = first + i * k + j
+            m.quad(q, q + 1u32, q + k + 1u32, q + k)
+        }
+    }
+}
+
+/// A ribbon of half width `half` on the front of the torso, from `a` to `b`.
+priv fn band(mut m: Mesh, w: Who, a: V3, b: V3, half: f32, off: f32, colour: V3) {
+    let along = unit(sub(b, a))
+    let across = v(0.0f32 - along.y * half, along.x * half, 0.0f32)
+    patch(mut m, w, sub(a, across), sub(b, across), add(b, across), add(a, across), off, colour)
+}
+
+/// A round dot lying on the cloth.
+priv fn dot_at(mut m: Mesh, w: Who, a: f32, y: f32, r: f32, colour: V3) {
+    let mid = around(w, a, y, 1.6f32)
+    let flat = around(w, a, y, 0.6f32)
+    let out = unit(sub(around(w, a, y, 12.0f32), flat))
+    let up = unit(sub(around(w, a, y + 4.0f32, 0.6f32), flat))
+    let right = unit(cross(up, out))
+    let first = m.point(mid, colour)
+    for i in 0..15u64 {
+        let t = i.to_f32() / 14.0f32 * 2.0f32 * PI
+        let _ = m.point(add(flat, add(scale(right, r * cos(t)), scale(up, r * sin(t)))), colour)
+    }
+    for i in 0..14u32 { m.tri(first, first + 1u32 + i, first + 2u32 + i) }
+}
+
+priv fn stripe(w: Who, y: f32) -> bool {
+    let from = (y - w.chest_at.y + 400.0f32 * w.s) / (36.0f32 * w.s)
+    from - std.f32.floor(from) < 0.42f32
+}
+
+/// The colour of the cloth: `row` and `col` are the middle of the cell it belongs to.
+priv fn weave_of(w: Who, col: f32, row: f32) -> V3 {
+    let top = hex(w.top)
+    if w.name == "kofi" { return if stripe(w, row) { hex(w.trim) } else { top } }
+    if w.name == "sami" {
+        let a = col / 0.36f32
+        let across = (row + 600.0f32) / 40.0f32
+        let lines = (if a - std.f32.floor(a) < 0.22f32 { 1u64 } else { 0u64 }) + (if across - std.f32.floor(across) < 0.22f32 { 1u64 } else { 0u64 })
+        return if lines == 0 { top } else if lines == 1 { hex(0x456038) } else { hex(w.trim) }
+    }
+    top
+}
+
+/// The places where the weave changes, and enough between them to be round.
+priv fn cuts(from: f32, to: f32, step: f32, period: f32, part: f32, zero: f32) -> Vec<f32> {
+    let out: Vec<f32> = [from]
+    let at = from
+    while at < to {
+        let next = std.f32.min(at + step, to)
+        if period > 0.0f32 {
+            let n = std.f32.floor((at - zero) / period)
+            let edges: [f32; 3] = [zero + n * period + part * period, zero + (n + 1.0f32) * period, zero + (n + 1.0f32) * period + part * period]
+            for i in 0..3u64 {
+                if edges[i] > at + 0.01f32 {
+                    next = std.f32.min(next, edges[i])
+                    break
+                }
+            }
+        }
+        out.push(next)
+        at = next
+    }
+    out
+}
+
+priv fn torso(mut m: Mesh, w: Who) {
+    let bottom = -385.0f32
+    let top = torso_top(w)
+    let (row_period, row_part, row_zero) = if w.name == "kofi" { (36.0f32 * w.s, 0.42f32, w.chest_at.y - 400.0f32 * w.s) } else if w.name == "sami" { (40.0f32, 0.22f32, -600.0f32) } else { (0.0f32, 0.0f32, 0.0f32) }
+    let (col_period, col_part) = if w.name == "sami" { (0.36f32, 0.22f32) } else { (0.0f32, 0.0f32) }
+    let rows = cuts(bottom, top, 9.0f32, row_period, row_part, row_zero)
+    let cols = cuts(0.0f32 - PI, PI, 0.16f32, col_period, col_part, 0.0f32)
+    // Each cell has its own colour. Points are shared along a row band only where the colour goes on.
+    let plain = w.name != "kofi" && w.name != "sami"
+    let last: Vec<u32> = []
+    let first = m.pos.len().to_u32()
+    if plain {
+        for i in 0..rows.len() { for j in 0..cols.len() { let _ = m.point(around(w, cols[j], rows[i], 0.0f32), hex(w.top)) } }
+        let k = cols.len().to_u32()
+        for i in 0..rows.len().to_u32() - 1u32 {
+            for j in 0..k - 1u32 {
+                let a = first + i * k + j
+                m.quad(a, a + 1u32, a + k + 1u32, a + k)
+            }
+        }
+        return
+    }
+    for i in 0..rows.len() - 1 {
+        for j in 0..cols.len() - 1 {
+            let colour = weave_of(w, 0.5f32 * (cols[j] + cols[j + 1]), 0.5f32 * (rows[i] + rows[i + 1]))
+            let a = m.point(around(w, cols[j], rows[i], 0.0f32), colour)
+            let b = m.point(around(w, cols[j + 1], rows[i], 0.0f32), colour)
+            let c = m.point(around(w, cols[j + 1], rows[i + 1], 0.0f32), colour)
+            let d = m.point(around(w, cols[j], rows[i + 1], 0.0f32), colour)
+            m.quad(a, b, c, d)
+        }
+    }
+}
+
+/// A limb along three points, thick to thin, with round ends.
+priv fn sleeve(mut m: Mesh, w: Who, a: V3, through: V3, b: V3, from: f32, to: f32, colour: V3, striped: bool) {
+    let path = curve(a, through, b, 44)
+    let points: Vec<V3> = []
+    let radii: Vec<f32> = []
+    let n = path.len()
+    let cap = unit(sub(path[0], path[1]))
+    let tail = unit(sub(path[n - 1], path[n - 2]))
+    points.push(add(path[0], scale(cap, from * 0.9f32)))
+    radii.push(0.0f32)
+    points.push(add(path[0], scale(cap, from * 0.6f32)))
+    radii.push(from * 0.75f32)
+    for i in 0..n {
+        points.push(path[i])
+        radii.push(from + (to - from) * i.to_f32() / (n - 1).to_f32())
+    }
+    points.push(add(path[n - 1], scale(tail, to * 0.6f32)))
+    radii.push(to * 0.75f32)
+    points.push(add(path[n - 1], scale(tail, to * 0.9f32)))
+    radii.push(0.0f32)
+    if !striped {
+        m.tube(points, radii, 18, colour)
+        return
+    }
+    // One tube for each band along the arm, so that the edges are straight.
+    let from_at = 0u64
+    while from_at + 1 < points.len() {
+        let band = from_at / 7
+        let to_at = from_at
+        while to_at + 1 < points.len() && to_at / 7 == band { to_at += 1 }
+        let some: Vec<V3> = []
+        let thick: Vec<f32> = []
+        for i in from_at..to_at + 1 {
+            some.push(points[i])
+            thick.push(radii[i])
+        }
+        m.tube(some, thick, 18, if band % 2 == 1 && band < 6 { hex(w.trim) } else { colour })
+        from_at = to_at
+    }
+}
+
+priv fn limbs(mut m: Mesh, w: Who) {
+    let s = w.s
+    let c = w.chest_at
+    let top = hex(w.top)
+    let legs = hex(w.trousers)
+    let skin_colour = hex(w.skin)
+    let shoe = hex(0x4a352a)
+    let seat = -390.0f32
+    for side in [-1.0f32, 1.0f32] {
+        let shoulder = v(side * w.chest.x * 0.7f32, c.y - 4.0f32 * s, c.z)
+        let elbow = v(side * w.chest.x * 0.98f32, c.y - 92.0f32 * s, c.z + 24.0f32)
+        let wrist = v(side * 50.0f32 * s, seat + 74.0f32, 74.0f32)
+        sleeve(mut m, w, shoulder, elbow, wrist, 34.0f32 * s, 18.0f32 * s, top, w.name == "kofi")
+        // The hand lies in the lap, above the knees and apart from them.
+        let palm = v(side * 33.0f32 * s, seat + 66.0f32, 92.0f32)
+        m.blob(palm, v(17.0f32 * s, 11.0f32 * s, 15.0f32 * s), 2.4f32, 12, 20, skin_colour)
+        for i in 0..4u64 {
+            let x = palm.x + (i.to_f32() - 1.5f32) * 7.4f32 * s
+            let root = v(x, palm.y - 3.0f32, palm.z + 8.0f32)
+            sleeve(mut m, w, root, v(x - side * 2.0f32, root.y - 7.0f32, root.z + 9.0f32), v(x - side * 5.0f32, root.y - 17.0f32 * s, root.z + 9.0f32), 4.2f32 * s, 3.6f32 * s, skin_colour, false)
+        }
+        let hip = v(side * 48.0f32 * s, seat + 12.0f32, -18.0f32)
+        let knee = v(side * 70.0f32 * s, seat + 22.0f32, 80.0f32)
+        let foot = v(side * 70.0f32 * s, -420.0f32, 98.0f32)
+        sleeve(mut m, w, hip, v(side * 60.0f32 * s, seat + 20.0f32, 40.0f32), knee, 32.0f32 * s, 25.0f32 * s, legs, false)
+        sleeve(mut m, w, knee, v(side * 71.0f32 * s, -396.0f32, 100.0f32), foot, 25.0f32 * s, 17.0f32 * s, legs, false)
+        m.blob(v(side * 70.0f32 * s, -422.0f32, 112.0f32), v(23.0f32 * s, 13.0f32 * s, 34.0f32 * s), 2.6f32, 12, 20, shoe)
+    }
+}
+
+pub fn body(w: Who) -> Mesh {
+    let s = w.s
+    let m = Mesh.new()
+    torso(mut m, w)
+    limbs(mut m, w)
+    let trim = hex(w.trim)
+    let top = torso_top(w)
+    let skin_colour = hex(w.skin)
+    let cream = hex(0xf3ead8)
+    // The neck hole: a ring where the torso ends.
+    let neck = w.neck.x * 0.97f32
+    let hole: Vec<V3> = []
+    let radii: Vec<f32> = []
+    for i in 0..33u64 {
+        let a = i.to_f32() / 32.0f32 * 2.0f32 * PI
+        hole.push(v(sin(a) * neck, top - 1.0f32, w.chest_at.z + cos(a) * neck))
+        radii.push(4.5f32 * s)
+    }
+    let edge = if w.name == "kofi" || w.name == "nell" { trim } else { cream }
+    // The wrap top and the cardigan are open at the neck.
+    if w.name != "ada" && w.name != "ruth" { m.tube(hole, radii, 10, edge) }
+    let y = top
+    if w.name == "nell" {
+        // Dots all around, and a scalloped collar.
+        for row in 0..6u64 {
+            let h = y - 46.0f32 * s - row.to_f32() * 31.0f32 * s
+            for i in 0..12u64 {
+                let a = (i.to_f32() + (if row % 2 == 0 { 0.0f32 } else { 0.5f32 })) / 12.0f32 * 2.0f32 * PI - PI
+                dot_at(mut m, w, a, h, 7.5f32 * s, trim)
+            }
+        }
+        for i in 0..7u64 {
+            let a = (i.to_f32() - 3.0f32) / 3.0f32 * 1.75f32
+            let h = y - 12.0f32 * s - 18.0f32 * s * cos(a)
+                        dot_at(mut m, w, a, h, 17.0f32 * s, trim)
+        }
+    }
+    if w.name == "juno" {
+        // A sailor collar with its own stripe, and the red button.
+        for side in [-1.0f32, 1.0f32] {
+            let inner = v(side * 24.0f32 * s, y + 1.0f32, 0.0f32)
+            let point = v(side * 2.0f32, y - 88.0f32 * s, 0.0f32)
+            let outer = v(side * 82.0f32 * s, y - 50.0f32 * s, 0.0f32)
+            let low = v(side * 2.0f32, y - 120.0f32 * s, 0.0f32)
+            if side > 0.0f32 { patch(mut m, w, point, low, outer, inner, 4.0f32, cream) }
+            else { patch(mut m, w, inner, outer, low, point, 4.0f32, cream) }
+            band(mut m, w, v(side * 68.0f32 * s, y - 52.0f32 * s, 0.0f32), v(side * 1.0f32, y - 104.0f32 * s, 0.0f32), 3.0f32 * s, 5.4f32, hex(w.top))
+        }
+        m.blob(v(0.0f32, y - 128.0f32 * s, chest_z(w, 0.0f32, y - 128.0f32 * s) + 2.0f32), v(13.0f32 * s, 13.0f32 * s, 6.0f32 * s), 2.0f32, 10, 20, hex(0xe4736a))
+    }
+    if w.name == "ada" {
+        // A wrap top: the open neck, two gold edges crossing, and a zigzag border below.
+        let low = v(0.0f32, y - 78.0f32, 0.0f32)
+        patch(mut m, w, v(-34.0f32, y, 0.0f32), low, v(1.0f32, y - 77.0f32, 0.0f32), v(34.0f32, y, 0.0f32), 1.6f32, skin_colour)
+        band(mut m, w, v(38.0f32, y + 2.0f32, 0.0f32), low, 6.0f32, 3.0f32, trim)
+        band(mut m, w, v(-38.0f32, y + 2.0f32, 0.0f32), v(4.0f32, y - 84.0f32, 0.0f32), 6.0f32, 3.4f32, trim)
+        band(mut m, w, v(4.0f32, y - 82.0f32, 0.0f32), v(-52.0f32, y - 128.0f32, 0.0f32), 6.0f32, 3.4f32, trim)
+        for i in 0..10u64 {
+            let x = -110.0f32 + i.to_f32() * 22.0f32
+            let (a, b) = if i % 2 == 0 { (y - 150.0f32, y - 136.0f32) } else { (y - 136.0f32, y - 150.0f32) }
+            band(mut m, w, v(x, a, 0.0f32), v(x + 22.0f32, b, 0.0f32), 4.0f32, 2.6f32, trim)
+        }
+    }
+    if w.name == "sami" {
+        for side in [-1.0f32, 1.0f32] {
+            let inner = v(side * 3.0f32, y - 42.0f32, 0.0f32)
+            let a = v(side * 30.0f32, y + 4.0f32, 0.0f32)
+            let b = v(side * 58.0f32, y - 10.0f32, 0.0f32)
+            let point = v(side * 30.0f32, y - 60.0f32, 0.0f32)
+            if side > 0.0f32 { patch(mut m, w, inner, point, b, a, 3.0f32, cream) } else { patch(mut m, w, a, b, point, inner, 3.0f32, cream) }
+        }
+        for i in 0..4u64 {
+            let h = y - 66.0f32 - i.to_f32() * 32.0f32
+            m.blob(v(0.0f32, h, chest_z(w, 0.0f32, h) + 1.5f32), v(6.0f32, 6.0f32, 3.0f32), 2.0f32, 6, 12, cream)
+        }
+    }
+    if w.name == "ruth" {
+        // A blouse in the opening of the cardigan, its edges, pearls and buttons.
+        let low = y - 112.0f32
+        patch(mut m, w, v(-44.0f32, y, 0.0f32), v(-1.0f32, low, 0.0f32), v(1.0f32, low, 0.0f32), v(44.0f32, y, 0.0f32), 1.6f32, cream)
+        for side in [-1.0f32, 1.0f32] { band(mut m, w, v(side * 47.0f32, y + 2.0f32, 0.0f32), v(side * 2.0f32, low - 3.0f32, 0.0f32), 5.5f32, 3.0f32, trim) }
+        band(mut m, w, v(0.0f32, low, 0.0f32), v(0.0f32, y - 210.0f32, 0.0f32), 5.5f32, 3.0f32, trim)
+        for i in 0..13u64 {
+            let t = i.to_f32() / 12.0f32 * 2.0f32 - 1.0f32
+            let (x, h) = (t * 36.0f32, y - 14.0f32 - 30.0f32 * (1.0f32 - t * t))
+            m.blob(v(x, h, chest_z(w, x, h) + 5.0f32), v(4.6f32, 4.6f32, 4.6f32), 2.0f32, 6, 10, hex(0xfffaf0))
+        }
+        for i in 0..3u64 {
+            let h = y - 132.0f32 - i.to_f32() * 30.0f32
+            m.blob(v(12.0f32, h, chest_z(w, 12.0f32, h) + 2.0f32), v(6.0f32, 6.0f32, 3.0f32), 2.0f32, 6, 12, cream)
+        }
+    }
+    m
+}

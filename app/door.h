@@ -25,7 +25,7 @@ public:
     QVariantMap visitor(const QString &who) const {
         const QString folder = data_.absoluteFilePath("visitors/" + who);
         QVariantMap person = read(folder + ".json");
-        person["hair"] = read(folder + "/hair.json");
+        person["hair"] = read(folder + "/hair3d.json");
         return {{"visitor", person}, {"folder", QUrl::fromLocalFile(folder)}};
     }
     Q_INVOKABLE QVariantMap next() {

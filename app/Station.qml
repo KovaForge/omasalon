@@ -31,15 +31,14 @@ Item {
             sourceSize: Qt.size(width * 2, height * 2)
         }
     }
-    Rectangle {
-        visible: modelData.colour !== undefined
+    Rectangle { // round the chosen jar, which itself stands behind, in the 3D salon
+        visible: modelData.colour !== undefined && station.chosen
         anchors.fill: parent
-        anchors.topMargin: 6
-        color: modelData.colour ?? "transparent"
-        border.width: station.chosen ? 5 : 0
+        anchors.margins: -5
+        radius: 14
+        color: "transparent"
+        border.width: 5
         border.color: look.tile
-        Rectangle { x: -2; y: -6; width: parent.width + 4; height: 12; color: look.lid }
-        Rectangle { x: 8; y: 15; width: 6; height: parent.height - 24; color: "#66ffffff" }
     }
     TapHandler {
         gesturePolicy: TapHandler.ReleaseWithinBounds

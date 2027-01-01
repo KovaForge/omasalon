@@ -8,6 +8,7 @@ Window {
     required property url lookFolder
     required property url visitorFolder
     property alias chair: chair
+    property bool light: false        // the setting for a small computer, see app/main.cpp
     property var sounds: null          // what is heard; silent without it
     property var door: null            // gives the next visitor; without it, Done does nothing
     property real pace: 1              // of the goodbye, the arrival and the wishes: the tests are in a hurry
@@ -47,11 +48,9 @@ Window {
         const next = door.next()
         if (sounds)
             sounds.hush()
-        seat.active = false // nothing of the last visitor stays: not the drawings, not what lay on the floor
         visitorFolder = next.folder
         visitor = next.visitor
         delighted = false
-        seat.active = true
         phase = "coming"
         arrival.start()
     }
@@ -59,7 +58,8 @@ Window {
     SequentialAnimation {
         id: goodbye
         ScriptAction { script: { window.mirror = true; if (window.voice) window.voice.look() } }
-        PauseAnimation { duration: 700 * window.pace }
+        // Whoever was turned round looks into the mirror too.
+        NumberAnimation { target: chair; property: "yaw"; to: 0; duration: 700 * window.pace; easing.type: Easing.InOutSine }
         ScriptAction { script: window.delighted = true }
         PauseAnimation { duration: 1100 * window.pace }
         ScriptAction { script: window.mirror = false }
@@ -82,8 +82,12 @@ Window {
         colours: window.layout.stations.filter(s => s.do === "colour").map(s => s.colour)
         awake: window.phase === "here"
         pace: window.pace
-        onFulfilled: if (seat.item) seat.item.react("delight", 1)
+        onFulfilled: window.cheer()
     }
+
+    property bool cheering: false
+    function cheer() { cheering = true; cheered.restart() }
+    Timer { id: cheered; interval: 1400; onTriggered: window.cheering = false }
 
     // The window decides, not the device: the same program runs on other computers.
     readonly property var layout: width >= height ? look.layouts.landscape : look.layouts.portrait
@@ -93,7 +97,7 @@ Window {
 
     Rectangle { // the floor goes on where the window is wider than the room
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: stage.y + room.floorAt * window.fit > 0 ? parent.height - stage.y - room.floorAt * window.fit : 0
+        height: stage.y + window.layout.floorAt * window.fit > 0 ? parent.height - stage.y - window.layout.floorAt * window.fit : 0
         color: look.floor
     }
 
@@ -107,14 +111,6 @@ Window {
         x: (window.width - width * scale) / 2
         y: (window.height - height * scale) / 2
 
-        Image {
-            id: room
-            readonly property real floorAt: window.layout.floorAt
-            anchors.fill: parent
-            source: window.lookFolder + "/" + window.layout.room
-            sourceSize: Qt.size(Math.round(width * window.fit * Screen.devicePixelRatio), Math.round(height * window.fit * Screen.devicePixelRatio))
-        }
-
         Chair {
             id: chair
             anchors.fill: parent
@@ -125,41 +121,20 @@ Window {
             seated: window.phase === "here" && window.gone === 0 && !grownups.open
         }
 
-        Loader {
+        Scene {
             id: seat
-            // Walking in and out, from the left, with a small hop at every step.
-            x: chair.origin.x + window.gone * window.layout.away
-            y: chair.origin.y - Math.abs(Math.sin(window.gone * 5 * Math.PI)) * 14
-            scale: chair.zoom
-            transformOrigin: Item.TopLeft
-            opacity: Math.min(1, (1 - window.gone) * 5)
-            sourceComponent: Visitor {
-                chair: window.chair
-                folder: window.visitorFolder
-                pixels: window.fit * window.chair.zoom * Screen.devicePixelRatio
-                ground: litter
-                width: 1 // the mirror shows nothing of an item without a size
-                height: 1
-                gazing: window.phase === "goodbye"
-                pleased: window.delighted
-                gaze: Qt.point((window.layout.mirror[0] - chair.origin.x) / chair.zoom, (window.layout.mirror[1] - chair.origin.y) / chair.zoom)
-            }
-        }
-
-        Image { // what stands in front of the chair
+            objectName: "seat"
             anchors.fill: parent
-            source: window.layout.front ? window.lookFolder + "/" + window.layout.front : ""
-            sourceSize: room.sourceSize
-        }
-
-        Item { // what fell off lies in front of the table, placed as the visitor is
-            id: litter
-            objectName: "litter"
-            x: chair.origin.x
-            y: chair.origin.y
-            scale: chair.zoom
-            transformOrigin: Item.TopLeft
-            opacity: window.phase === "goodbye" ? 1 - window.gone : 1
+            chair: chair
+            light: window.light
+            folder: window.visitorFolder
+            jars: window.layout.stations.filter(s => s.do === "colour")
+            // Walking in and out, to the left, with a small hop at every step.
+            away: window.gone * window.layout.away / chair.zoom
+            hop: Math.abs(Math.sin(window.gone * 5 * Math.PI)) * 14
+            happy: window.delighted || window.cheering
+            gazing: window.phase === "goodbye"
+            gaze: Qt.point((window.layout.mirror[0] - chair.origin.x) / chair.zoom, (window.layout.mirror[1] - chair.origin.y) / chair.zoom)
         }
 
         Item {
@@ -219,6 +194,12 @@ Window {
             y: at[1] + (window.mirror ? 0 : 60)
             width: at[2]
             height: at[3]
+            // Around the face, as wide as the glass is for its height. Taken from the layout and not from the chair,
+            // whose own values are not there yet when this is first worked out.
+            readonly property rect face: {
+                const c = window.layout.character, z = window.layout.zoom, sits = window.visitor.sits ?? 0
+                return Qt.rect(c[0] - 210 * z, c[1] + sits - 230 * z, 420 * z, 420 * z * (at[3] - 32) / (at[2] - 32))
+            }
             opacity: window.mirror ? 1 : 0
             visible: opacity > 0
             Behavior on y { NumberAnimation { duration: 300 * window.pace; easing.type: Easing.OutBack } }
@@ -233,9 +214,8 @@ Window {
             ShaderEffectSource {
                 anchors.fill: parent
                 anchors.margins: 16
-                sourceItem: glass.visible ? seat.item : null
-                // Around the face, as wide as the glass is for its height.
-                sourceRect: Qt.rect(-210, -230, 420, 420 * height / Math.max(width, 1))
+                sourceItem: glass.visible ? seat : null
+                sourceRect: glass.face
                 textureSize: Qt.size(width * window.fit * Screen.devicePixelRatio, height * window.fit * Screen.devicePixelRatio)
                 transform: Scale { origin.x: (glass.width - 32) / 2; xScale: -1 }
             }

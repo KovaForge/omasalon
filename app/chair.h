@@ -2,8 +2,7 @@
 #include <QColor>
 #include <QElapsedTimer>
 #include <QPointF>
-#include <QRectF>
-#include <QUrl>
+#include <QVector3D>
 #include <QQuickItem>
 #include <QVariantMap>
 #include <vector>
@@ -14,6 +13,9 @@
 class Chair : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(qreal yaw READ yaw WRITE setYaw NOTIFY yawChanged) // how far the head is turned, in degrees
+    Q_PROPERTY(QVector3D eye READ eye NOTIFY eyeChanged)          // where the camera stands, see docs/CORE_API.md
+    Q_PROPERTY(qreal fov MEMBER Fov CONSTANT)
     Q_PROPERTY(QVariantMap character READ character WRITE setCharacter NOTIFY characterChanged)
     Q_PROPERTY(QPointF origin MEMBER origin_ NOTIFY originChanged)
     Q_PROPERTY(qreal zoom MEMBER zoom_ NOTIFY originChanged)
@@ -25,6 +27,11 @@ class Chair : public QQuickItem {
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY lookChanged)
     Q_PROPERTY(qreal floor READ floor WRITE setFloor NOTIFY floorChanged) // from the face down, where cut hair lands
 public:
+    static constexpr qreal Fov = 22; // of the camera, up and down
+    static constexpr qreal Finger = 56; // the margin round head and hair where a touch is for the tool, in window points
+    qreal yaw() const { return yaw_; }
+    void setYaw(qreal degrees);
+    QVector3D eye() const;
     explicit Chair(QQuickItem *parent = nullptr);
 
     QVariantMap character() const { return character_; }
@@ -41,22 +48,20 @@ public:
     void setFloor(qreal y);
 
     Q_INVOKABLE void undo();
-    // Whether hair in front of the head is still there, for what is clipped to it.
-    Q_INVOKABLE bool hairAt(qreal x, qreal y, bool behind = false) const;
-    // Where a drawing has anything on it, in parts of its width and height.
-    Q_INVOKABLE static QRectF inkBox(const QUrl &drawing);
+    // Whether hair is still there, in the space of the head, for what is clipped to it.
+    Q_INVOKABLE bool hairAt(qreal x, qreal y, qreal z) const;
     // The same three steps for a finger, a mouse and the demo. Points are stage points from the face.
     void press(QPointF p);
     void drag(QPointF p);
     void release(bool cancelled);
 
-    void addLayer(QQuickItem *layer) { layers_.append(layer); }
-    void removeLayer(QQuickItem *layer) { layers_.removeAll(layer); }
-
     // Counters for the measurements. See docs/MEASURING.md.
     struct Stats { int pictures = 0, steps = 0; std::vector<float> step, mesh, gap; } stats;
 
 signals:
+    void redraw(); // once for each picture in which the hair may have changed
+    void yawChanged();
+    void eyeChanged();
     void characterChanged();
     void originChanged();
     void toolChanged();
@@ -74,6 +79,7 @@ signals:
 
 protected:
     void itemChange(ItemChange change, const ItemChangeData &data) override;
+    void geometryChange(const QRectF &now, const QRectF &was) override;
     void touchEvent(QTouchEvent *e) override;
     void touchUngrabEvent() override;
     void mousePressEvent(QMouseEvent *e) override;
@@ -86,6 +92,10 @@ private:
     void wake();
     void check(Core::Result r);
     void use(bool first = false); // the tool does its work from where it last did it to where it is now
+    salon_Reach reach(QPointF from, QPointF to, float radius) const;
+    bool beside(QPointF p) const; // neither on the head nor near hair: a drag there turns the head
+    qreal yaw_ = 0, turnFrom_ = 0, turnAt_ = 0;
+    bool turning_ = false;
 
     Core core_;
     QVariantMap character_;
@@ -99,6 +109,5 @@ private:
     int finger_ = -1;
     double late_ = 0; // seconds that the clock still owes the simulation
     QElapsedTimer clock_;
-    QList<QQuickItem *> layers_;
     QMetaObject::Connection frames_;
 };

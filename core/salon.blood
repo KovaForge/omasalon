@@ -1,22 +1,23 @@
-/// The game core of OmaSalon: hair, tools and undo. No window, no files, no clock.
-/// The C interface is in api.blood.
+/// The game core of OmaSalon: hair in three dimensions, tools and undo. No window, no files, no clock, no camera.
+/// The C interface is in api.blood; space, units and layouts are in docs/CORE_API.md. y is up.
 namespace salon
 
-pub const API: u32 = 7
+pub const API: u32 = 8
 
-pub const MAX_STRANDS: u64 = 400
+pub const MAX_STRANDS: u64 = 900
 pub const POINTS: u64 = 16
-pub const MAX_POINTS: u64 = 6400 // MAX_STRANDS * POINTS
-pub const ROWS: u64 = 31
-pub const ROW_VERTS: u64 = 4
-const CAP: u64 = 6 // rows of a round end
+pub const MAX_POINTS: u64 = 14400 // MAX_STRANDS * POINTS
+pub const ROWS: u64 = 24
+pub const ROW_VERTS: u64 = 2
+const CAP: f32 = 0.16f32 // the part of a strand with round ends that narrows to the tip
 const CURLY: u32 = 2 // a lock's `round` for curly hair
 const SMALL: f32 = 0.55f32 // the width of the smallest bump that is left of a curl, in parts of the whole width
-const TUFT: f32 = 20.0f32 // the longest piece of drawn hair, in stage points
+const TUFT: f32 = 22.0f32 // the longest piece of cut hair
 const TUFTS: u64 = 3 // from one strand in one cut
-const STUB: f32 = 40.0f32 // the shortest straight drawn hair that is drawn, in stage points
-const CRUMBS: u64 = 72 // pieces of drawn hair at a time: the oldest go, so that no pile builds up
+const STUB: f32 = 24.0f32 // the shortest straight hair that is drawn
+const CRUMBS: u64 = 96 // pieces at a time: the oldest go, so that no pile builds up
 const SHARE: u64 = 20 // strands to each side that share their colour in a coil
+const SKIN: f32 = 2.0f32 // hair lies this far off a body
 pub const PIECES: u64 = 192
 pub const PIECE_ROWS: u64 = 8
 pub const UNDO_STEPS: u64 = 24
@@ -66,70 +67,74 @@ pub struct Limits {
     api: u32, strands: u32, points: u32, rows: u32, row_verts: u32, pieces: u32, piece_rows: u32, undo_steps: u32
 }
 
-/// What a character's hair is like. Comes from a data file. Lengths are stage points.
 @repr(C) @derive(Copy)
-pub struct Character {
-    head_x: f32, head_y: f32, head_rx: f32, head_ry: f32
-    length: f32, fringe: f32, width: f32, floor_y: f32
-    curl: f32, colour: u32, back: u32, front: u32, seed: u32
-    // The shape of the hairstyle that the character arrives with.
-    parting: f32, side_out: f32, back_out: f32 // how wide the fringe is, and how far the ends stand out, in head widths
-    side_bend: f32, back_bend: f32, fringe_bend: f32 // how far down a strand has turned downwards, from above 0 to 1
-}
+pub struct Vec3 { x: f32, y: f32, z: f32 }
 
-/// A lock of a drawn hairstyle. `p` is three rows of three points: where the strands start, where they pass and
-/// where they end, each row from the left to the right. The strands of the lock lie between them.
+/// A round body that hair does not pass into: its middle and three half widths.
+@repr(C) @derive(Copy)
+pub struct Body { x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32 }
+
+/// The visitor as far as hair is concerned. Comes from data files.
+@repr(C) @derive(Copy)
+pub struct Character { head: Body, neck: Body, shoulders: Body, floor_y: f32, colour: u32, seed: u32 }
+
+/// A lock of a hairstyle. `p` is three rows of three points: where the strands start, where they pass and where
+/// they end, each row from one side to the other. The strands of the lock lie between them.
 @repr(C) @derive(Copy)
 pub struct Lock {
-    front: u32, strands: u32
-    width: f32 // of one strand
+    strands: u32
     round: u32 // 0: cut straight, as of a bob. 1: the ends are round. 2: curly, round too, and what is cut shrinks
+    width: f32 // of one strand
     curl: f32
-    p: [Vec2; 9]
+    p: [Vec3; 9]
 }
+
+/// The ray under the finger: the camera's place, and where the finger was and is on the plane through the origin
+/// that faces it. `radius` is the reach of the tool on that plane.
 @repr(C) @derive(Copy)
-pub struct Point { x: f32, y: f32, px: f32, py: f32 }
+pub struct Reach { eye: Vec3, from: Vec3, to: Vec3, radius: f32 }
+
 @repr(C) @derive(Copy)
-pub struct Vec2 { x: f32, y: f32 }
-/// The look of one point on a strand. Colour is 0xRRGGBB; curl and wet go from 0 to 1, and tidy (how well it
-/// is brushed) from 0 to TIDY. Small numbers, because the state holds 27 looks.
+pub struct Point { x: f32, y: f32, z: f32, px: f32, py: f32, pz: f32 }
+/// The look of one point on a strand. Colour is 0xRRGGBB; curl goes from 0 to 1, and tidy (how well it is
+/// brushed) from 0 to TIDY.
 @repr(C) @derive(Copy)
-pub struct Style { curl: f32, wet: u16, tidy: u16, colour: u32 }
+pub struct Style { curl: f32, tidy: u32, colour: u32 }
 @repr(C) @derive(Copy)
 pub struct Piece {
-    x: f32, y: f32, vx: f32, vy: f32, spin: f32, drop: f32
-    head: f32, tail: f32
+    x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, spin: f32, half: f32
     colour: u32, state: u32, stroke: u32
-    shape: [Vec2; 8]
+    shape: [Vec3; 8]
 }
 
 /// Everything a tool can change, and so everything that undo brings back.
 @repr(C) @derive(Copy)
-pub struct Look { length: [f32; 400], style: [Style; 6400] }
+pub struct Look { length: [f32; 900], style: [Style; 14400] }
 
 /// The whole game state in one block of memory that the host owns. The host may read it, never write it.
 @repr(C)
 pub struct State {
-    api: u32, strands: u32, back: u32, stroke: u32
+    api: u32, strands: u32, stroke: u32
     undo_count: u32, undo_next: u32, next_piece: u32, ticks: u32
     moving: u32, quiet: u32, changed: u32, pieces_alive: u32
-    width: f32, floor_y: f32
-    head_x: f32, head_y: f32, head_rx: f32, head_ry: f32
+    floor_y: f32
+    head: Body, neck: Body, shoulders: Body
     serial: u32, undo_serial: [u32; 24]
-    wide: [f32; 400] // 0 for a strand without a drawn lock: it is as wide as the character's hair and thins out
-    round: [u32; 400]
+    wide: [f32; 900]
+    round: [u32; 900]
     look: Look
     before: Look
     first: Look
-    point: [Point; 6400]
-    rest: [Vec2; 6400]
+    point: [Point; 14400]
+    rest: [Vec3; 14400]
     piece: [Piece; 192]
     undo: [Look; 24]
 }
 
-/// One vertex in the layout that Qt Quick's vertex colour material takes: premultiplied R, G, B, A bytes.
+/// One vertex of a ribbon: the middle of the strand, its direction, half the width (negative for one edge),
+/// how far along the strand, and the colour. The window's shader turns the ribbon to the viewer.
 @repr(C) @derive(Copy)
-pub struct Vertex { x: f32, y: f32, rgba: u32 }
+pub struct Vertex { x: f32, y: f32, z: f32, tx: f32, ty: f32, tz: f32, side: f32, along: f32, r: f32, g: f32, b: f32, a: f32 }
 
 /// One part of a wish. `colour` counts for DYED only.
 @repr(C) @derive(Copy)
@@ -149,10 +154,17 @@ fn clamp(v: f32, lo: f32, hi: f32) -> f32 { if v < lo { lo } else if v > hi { hi
 
 /// False for NaN and infinity too, because every comparison with NaN is false.
 fn sane(v: f32) -> bool { v > -100000.0f32 && v < 100000.0f32 }
+fn sane3(v: Vec3) -> bool { sane(v.x) && sane(v.y) && sane(v.z) }
 
-fn ready(s: State) -> bool {
-    s.api == API && s.strands.to_u64() <= MAX_STRANDS && s.back <= s.strands
-}
+fn ready(s: State) -> bool { s.api == API && s.strands.to_u64() <= MAX_STRANDS }
+
+fn add(a: Vec3, b: Vec3) -> Vec3 { Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+fn sub(a: Vec3, b: Vec3) -> Vec3 { Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+fn times(a: Vec3, f: f32) -> Vec3 { Vec3 { x: a.x * f, y: a.y * f, z: a.z * f } }
+fn dot(a: Vec3, b: Vec3) -> f32 { a.x * b.x + a.y * b.y + a.z * b.z }
+fn cross(a: Vec3, b: Vec3) -> Vec3 { Vec3 { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x } }
+fn unit(a: Vec3) -> Vec3 { times(a, 1.0f32 / (dot(a, a) + 0.000001f32).sqrt()) }
+fn place(p: Point) -> Vec3 { Vec3 { x: p.x, y: p.y, z: p.z } }
 
 pub fn limits(mut out: Limits) -> i32 {
     out = Limits {
@@ -162,41 +174,107 @@ pub fn limits(mut out: Limits) -> i32 {
     OK
 }
 
-/// Where a strand hangs when nothing touches it: out from the scalp first, then down.
-fn hang(c: Character, i: u64, is_back: bool, u: f32) -> (Vec2, Vec2, f32) {
-    let h: f32 = hash(c.seed, i)
-    let g: f32 = hash(c.seed, i + 1000)
-    let lift: f32 = (1.0f32 - u * u * 0.96f32).sqrt()
-    let side: f32 = if u < 0.0f32 { -1.0f32 } else { 1.0f32 }
-    let wide: f32 = u.abs()
-    let root = Vec2 { x: c.head_x + u * c.head_rx * 0.97f32, y: c.head_y - lift * c.head_ry * (0.80f32 + 0.20f32 * h) }
-    if is_back {
-        let end = Vec2 { x: c.head_x + u * c.head_rx * (c.back_out + 0.15f32 * g), y: root.y + c.length * (0.9f32 + 0.1f32 * h) }
-        return (root, end, c.back_bend)
-    }
-    if wide < c.parting {
-        let end = Vec2 { x: root.x + side * c.head_rx * (0.05f32 + 0.16f32 * g), y: root.y + c.fringe * (0.8f32 + 0.3f32 * h) }
-        return (root, end, c.fringe_bend)
-    }
-    let end = Vec2 { x: c.head_x + side * c.head_rx * (c.side_out + 0.28f32 * g), y: root.y + c.length * (0.82f32 + 0.1f32 * h) }
-    (root, end, c.side_bend)
+/// Puts a point that is inside a body back onto it, straight out from its middle.
+fn outside(p: Vec3, b: Body) -> Vec3 {
+    let qx: f32 = (p.x - b.x) / (b.rx + SKIN)
+    let qy: f32 = (p.y - b.y) / (b.ry + SKIN)
+    let qz: f32 = (p.z - b.z) / (b.rz + SKIN)
+    let d2: f32 = qx * qx + qy * qy + qz * qz
+    if d2 >= 1.0f32 { return p }
+    if d2 < 0.0001f32 { return Vec3 { x: p.x, y: b.y + b.ry + SKIN, z: p.z } }
+    let g: f32 = 1.0f32 / d2.sqrt()
+    Vec3 { x: b.x + (p.x - b.x) * g, y: b.y + (p.y - b.y) * g, z: b.z + (p.z - b.z) * g }
+}
+
+/// The radius that hides: a little less than the body's, and less again by what the hair's width shows.
+fn reaching(r: f32, by: f32, near_side: bool) -> f32 {
+    let part: f32 = if near_side { r * 0.96f32 - by } else { std.num.min(r * 0.96f32, r - by * 0.67f32) }
+    std.num.max(part, r * 0.8f32)
+}
+
+/// Whether a body stands between the point and the eye. The body counts a little smaller than it is, so that
+/// hair lying on it does not cover itself.
+fn behind(p: Vec3, eye: Vec3, b: Body, by: f32) -> bool {
+    // Towards the eye hair may lie a ribbon's half width inside the body and still be seen, as the window draws it.
+    // On the far side it shows only as a rim past the outline, and less of that counts: else scissors at the top of
+    // the head would take the hair down the back with them.
+    let near_side: bool = (p.x - b.x) * (eye.x - b.x) + (p.y - b.y) * (eye.y - b.y) + (p.z - b.z) * (eye.z - b.z) > 0.0f32
+    let rx: f32 = reaching(b.rx, by, near_side)
+    let ry: f32 = reaching(b.ry, by, near_side)
+    let rz: f32 = reaching(b.rz, by, near_side)
+    let o = Vec3 { x: (p.x - b.x) / rx, y: (p.y - b.y) / ry, z: (p.z - b.z) / rz }
+    let d = Vec3 { x: (eye.x - p.x) / rx, y: (eye.y - p.y) / ry, z: (eye.z - p.z) / rz }
+    let t: f32 = (0.0f32 - dot(o, d)) / (dot(d, d) + 0.000001f32)
+    if t <= 0.0f32 || t >= 1.0f32 { return false }
+    let near: Vec3 = add(o, times(d, t))
+    dot(near, near) < 1.0f32
+}
+
+fn covered(s: State, p: Vec3, eye: Vec3, by: f32) -> bool { behind(p, eye, s.head, by) || behind(p, eye, s.neck, by) || behind(p, eye, s.shoulders, by) }
+
+/// A Reach made ready: the plane through the origin that faces the eye, and the finger's way on it.
+@derive(Copy)
+struct Aim { eye: Vec3, n: Vec3, k: f32, a: Vec3, b: Vec3 }
+
+fn onto(eye: Vec3, n: Vec3, k: f32, p: Vec3) -> Vec3 {
+    let v: Vec3 = sub(p, eye)
+    let along: f32 = std.num.max(dot(v, n), 1.0f32)
+    add(eye, times(v, k / along))
+}
+
+fn aim(r: Reach) -> Aim {
+    let n: Vec3 = unit(times(r.eye, 0.0f32 - 1.0f32))
+    let k: f32 = dot(r.eye, r.eye).sqrt()
+    Aim { eye: r.eye, n: n, k: k, a: onto(r.eye, n, k, r.from), b: onto(r.eye, n, k, r.to) }
+}
+
+/// How far from the finger's way a point is, seen from the eye: squared, on the plane.
+fn off(a: Aim, p: Vec3) -> f32 {
+    let q: Vec3 = onto(a.eye, a.n, a.k, p)
+    let l: Vec3 = sub(a.b, a.a)
+    let l2: f32 = dot(l, l)
+    let t: f32 = if l2 > 0.0f32 { clamp(dot(sub(q, a.a), l) / l2, 0.0f32, 1.0f32) } else { 0.0f32 }
+    let e: Vec3 = sub(q, add(a.a, times(l, t)))
+    dot(e, e)
+}
+
+fn usable_reach(r: Reach) -> bool { sane3(r.eye) && sane3(r.from) && sane3(r.to) && sane(r.radius) && dot(r.eye, r.eye) > 100.0f32 }
+
+fn usable_body(b: Body) -> bool {
+    sane(b.x) && sane(b.y) && sane(b.z) && sane(b.rx) && sane(b.ry) && sane(b.rz) && b.rx >= 1.0f32 && b.ry >= 1.0f32 && b.rz >= 1.0f32
 }
 
 fn usable(c: Character) -> bool {
-    if c.colour > 0xffffffu32 { return false }
-    for v in [c.head_x, c.head_y, c.floor_y] { if !sane(v) { return false } }
-    for v in [c.head_rx, c.head_ry, c.length, c.fringe, c.width] { if !sane(v) || v < 1.0f32 { return false } }
-    if !(c.curl >= 0.0f32 && c.curl <= 1.0f32) { return false }
-    for v in [c.parting, c.side_out, c.back_out] { if !(v >= 0.0f32 && v <= 3.0f32) { return false } }
-    for v in [c.side_bend, c.back_bend, c.fringe_bend] { if !(v >= 0.05f32 && v <= 1.0f32) { return false } }
+    c.colour <= 0xffffffu32 && sane(c.floor_y) && usable_body(c.head) && usable_body(c.neck) && usable_body(c.shoulders)
+}
+
+fn allowed(l: Lock) -> bool {
+    if l.round > 2 || l.strands == 0 || l.strands.to_u64() > MAX_STRANDS { return false }
+    if !(l.width >= 0.5f32 && l.width <= 200.0f32) || !(l.curl >= 0.0f32 && l.curl <= 1.0f32) { return false }
+    for k in 0u64..9u64 { if !sane3(l.p[k]) { return false } }
     true
 }
 
-/// Forgets the last character. The strands are laid afterwards.
-fn clear(mut s: State, c: Character, n: u64, back: u64) {
+/// The curve through three points: it starts at `a`, ends at `c`, and at a half it goes through `b`.
+fn through(a: Vec3, b: Vec3, c: Vec3, t: f32) -> Vec3 {
+    let wa: f32 = (1.0f32 - t) * (1.0f32 - 2.0f32 * t)
+    let wb: f32 = 4.0f32 * t * (1.0f32 - t)
+    let wc: f32 = t * (2.0f32 * t - 1.0f32)
+    add(add(times(a, wa), times(b, wb)), times(c, wc))
+}
+
+/// Starts a character. Clears everything, undo too.
+pub fn setup(mut s: State, c: Character, locks: [Lock]) -> i32 {
+    if !usable(c) { return BAD_ARGUMENT }
+    let n: u64 = 0
+    for j in 0..locks.len() {
+        if !allowed(locks[j]) { return BAD_ARGUMENT }
+        n += locks[j].strands.to_u64()
+        if n > MAX_STRANDS { return BAD_ARGUMENT }
+    }
+    if n == 0 { return BAD_ARGUMENT }
     s.api = API
     s.strands = n.to_u32()
-    s.back = back.to_u32()
     s.stroke = 0
     s.undo_count = 0
     s.undo_next = 0
@@ -206,12 +284,10 @@ fn clear(mut s: State, c: Character, n: u64, back: u64) {
     s.quiet = 0
     s.changed = 0
     s.pieces_alive = 0
-    s.width = c.width
     s.floor_y = c.floor_y
-    s.head_x = c.head_x
-    s.head_y = c.head_y
-    s.head_rx = c.head_rx
-    s.head_ry = c.head_ry
+    s.head = c.head
+    s.neck = c.neck
+    s.shoulders = c.shoulders
     for i in 0..PIECES { s.piece[i].state = NONE }
     s.serial = 0
     for i in 0..UNDO_STEPS { s.undo_serial[i] = 0 }
@@ -220,91 +296,28 @@ fn clear(mut s: State, c: Character, n: u64, back: u64) {
         s.wide[i] = 0.0f32
         s.round[i] = 0
     }
-}
-
-/// Starts a character. Clears everything, undo too.
-pub fn setup(mut s: State, c: Character) -> i32 {
-    let n: u64 = c.back.to_u64() + c.front.to_u64()
-    if n == 0 || n > MAX_STRANDS || !usable(c) { return BAD_ARGUMENT }
-    clear(mut s, c, n, c.back.to_u64())
-    for i in 0..n {
-        let is_back: bool = i < c.back.to_u64()
-        let j: u64 = if is_back { i } else { i - c.back.to_u64() }
-        let of: u64 = if is_back { c.back.to_u64() } else { c.front.to_u64() }
-        let u: f32 = ((j.to_f32() + 0.5f32) / of.to_f32()) * 2.0f32 - 1.0f32
-        let (root, end, bend) = hang(c, i, is_back, u)
-        let last = root
-        for k in 0..POINTS {
-            let t: f32 = k.to_f32() / LONGEST
-            let e: f32 = clamp(t / bend, 0.0f32, 1.0f32)
-            let out: f32 = e * (2.0f32 - e)
-            let at = Vec2 { x: root.x + (end.x - root.x) * out, y: root.y + (end.y - root.y) * t }
-            s.point[i * POINTS + k] = Point { x: at.x, y: at.y, px: at.x, py: at.y }
-            s.rest[i * POINTS + k] = Vec2 { x: at.x - last.x, y: at.y - last.y }
-            s.look.style[i * POINTS + k] = Style { curl: c.curl, wet: 0u16, tidy: 0u16, colour: c.colour }
-            last = at
-        }
-    }
-    s.first = s.look
-    s.before = s.look
-    OK
-}
-
-/// The curve through three points: it starts at `a`, ends at `c`, and at a half it goes through `b`.
-fn through(a: Vec2, b: Vec2, c: Vec2, t: f32) -> Vec2 {
-    let wa: f32 = (1.0f32 - t) * (1.0f32 - 2.0f32 * t)
-    let wb: f32 = 4.0f32 * t * (1.0f32 - t)
-    let wc: f32 = t * (2.0f32 * t - 1.0f32)
-    Vec2 { x: a.x * wa + b.x * wb + c.x * wc, y: a.y * wa + b.y * wb + c.y * wc }
-}
-
-fn allowed(l: Lock) -> bool {
-    if l.front > 1 || l.round > 2 || l.strands == 0 || l.strands.to_u64() > MAX_STRANDS { return false }
-    if !(l.width >= 1.0f32 && l.width <= 200.0f32) || !(l.curl >= 0.0f32 && l.curl <= 1.0f32) { return false }
-    for k in 0u64..9u64 { if !sane(l.p[k].x) || !sane(l.p[k].y) { return false } }
-    true
-}
-
-/// Starts a character whose hair is drawn as locks. `back`, `front`, `curl` and the shape of `c` are not used.
-/// Clears everything, undo too.
-pub fn setup_locks(mut s: State, c: Character, locks: [Lock]) -> i32 {
-    if !usable(c) { return BAD_ARGUMENT }
-    let n: u64 = 0
-    let back: u64 = 0
+    let i: u64 = 0
     for j in 0..locks.len() {
         let l: Lock = locks[j]
-        if !allowed(l) { return BAD_ARGUMENT }
-        n += l.strands.to_u64()
-        if l.front == 0 { back += l.strands.to_u64() }
-        if n > MAX_STRANDS { return BAD_ARGUMENT }
-    }
-    if n == 0 { return BAD_ARGUMENT }
-    clear(mut s, c, n, back)
-    let i: u64 = 0
-    // The layer behind the head comes first.
-    for layer in 0u32..2u32 {
-        for j in 0..locks.len() {
-            let l: Lock = locks[j]
-            if l.front != layer { continue }
-            // A coil is shorter than its hair: lay it out so long that it comes to rest as drawn.
-            let stretch: f32 = 1.0f32 / (1.0f32 - 0.3f32 * l.curl)
-            for m in 0..l.strands.to_u64() {
-                let u: f32 = (m.to_f32() + 0.5f32) / l.strands.to_u64().to_f32()
-                let a: Vec2 = through(l.p[0], l.p[1], l.p[2], u)
-                let b: Vec2 = through(l.p[3], l.p[4], l.p[5], u)
-                let e: Vec2 = through(l.p[6], l.p[7], l.p[8], u)
-                let last = a
-                for k in 0..POINTS {
-                    let at: Vec2 = through(a, b, e, k.to_f32() / LONGEST)
-                    s.point[i * POINTS + k] = Point { x: at.x, y: at.y, px: at.x, py: at.y }
-                    s.rest[i * POINTS + k] = Vec2 { x: (at.x - last.x) * stretch, y: (at.y - last.y) * stretch }
-                    s.look.style[i * POINTS + k] = Style { curl: l.curl, wet: 0u16, tidy: 0u16, colour: c.colour }
-                    last = at
-                }
-                s.wide[i] = l.width
-                s.round[i] = l.round
-                i += 1
+        // A coil is shorter than its hair: lay it out so long that it comes to rest as drawn.
+        let stretch: f32 = 1.0f32 / (1.0f32 - 0.3f32 * l.curl)
+        for m in 0..l.strands.to_u64() {
+            let u: f32 = (m.to_f32() + 0.5f32) / l.strands.to_u64().to_f32()
+            let a: Vec3 = through(l.p[0], l.p[1], l.p[2], u)
+            let b: Vec3 = through(l.p[3], l.p[4], l.p[5], u)
+            let e: Vec3 = through(l.p[6], l.p[7], l.p[8], u)
+            let last = a
+            for k in 0..POINTS {
+                let at: Vec3 = through(a, b, e, k.to_f32() / LONGEST)
+                if k > 0 { at = outside(outside(outside(at, s.head), s.neck), s.shoulders) }
+                s.point[i * POINTS + k] = Point { x: at.x, y: at.y, z: at.z, px: at.x, py: at.y, pz: at.z }
+                s.rest[i * POINTS + k] = times(sub(at, last), stretch)
+                s.look.style[i * POINTS + k] = Style { curl: l.curl, tidy: 0u32, colour: c.colour }
+                last = at
             }
+            s.wide[i] = l.width
+            s.round[i] = l.round
+            i += 1
         }
     }
     s.first = s.look
@@ -322,46 +335,59 @@ fn size_of(s: State, i: u64) -> f32 {
     SMALL + (1.0f32 - SMALL) * part * part
 }
 
-/// One fixed step of 1/60 second. The tool at (x, y) pushes the hair by (dx, dy); radius 0 is no tool.
+/// How far a strand's ribbon reaches to each side of its line. Hair whose line is just out of sight still shows
+/// by this much, so the tools reach it too.
+fn edge(s: State, i: u64) -> f32 { s.wide[i] * 0.5f32 * size_of(s, i) }
+
+/// One fixed step of 1/60 second. The tool pushes the hair the way the finger moved; radius 0 is no tool.
 /// Afterwards `moving` is 0 when nothing needs another step or another picture.
-pub fn step(mut s: State, x: f32, y: f32, radius: f32, dx: f32, dy: f32) -> i32 {
+const DRAG: f32 = 0.80f32    // how much of its speed a point keeps from one step to the next
+const FASTEST: f32 = 7.0f32  // a point goes no further than this in one step
+
+pub fn step(mut s: State, r: Reach) -> i32 {
     if !ready(s) { return BAD_STATE }
-    for v in [x, y, radius, dx, dy] { if !sane(v) { return BAD_ARGUMENT } }
+    if !usable_reach(r) { return BAD_ARGUMENT }
     let most: f32 = 0.0f32
-    let r2: f32 = radius * radius
-    let mx: f32 = clamp(dx, -40.0f32, 40.0f32) * 0.5f32
-    let my: f32 = clamp(dy, -40.0f32, 40.0f32) * 0.5f32
+    let r2: f32 = if r.radius > 0.0f32 { r.radius * r.radius } else { 0.0f32 }
+    let a: Aim = aim(r)
+    let way: Vec3 = sub(a.b, a.a)
+    let push = Vec3 {
+        x: clamp(way.x, -16.0f32, 16.0f32) * 0.35f32
+        y: clamp(way.y, -16.0f32, 16.0f32) * 0.35f32
+        z: clamp(way.z, -16.0f32, 16.0f32) * 0.35f32
+    }
+    let pushing: bool = r2 > 0.0f32 && dot(push, push) > 0.0f32
     for i in 0..s.strands.to_u64() {
         let o: u64 = i * POINTS
         for k in 1..POINTS {
             let p: Point = s.point[o + k]
-            let a: Point = s.point[o + k - 1]
-            let rest: Vec2 = s.rest[o + k]
+            let up: Vec3 = place(s.point[o + k - 1])
+            let rest: Vec3 = s.rest[o + k]
             let tight: f32 = 1.0f32 - 0.3f32 * s.look.style[o + k].curl
-            let nx: f32 = p.x + (p.x - p.px) * 0.90f32
-            let ny: f32 = p.y + (p.y - p.py) * 0.90f32
-            if r2 > 0.0f32 {
-                let ex: f32 = nx - x
-                let ey: f32 = ny - y
-                let d2: f32 = ex * ex + ey * ey
-                if d2 < r2 {
+            let v = Vec3 { x: (p.x - p.px) * DRAG, y: (p.y - p.py) * DRAG, z: (p.z - p.pz) * DRAG }
+            // The finger takes along the hair it passes, at about a third of its own speed. It does not add to the
+            // speed on every step, or a slow stroke would fling the hair far out.
+            if pushing {
+                let here: Vec3 = place(p)
+                let d2: f32 = off(a, here)
+                if d2 < r2 && !covered(s, here, r.eye, edge(s, i)) {
                     let w: f32 = 1.0f32 - d2 / r2
-                    nx += mx * w
-                    ny += my * w
+                    v = add(times(v, 1.0f32 - w), times(push, w))
                 }
             }
+            let fast: f32 = dot(v, v)
+            if fast > FASTEST * FASTEST { v = times(v, FASTEST / fast.sqrt()) }
+            let q: Vec3 = add(place(p), v)
             // Bending stiffness: pull towards the resting shape, firmly at the root and softly at the tip.
             let firm: f32 = 0.30f32 - 0.016f32 * k.to_f32()
-            nx += (a.x + rest.x * tight - nx) * firm
-            ny += (a.y + rest.y * tight - ny) * firm
+            q = add(q, times(sub(add(up, times(rest, tight)), q), firm))
             // A strand does not stretch: put the point back at its distance from the one before.
-            let ex: f32 = nx - a.x
-            let ey: f32 = ny - a.y
-            let want: f32 = (rest.x * rest.x + rest.y * rest.y).sqrt() * tight
-            let g: f32 = want / (ex * ex + ey * ey + 0.0001f32).sqrt()
-            let q = Point { x: a.x + ex * g, y: a.y + ey * g, px: p.x, py: p.y }
-            s.point[o + k] = q
-            let m: f32 = (q.x - q.px).abs() + (q.y - q.py).abs()
+            let e: Vec3 = sub(q, up)
+            let want: f32 = dot(rest, rest).sqrt() * tight
+            q = add(up, times(e, want / (dot(e, e) + 0.0001f32).sqrt()))
+            q = outside(outside(outside(q, s.head), s.neck), s.shoulders)
+            s.point[o + k] = Point { x: q.x, y: q.y, z: q.z, px: p.x, py: p.y, pz: p.z }
+            let m: f32 = (q.x - p.x).abs() + (q.y - p.y).abs() + (q.z - p.z).abs()
             if m > most { most = m }
         }
     }
@@ -383,47 +409,50 @@ pub fn step(mut s: State, x: f32, y: f32, radius: f32, dx: f32, dy: f32) -> i32 
 
 fn wake(mut s: State) { s.moving = 1; s.quiet = 0 }
 
-/// How far the lowest point of a lock hangs under its middle.
+/// How far the lowest point of a lock hangs under its middle, as a number below 0.
 fn depth(p: Piece) -> f32 {
     let low: f32 = 0.0f32
-    for k in 0..PIECE_ROWS { low = std.num.max(low, p.shape[k].y) }
+    for k in 0..PIECE_ROWS { low = std.num.min(low, p.shape[k].y) }
     low
 }
 
-/// One step of a falling lock: it drifts down, sways a little, and turns to lie flat.
+/// One step of a falling lock: it drifts down, slides off the shoulders, turns, and comes to lie flat.
 fn fall(mut s: State, i: u64) {
     let p: Piece = s.piece[i]
-    p.vy = (p.vy + 0.35f32) * 0.96f32
+    p.vy = (p.vy - 0.35f32) * 0.96f32
     p.vx = p.vx * 0.97f32
-    p.x += p.vx
-    p.y += p.vy
-    // A small turn at first, then slowly towards level. No sine: these angles are small.
-    let ax: f32 = p.shape[PIECE_ROWS - 1].x - p.shape[0].x
-    let ay: f32 = p.shape[PIECE_ROWS - 1].y - p.shape[0].y
-    let len: f32 = (ax * ax + ay * ay).sqrt() + 0.0001f32
-    let side: f32 = if ax < 0.0f32 { -1.0f32 } else { 1.0f32 }
-    let turn: f32 = p.spin - side * (ay / len) * 0.035f32
-    p.spin = p.spin * 0.92f32
-    for k in 0..PIECE_ROWS {
-        let v: Vec2 = p.shape[k]
-        p.shape[k] = Vec2 { x: v.x - v.y * turn, y: v.y + v.x * turn }
+    p.vz = p.vz * 0.97f32
+    let at = Vec3 { x: p.x + p.vx, y: p.y + p.vy, z: p.z + p.vz }
+    let on: Vec3 = outside(outside(outside(at, s.head), s.neck), s.shoulders)
+    if on.x != at.x || on.y != at.y || on.z != at.z {
+        // It rests on somebody: slide away from the middle, towards the front.
+        p.vx += if on.x < 0.0f32 { -0.5f32 } else { 0.5f32 }
+        p.vz += 0.4f32
+        p.vy = p.vy * 0.35f32
     }
-    let ground: f32 = s.floor_y + p.drop
-    if p.y + depth(p) >= ground {
-        for k in 0..PIECE_ROWS { p.shape[k].y = p.shape[k].y * 0.4f32 }
-        p.y = ground - depth(p)
+    p.x = on.x
+    p.y = on.y
+    p.z = on.z
+    for k in 0..PIECE_ROWS {
+        let v: Vec3 = p.shape[k]
+        p.shape[k] = Vec3 { x: v.x - v.z * p.spin, y: v.y * 0.95f32, z: v.z + v.x * p.spin }
+    }
+    p.spin = p.spin * 0.94f32
+    if p.y + depth(p) <= s.floor_y {
+        for k in 0..PIECE_ROWS { p.shape[k].y = p.shape[k].y * 0.2f32 }
+        p.y = s.floor_y - depth(p)
         p.state = LYING
     }
     s.piece[i] = p
 }
 
-/// Where the floor is, from the face down. The window says so again when the screen turns.
+/// The height of the floor.
 pub fn set_floor(mut s: State, y: f32) -> i32 {
     if !ready(s) { return BAD_STATE }
     if !sane(y) { return BAD_ARGUMENT }
     s.floor_y = y
     for i in 0..PIECES {
-        if s.piece[i].state == LYING { s.piece[i].y = y + s.piece[i].drop - depth(s.piece[i]) }
+        if s.piece[i].state == LYING { s.piece[i].y = y - depth(s.piece[i]) }
     }
     wake(mut s)
     OK
@@ -446,16 +475,15 @@ pub fn begin(mut s: State) -> i32 {
     OK
 }
 
-/// The tool moved from (x0, y0) to (x1, y1). `value` is the colour for COLOUR and is ignored otherwise.
+/// The tool moved. `value` is the colour for COLOUR and is ignored otherwise.
 /// `amount` goes from -1 to 1: how strongly, and for CURL whether it curls (above 0) or straightens.
-pub fn apply(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32, amount: f32, value: u32) -> i32 {
+pub fn apply(mut s: State, tool: u32, r: Reach, amount: f32, value: u32) -> i32 {
     if !ready(s) || s.stroke != 1 { return BAD_STATE }
-    for v in [x0, y0, x1, y1, radius] { if !sane(v) { return BAD_ARGUMENT } }
-    if radius <= 0.0f32 || !(amount >= -1.0f32 && amount <= 1.0f32) || value > 0xffffffu32 { return BAD_ARGUMENT }
-    let done: i32 = if tool == CUT { cut(mut s, x0, y0, x1, y1, radius) }
+    if !usable_reach(r) || r.radius <= 0.0f32 || !(amount >= -1.0f32 && amount <= 1.0f32) || value > 0xffffffu32 { return BAD_ARGUMENT }
+    let done: i32 = if tool == CUT { cut(mut s, r) }
         else if tool != COLOUR && tool != CURL && tool != GROW && tool != BRUSH { BAD_ARGUMENT }
         else if tool != CURL && amount < 0.0f32 { BAD_ARGUMENT }
-        else { brush(mut s, tool, x0, y0, x1, y1, radius, amount, value) }
+        else { brush(mut s, tool, r, amount, value) }
     if done == OK { s.changed = 1; wake(mut s) }
     done
 }
@@ -496,24 +524,12 @@ pub fn undo(mut s: State) -> i32 {
     OK
 }
 
-/// Squared distance from (px, py) to the line from (x0, y0) to (x1, y1).
-fn distance2(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32) -> f32 {
-    let lx: f32 = x1 - x0
-    let ly: f32 = y1 - y0
-    let l2: f32 = lx * lx + ly * ly
-    let t: f32 = if l2 > 0.0f32 { clamp(((px - x0) * lx + (py - y0) * ly) / l2, 0.0f32, 1.0f32) } else { 0.0f32 }
-    let ex: f32 = px - x0 - lx * t
-    let ey: f32 = py - y0 - ly * t
-    ex * ex + ey * ey
-}
-
 /// A point on a strand, `q` segments from the root.
-fn along(s: State, o: u64, q: f32) -> Vec2 {
+fn along(s: State, o: u64, q: f32) -> Vec3 {
     let k: u64 = std.num.min(q.to_u64(), POINTS - 2)
     let f: f32 = q - k.to_f32()
-    let a: Point = s.point[o + k]
-    let b: Point = s.point[o + k + 1]
-    Vec2 { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }
+    let a: Vec3 = place(s.point[o + k])
+    add(a, times(sub(place(s.point[o + k + 1]), a), f))
 }
 
 /// One channel a step nearer to `to`. It always arrives: the smallest step is 1.
@@ -532,34 +548,33 @@ fn dyed(from: u32, to: u32, f: f32) -> u32 {
     (r << 16u32) | (g << 8u32) | b
 }
 
-/// Hair of the back layer that the face covers. What a child cannot see stays as it is: no tool but the potion
-/// reaches it. Hair that was cut while it swung can come to rest there, and must still grow back.
-fn hidden(s: State, strand: u64, p: Vec2) -> bool {
-    if strand >= s.back.to_u64() { return false }
-    let x: f32 = (p.x - s.head_x) / s.head_rx
-    let y: f32 = (p.y - s.head_y) / s.head_ry
-    x * x + y * y < 1.0f32
-}
-
 /// Colour, curl, brush and grow-back: they change the hair inside a soft brush, strongest in its middle.
-fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32, amount: f32, value: u32) -> i32 {
+fn brush(mut s: State, tool: u32, r: Reach, amount: f32, value: u32) -> i32 {
     if amount == 0.0f32 { return NOTHING }
     let any: bool = false
-    let r2: f32 = radius * radius
+    let a: Aim = aim(r)
+    let r2: f32 = r.radius * r.radius
     for i in 0..s.strands.to_u64() {
         let o: u64 = i * POINTS
         let long: f32 = s.look.length[i]
         let touched: bool = false
+        // A coil is drawn in one colour (see shared), so it takes the colour whole: dye on the part that shows would
+        // else be lost in the colour of the part that does not.
+        let whole: bool = tool == COLOUR && s.round[i] != 0u32
+        let most: f32 = 0.0f32
         for k in 0..POINTS {
             // One point past the tip, so that the tip itself takes the colour.
             if k.to_f32() >= long + 1.0f32 { break }
-            let p: Vec2 = along(s, o, std.num.min(k.to_f32(), long))
-            let d2: f32 = distance2(p.x, p.y, x0, y0, x1, y1)
-            if d2 >= r2 || (tool != GROW && hidden(s, i, p)) { continue }
+            let p: Vec3 = along(s, o, std.num.min(k.to_f32(), long))
+            let d2: f32 = off(a, p)
+            // The potion alone also reaches what cannot be seen: hair cut while it swung can come to rest there.
+            if d2 >= r2 || (tool != GROW && covered(s, p, r.eye, edge(s, i))) { continue }
             touched = true
             let w: f32 = 1.0f32 - d2 / r2
             let was: Style = s.look.style[o + k]
-            if tool == COLOUR {
+            if whole {
+                most = std.num.max(most, w)
+            } else if tool == COLOUR {
                 // Full strength over the inner part of the brush, so that one stroke already shows its colour.
                 let now: u32 = dyed(was.colour, value, amount * std.num.min(w * 2.0f32, 1.0f32))
                 if now != was.colour { s.look.style[o + k].colour = now; any = true }
@@ -567,9 +582,16 @@ fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f3
                 let now: f32 = clamp(was.curl + amount * w, 0.0f32, 1.0f32)
                 if now != was.curl { s.look.style[o + k].curl = now; any = true }
             } else if tool == BRUSH {
-                let more: u16 = (amount * w * TIDY.to_f32()).to_u16()
-                let now: u16 = std.num.min(was.tidy + more, TIDY)
+                let more: u32 = (amount * w * TIDY.to_f32()).to_u32()
+                let now: u32 = std.num.min(was.tidy + more, TIDY.to_u32())
                 if now != was.tidy { s.look.style[o + k].tidy = now; any = true }
+            }
+        }
+        if whole && most > 0.0f32 {
+            for k in 0..POINTS {
+                let was: u32 = s.look.style[o + k].colour
+                let now: u32 = dyed(was, value, amount * std.num.min(most * 2.0f32, 1.0f32))
+                if now != was { s.look.style[o + k].colour = now; any = true }
             }
         }
         // Grow-back goes as far as the character's own first length.
@@ -582,36 +604,35 @@ fn brush(mut s: State, tool: u32, x0: f32, y0: f32, x1: f32, y1: f32, radius: f3
 }
 
 /// Shortens every strand that the scissors touch, at the place nearest its root, and lets the rest fall.
-fn cut(mut s: State, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32) -> i32 {
+fn cut(mut s: State, r: Reach) -> i32 {
     let any: bool = false
-    let r2: f32 = radius * radius
+    let a: Aim = aim(r)
     for i in 0..s.strands.to_u64() {
         let o: u64 = i * POINTS
         let long: f32 = s.look.length[i]
         // A curl is much wider than the scissors: they take it where they touch what is seen of it, not only its
         // middle line. So every cut through curly hair shows.
-        let reach: f32 = if s.round[i] == CURLY { radius + s.wide[i] * 0.4f32 * size_of(s, i) } else { radius }
+        let reach: f32 = if s.round[i] == CURLY { r.radius + s.wide[i] * 0.4f32 * size_of(s, i) } else { r.radius }
         let q: f32 = SHORTEST
         while q < long {
-            let p: Vec2 = along(s, o, q)
-            if distance2(p.x, p.y, x0, y0, x1, y1) < reach * reach && !hidden(s, i, p) { break }
+            let p: Vec3 = along(s, o, q)
+            if off(a, p) < reach * reach && !covered(s, p, r.eye, edge(s, i)) { break }
             q += 0.25f32
         }
         if q + 0.05f32 >= long { continue }
-        if s.wide[i] > 0.0f32 { drop_tufts(mut s, i, q, long) } else { drop_piece(mut s, i, q, long) }
+        drop_tufts(mut s, i, q, long)
         s.look.length[i] = q
         any = true
     }
     if any { OK } else { NOTHING }
 }
 
-/// Drawn hair comes off as short tufts: a long wide strip does not look like hair on the floor.
+/// Hair comes off as short tufts: a long strip does not look like hair on the floor.
 fn drop_tufts(mut s: State, i: u64, from: f32, to: f32) {
     let o: u64 = i * POINTS
-    let dx: f32 = s.point[o + 1].x - s.point[o].x
-    let dy: f32 = s.point[o + 1].y - s.point[o].y
+    let first: Vec3 = sub(place(s.point[o + 1]), place(s.point[o]))
     // The longest tuft, counted in parts of the strand.
-    let most: f32 = TUFT / std.num.max((dx * dx + dy * dy).sqrt(), 1.0f32)
+    let most: f32 = TUFT / std.num.max(dot(first, first).sqrt(), 1.0f32)
     let span: f32 = to - from
     if span < most * 0.6f32 { return } // a crumb this small would only be a splinter on the floor
     let n: u64 = 1
@@ -623,55 +644,28 @@ fn drop_tufts(mut s: State, i: u64, from: f32, to: f32) {
     }
 }
 
-/// A lock that was cut off keeps the curl and the taper that it had on the head.
 fn drop_piece(mut s: State, i: u64, from: f32, to: f32) {
     let o: u64 = i * POINTS
-    let long: f32 = s.look.length[i]
-    let h: f32 = hash(s.ticks, i)
-    let phase: f32 = hash(3u32, i)
-    let shape: [Vec2; 8] = [Vec2 { x: 0.0f32, y: 0.0f32 }; 8]
-    let cx: f32 = 0.0f32
-    let cy: f32 = 0.0f32
+    let shape: [Vec3; 8] = [Vec3 { x: 0.0f32, y: 0.0f32, z: 0.0f32 }; 8]
+    let mid = Vec3 { x: 0.0f32, y: 0.0f32, z: 0.0f32 }
     for k in 0..PIECE_ROWS {
         let q: f32 = from + (to - from) * (k.to_f32() / 7.0f32)
-        let j: u64 = std.num.min(q.to_u64(), POINTS - 2)
-        let p: Vec2 = along(s, o, q)
-        let tx: f32 = s.point[o + j + 1].x - s.point[o + j].x
-        let ty: f32 = s.point[o + j + 1].y - s.point[o + j].y
-        let inv: f32 = 1.0f32 / (tx * tx + ty * ty + 0.0001f32).sqrt()
-        let sway: f32 = wave(q * 0.28f32 + phase) * s.look.style[o + j].curl * s.width * 1.5f32 * clamp(q, 0.0f32, 1.0f32)
-        shape[k] = Vec2 { x: p.x - ty * inv * sway, y: p.y + tx * inv * sway }
-        cx += shape[k].x * 0.125f32
-        cy += shape[k].y * 0.125f32
+        shape[k] = along(s, o, q)
+        mid = add(mid, times(shape[k], 0.125f32))
     }
-    for k in 0..PIECE_ROWS { shape[k] = Vec2 { x: shape[k].x - cx, y: shape[k].y - cy } }
-    let a: f32 = from / long
-    let drawn: bool = s.wide[i] > 0.0f32
-    let thick: f32 = std.num.min(s.wide[i] * 0.2f32, 5.0f32)
-    let many: u64 = if drawn { CRUMBS } else { PIECES }
-    let at: u64 = s.next_piece.to_u64() % many
-    // The tufts of one strand fly apart.
-    let aside: f32 = if drawn { (hash(s.ticks, i + at * 31) - 0.5f32) * 10.0f32 } else { (h - 0.5f32) * 1.6f32 }
+    for k in 0..PIECE_ROWS { shape[k] = sub(shape[k], mid) }
+    let at: u64 = s.next_piece.to_u64() % CRUMBS
     s.piece[at] = Piece {
-        x: cx, y: cy
-        vx: aside, vy: 0.0f32
-        spin: (h - 0.5f32) * 0.024f32, drop: hash(s.ticks, i + at * 17 + 500) * (if drawn { 26.0f32 } else { 50.0f32 })
-        head: if drawn { thick } else { s.width * 0.5f32 * (1.0f32 - 0.65f32 * a * a) }
-        tail: if drawn { thick } else { s.width * 0.175f32 }
+        x: mid.x, y: mid.y, z: mid.z
+        // The tufts of one strand fly apart.
+        vx: (hash(s.ticks, i + at * 31) - 0.5f32) * 8.0f32, vy: 0.0f32, vz: (hash(s.ticks, i + at * 37 + 9) - 0.35f32) * 7.0f32
+        spin: (hash(s.ticks, i + at * 17 + 500) - 0.5f32) * 0.12f32
+        half: std.num.min(s.wide[i] * 0.25f32, 5.0f32)
         colour: s.look.style[o + std.num.min(from.to_u64() + 1, POINTS - 1)].colour
         state: FALLING, stroke: s.serial
         shape: shape
     }
-    s.next_piece = ((at + 1) % many).to_u32()
-}
-
-/// 0xRRGGBB times `light`, as opaque R, G, B, A bytes.
-fn shade(colour: u32, light: f32) -> u32 {
-    let l: u32 = (light * 256.0f32).to_u32()
-    let r: u32 = std.num.min((((colour >> 16u32) & 0xffu32) * l) >> 8u32, 255u32)
-    let g: u32 = std.num.min((((colour >> 8u32) & 0xffu32) * l) >> 8u32, 255u32)
-    let b: u32 = std.num.min(((colour & 0xffu32) * l) >> 8u32, 255u32)
-    r | (g << 8u32) | (b << 16u32) | 0xff000000u32
+    s.next_piece = ((at + 1) % CRUMBS).to_u32()
 }
 
 fn mix(a: u32, b: u32, f: f32) -> u32 {
@@ -681,46 +675,32 @@ fn mix(a: u32, b: u32, f: f32) -> u32 {
     (rb & 0xff00ffu32) | (g << 8u32)
 }
 
-/// The colour `g` times as far from `a` as `b` is, as far as a colour can go.
-fn beyond(a: u32, b: u32, g: f32) -> u32 {
-    let out: u32 = 0
-    for at in 0u32..3u32 {
-        let from: f32 = ((a >> (at * 8u32)) & 0xffu32).to_f32()
-        let to: f32 = ((b >> (at * 8u32)) & 0xffu32).to_f32()
-        out = out | (clamp(from + (to - from) * g, 0.0f32, 255.0f32).to_u32() << (at * 8u32))
-    }
-    out
-}
-
 /// A sine without the maths library, so that every processor gives the same picture.
 fn wave(turns: f32) -> f32 {
     let t: f32 = (turns - turns.to_u64().to_f32()) * 2.0f32 - 1.0f32
     4.0f32 * t * (1.0f32 - t.abs())
 }
 
-/// Whether strand `j` lies beside strand `i`, in the same drawn lock.
+/// Whether strand `j` lies beside strand `i`, in the same lock.
 fn beside(s: State, i: u64, j: u64) -> bool {
     if s.wide[i] != s.wide[j] || s.round[i] != s.round[j] { return false }
-    let a: Point = s.point[i * POINTS]
-    let b: Point = s.point[j * POINTS]
-    (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) < s.wide[i] * s.wide[i]
+    let d: Vec3 = sub(place(s.point[i * POINTS]), place(s.point[j * POINTS]))
+    dot(d, d) < s.wide[i] * s.wide[i]
 }
 
 /// The colour of a coil: one for the whole of it, the middle of what its strands carry. Its strands fan out and
 /// lie over each other, so colours that change along them show as rays. The outer hair counts most: it is on top.
-fn shared(s: State, i: u64, from: u64, to: u64) -> u32 {
+fn shared(s: State, i: u64) -> u32 {
     let r: u32 = 0
     let g: u32 = 0
     let b: u32 = 0
     let all: u32 = 0
-    let first: u64 = if i >= from + SHARE { i - SHARE } else { from }
-    for j in first..std.num.min(i + SHARE + 1, to) {
+    let first: u64 = if i >= SHARE { i - SHARE } else { 0u64 }
+    for j in first..std.num.min(i + SHARE + 1, s.strands.to_u64()) {
         if j != i && !beside(s, i, j) { continue }
         for k in 0..POINTS {
-            let at: u64 = j * POINTS + k
             if k > 0 && k.to_f32() > s.look.length[j] + 1.0f32 { break }
-            if hidden(s, j, Vec2 { x: s.point[at].x, y: s.point[at].y }) { continue }
-            let c: u32 = s.look.style[at].colour
+            let c: u32 = s.look.style[j * POINTS + k].colour
             let weight: u32 = (k + 1).to_u32()
             r += ((c >> 16u32) & 0xffu32) * weight
             g += ((c >> 8u32) & 0xffu32) * weight
@@ -732,169 +712,91 @@ fn shared(s: State, i: u64, from: u64, to: u64) -> u32 {
     ((r / all) << 16u32) | ((g / all) << 8u32) | (b / all)
 }
 
-/// Four vertices across a ribbon: clear, solid, solid, clear. The soft edge does the antialiasing.
-fn across(mut v: [Vertex], at: u64, x: f32, y: f32, nx: f32, ny: f32, half: f32, scale: f32, light: u32, dark: u32) {
-    let h: f32 = half * scale
-    let inner: f32 = std.num.max(h - 0.5f32, 0.0f32)
-    let outer: f32 = h + 0.5f32
-    let cx: f32 = x * scale
-    let cy: f32 = y * scale
-    v[at] = Vertex { x: cx - nx * outer, y: cy - ny * outer, rgba: 0u32 }
-    v[at + 1] = Vertex { x: cx - nx * inner, y: cy - ny * inner, rgba: light }
-    v[at + 2] = Vertex { x: cx + nx * inner, y: cy + ny * inner, rgba: dark }
-    v[at + 3] = Vertex { x: cx + nx * outer, y: cy + ny * outer, rgba: 0u32 }
+/// The two edges of a ribbon at one row.
+fn across(mut v: [Vertex], at: u64, p: Vec3, t: Vec3, half: f32, along: f32, colour: u32, tone: f32) {
+    let r: f32 = std.num.min(((colour >> 16u32) & 0xffu32).to_f32() / 255.0f32 * tone, 1.0f32)
+    let g: f32 = std.num.min(((colour >> 8u32) & 0xffu32).to_f32() / 255.0f32 * tone, 1.0f32)
+    let b: f32 = std.num.min((colour & 0xffu32).to_f32() / 255.0f32 * tone, 1.0f32)
+    v[at] = Vertex { x: p.x, y: p.y, z: p.z, tx: t.x, ty: t.y, tz: t.z, side: 0.0f32 - half, along: along, r: r, g: g, b: b, a: 1.0f32 }
+    v[at + 1] = Vertex { x: p.x, y: p.y, z: p.z, tx: t.x, ty: t.y, tz: t.z, side: half, along: along, r: r, g: g, b: b, a: 1.0f32 }
 }
 
-/// Fills `v` with the ribbons of one layer: 0 behind the head, 1 in front of it.
-/// Needs strands-in-that-layer * rows * row_verts vertices, in device pixels (stage points * scale).
-pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
+/// Fills `v` with the ribbons of all strands: strands * ROWS * 2 vertices.
+pub fn mesh(s: State, mut v: [Vertex]) -> i32 {
     if !ready(s) { return BAD_STATE }
-    let from: u64 = if layer == 0 { 0u64 } else { s.back.to_u64() }
-    let to: u64 = if layer == 0 { s.back.to_u64() } else { s.strands.to_u64() }
-    if layer > 1 || !(scale > 0.01f32 && scale < 100.0f32) || v.len() != (to - from) * ROWS * ROW_VERTS { return BAD_ARGUMENT }
-    for i in from..to {
-        let p: [Point] = s.point[i * POINTS..i * POINTS + POINTS]
-        let st: [Style] = s.look.style[i * POINTS..i * POINTS + POINTS]
+    let n: u64 = s.strands.to_u64()
+    if v.len() != n * ROWS * ROW_VERTS { return BAD_ARGUMENT }
+    for i in 0..n {
+        let o: u64 = i * POINTS
         let long: f32 = s.look.length[i]
-        let tone: f32 = (if layer == 0 { 0.66f32 } else { 0.86f32 }) + 0.20f32 * hash(7u32, i)
+        let tone: f32 = 0.88f32 + 0.22f32 * hash(7u32, i)
         let phase: f32 = hash(3u32, i)
         let wide: f32 = s.wide[i]
-        let drawn: bool = wide > 0.0f32
-        let left: bool = drawn && i > from && beside(s, i, i - 1)
-        let right: bool = drawn && i + 1 < to && beside(s, i, i + 1)
-        let coil: bool = drawn && s.round[i] != 0u32
-        let flat: u32 = if coil { shared(s, i, from, to) } else { 0u32 }
-        let flat_next: u32 = if coil && right { shared(s, i + 1, from, to) } else { flat }
-        // A straight strand that the scissors took almost to its root would be a thin splinter as wide as itself: not drawn.
-        let sx: f32 = p[1].x - p[0].x
-        let sy: f32 = p[1].y - p[0].y
-        let splinter: bool = drawn && !coil && long < s.first.length[i] && long * long * (sx * sx + sy * sy) < STUB * STUB
-        // A round end takes the last rows: they go on past the tip as half a circle.
-        let tip: u64 = if s.round[i] != 0u32 { ROWS - 1 - CAP } else { ROWS - 1 }
+        let coil: bool = s.round[i] != 0u32
+        let flat: u32 = if coil { shared(s, i) } else { 0u32 }
+        // A straight strand that the scissors took almost to its root would be a splinter: not drawn.
+        let first: Vec3 = s.rest[o + 1]
+        let splinter: bool = !coil && long < s.first.length[i] && long * long * dot(first, first) < STUB * STUB
         let size: f32 = size_of(s, i)
         for r in 0..ROWS {
-            let t: f32 = std.num.min(r, tip).to_f32() / tip.to_f32()
+            let t: f32 = r.to_f32() / (ROWS - 1).to_f32()
             let q: f32 = t * long
             let k: u64 = std.num.min(q.to_u64(), POINTS - 2)
             let f: f32 = q - k.to_f32()
-            let a: Point = p[if k == 0 { 0u64 } else { k - 1 }]
-            let b: Point = p[k]
-            let c: Point = p[k + 1]
-            let d: Point = p[std.num.min(k + 2, POINTS - 1)]
+            let a: Vec3 = place(s.point[o + (if k == 0 { 0u64 } else { k - 1 })])
+            let b: Vec3 = place(s.point[o + k])
+            let c: Vec3 = place(s.point[o + k + 1])
+            let d: Vec3 = place(s.point[o + std.num.min(k + 2, POINTS - 1)])
             // Catmull-Rom through the points, and its direction
             let f2: f32 = f * f
             let f3: f32 = f2 * f
-            let wa: f32 = -0.5f32 * f3 + f2 - 0.5f32 * f
-            let wb: f32 = 1.5f32 * f3 - 2.5f32 * f2 + 1.0f32
-            let wc: f32 = -1.5f32 * f3 + 2.0f32 * f2 + 0.5f32 * f
-            let wd: f32 = 0.5f32 * f3 - 0.5f32 * f2
-            let x: f32 = a.x * wa + b.x * wb + c.x * wc + d.x * wd
-            let y: f32 = a.y * wa + b.y * wb + c.y * wc + d.y * wd
-            let tx: f32 = (c.x - a.x) * (1.0f32 - f) + (d.x - b.x) * f
-            let ty: f32 = (c.y - a.y) * (1.0f32 - f) + (d.y - b.y) * f
-            let inv: f32 = 1.0f32 / (tx * tx + ty * ty + 0.0001f32).sqrt()
-            let nx: f32 = 0.0f32 - ty * inv
-            let ny: f32 = tx * inv
-            let curl: f32 = st[k].curl + (st[k + 1].curl - st[k].curl) * f
-            let reach: f32 = if s.round[i] != 0u32 { 0.25f32 } else { 1.5f32 }
-            // Brushed hair lies together: the waves of neighbouring strands fall into step and stand out less, and
-            // it shines. Hair that was never brushed is drawn exactly as before.
-            let tidy: f32 = (st[k].tidy.to_f32() * (1.0f32 - f) + st[k + 1].tidy.to_f32() * f) / TIDY.to_f32()
-            let sway: f32 = wave(q * 0.28f32 + phase * (1.0f32 - tidy)) * curl * s.width * reach * clamp(q, 0.0f32, 1.0f32) * (1.0f32 - 0.6f32 * tidy)
+            let p: Vec3 = add(add(times(a, -0.5f32 * f3 + f2 - 0.5f32 * f), times(b, 1.5f32 * f3 - 2.5f32 * f2 + 1.0f32)),
+                add(times(c, -1.5f32 * f3 + 2.0f32 * f2 + 0.5f32 * f), times(d, 0.5f32 * f3 - 0.5f32 * f2)))
+            let way: Vec3 = unit(add(times(sub(c, a), 1.0f32 - f), times(sub(d, b), f)))
+            let now: Style = s.look.style[o + k]
+            let then: Style = s.look.style[o + k + 1]
+            let curl: f32 = now.curl + (then.curl - now.curl) * f
+            // Brushed hair lies together and shines. Hair that was never brushed is drawn as before.
+            let tidy: f32 = (now.tidy.to_f32() * (1.0f32 - f) + then.tidy.to_f32() * f) / TIDY.to_f32()
+            // A curl winds around its line: two waves, a quarter turn apart, on two sides of it.
+            let one: Vec3 = unit(cross(way, if way.y.abs() < 0.9f32 { Vec3 { x: 0.0f32, y: 1.0f32, z: 0.0f32 } } else { Vec3 { x: 1.0f32, y: 0.0f32, z: 0.0f32 } }))
+            let two: Vec3 = cross(way, one)
+            let wind: f32 = curl * wide * (if coil { 0.2f32 } else { 0.9f32 }) * clamp(q, 0.0f32, 1.0f32) * (1.0f32 - 0.6f32 * tidy)
+            let turn: f32 = q * 0.28f32 + phase * (1.0f32 - tidy)
+            let at: Vec3 = add(p, add(times(one, wave(turn) * wind), times(two, wave(turn + 0.25f32) * wind)))
+            let half: f32 = wide * 0.5f32 * size
+            if coil && t > 1.0f32 - CAP {
+                let e: f32 = (t - (1.0f32 - CAP)) / CAP
+                half = half * std.num.max(1.0f32 - e * e, 0.0f32).sqrt()
+            }
             let gloss: f32 = tidy * 0.30f32 * std.num.max(1.0f32 - (t - 0.4f32).abs() * 2.5f32, 0.0f32)
-            let half: f32 = if drawn { wide * 0.5f32 * size } else { s.width * 0.5f32 * (1.0f32 - 0.65f32 * t * t) }
-            let past: f32 = 0.0f32
-            // A curly strand is rounded off at its root too: where its neighbours were cut, the root can be seen.
-            if s.round[i] == CURLY && r < CAP {
-                let a: f32 = 1.0f32 - r.to_f32() / CAP.to_f32()
-                half = half * (0.6f32 + 0.4f32 * std.num.max(1.0f32 - a * a, 0.0f32).sqrt())
-            }
-            if r > tip {
-                // Along a circle without the maths library: `a` goes to 1, across shrinks as the way along grows.
-                let a: f32 = (r - tip).to_f32() / CAP.to_f32()
-                past = half * a * (2.0f32 - a)
-                half = half * std.num.max(1.0f32 - a * a * (2.0f32 - a) * (2.0f32 - a), 0.0f32).sqrt()
-            }
-            let bare: u32 = if coil { flat } else { mix(st[k].colour, st[k + 1].colour, f) }
-            let colour: u32 = mix(bare, 0xffffffu32, gloss)
-            let lit: f32 = tone + 0.10f32 * wave(q * 0.14f32 + 0.25f32)
-            // Drawn hair is one flat colour, so that the strands read as one shape.
-            let light: u32 = shade(colour, lit + 0.10f32)
-            let dark: u32 = shade(colour, lit - 0.06f32)
-            let ex: f32 = nx
-            let ey: f32 = ny
-            if drawn {
-                light = shade(colour, 1.0f32)
-                dark = light
-                // The next strand lies over this one from its left edge on. So this one reaches the next one's
-                // colour there already, and a dyed lock has one soft edge instead of a step for every strand.
-                if right && coil {
-                    // The strands of a coil cross, so the colour is not carried on past the next one.
-                    let next: u32 = shade(mix(flat_next, 0xffffffu32, gloss), 1.0f32)
-                    let there: Point = s.point[(i + 1) * POINTS + k]
-                    if (there.x - b.x) * nx + (there.y - b.y) * ny < 0.0f32 { light = next } else { dark = next }
-                } else if right && s.look.length[i + 1] >= q {
-                    // Only while the next strand reaches this far: where it was cut shorter, nothing lies over this one,
-                    // and a colour carried past the next one would show as a dark ray.
-                    let there: Point = s.point[(i + 1) * POINTS + k]
-                    let other: u32 = mix(s.look.style[(i + 1) * POINTS + k].colour, s.look.style[(i + 1) * POINTS + k + 1].colour, f)
-                    let apart: f32 = ((there.x - b.x) * (there.x - b.x) + (there.y - b.y) * (there.y - b.y)).sqrt()
-                    let past_it: u32 = shade(mix(beyond(bare, other, clamp(wide / (apart + 0.1f32), 1.0f32, 2.0f32)), 0xffffffu32, gloss), 1.0f32)
-                    if (there.x - b.x) * nx + (there.y - b.y) * ny < 0.0f32 { light = past_it } else { dark = past_it }
-                }
-                // A straight end, and the row of roots, are cut along the edge of the lock, not across the strand:
-                // no saw teeth.
-                if s.round[i] == 0u32 && (r == 0 || r == ROWS - 1) && (left || right) {
-                    let l: u64 = if left { i - 1 } else { i }
-                    let n: u64 = if right { i + 1 } else { i }
-                    let one: Vec2 = along(s, l * POINTS, if r == 0 { 0.0f32 } else { std.num.min(s.look.length[l], LONGEST) })
-                    let two: Vec2 = along(s, n * POINTS, if r == 0 { 0.0f32 } else { std.num.min(s.look.length[n], LONGEST) })
-                    let hx: f32 = two.x - one.x
-                    let hy: f32 = two.y - one.y
-                    let len: f32 = (hx * hx + hy * hy).sqrt() + 0.0001f32
-                    let turn: f32 = if hx * nx + hy * ny < 0.0f32 { -1.0f32 } else { 1.0f32 }
-                    hx = hx * turn / len
-                    hy = hy * turn / len
-                    // Only a gentle slope: a strand that was cut much shorter than its neighbour keeps a square end.
-                    let lean: f32 = hx * nx + hy * ny
-                    // Nor across a wide gap: the end of a very short strand would become a long thin splinter.
-                    if lean > 0.7f32 && len < wide * 0.6f32 {
-                        ex = hx
-                        ey = hy
-                        half = half / lean
-                    }
-                }
-            }
-            if splinter { half = 0.0f32; light = 0u32; dark = 0u32 }
-            across(mut v, ((i - from) * ROWS + r) * ROW_VERTS, x + nx * sway + ny * past, y + ny * sway - nx * past, ex, ey, half, scale, light, dark)
+            let bare: u32 = if coil { flat } else { mix(now.colour, then.colour, f) }
+            if splinter { half = 0.0f32 }
+            across(mut v, (i * ROWS + r) * ROW_VERTS, at, way, half, t, mix(bare, 0xffffffu32, gloss), tone)
         }
     }
     OK
 }
 
-/// Fills `v` with the cut hair, falling or on the floor: pieces * piece_rows * row_verts vertices.
-pub fn mesh_pieces(s: State, scale: f32, mut v: [Vertex]) -> i32 {
+/// Fills `v` with the cut hair, falling or on the floor: pieces * piece_rows * 2 vertices.
+pub fn mesh_pieces(s: State, mut v: [Vertex]) -> i32 {
     if !ready(s) { return BAD_STATE }
-    if !(scale > 0.01f32 && scale < 100.0f32) || v.len() != PIECES * PIECE_ROWS * ROW_VERTS { return BAD_ARGUMENT }
+    if v.len() != PIECES * PIECE_ROWS * ROW_VERTS { return BAD_ARGUMENT }
     for i in 0..PIECES {
         let p: Piece = s.piece[i]
-        let at: u64 = i * PIECE_ROWS * ROW_VERTS
+        let o: u64 = i * PIECE_ROWS * ROW_VERTS
         if p.state == NONE {
-            for j in 0..PIECE_ROWS * ROW_VERTS { v[at + j] = Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 } }
+            let zero = Vertex { x: 0.0f32, y: 0.0f32, z: 0.0f32, tx: 0.0f32, ty: 1.0f32, tz: 0.0f32, side: 0.0f32, along: 0.0f32, r: 0.0f32, g: 0.0f32, b: 0.0f32, a: 0.0f32 }
+            for j in 0..PIECE_ROWS * ROW_VERTS { v[o + j] = zero }
             continue
         }
+        let mid = Vec3 { x: p.x, y: p.y, z: p.z }
         for r in 0..PIECE_ROWS {
-            let before: Vec2 = p.shape[if r == 0 { 0u64 } else { r - 1 }]
-            let after: Vec2 = p.shape[std.num.min(r + 1, PIECE_ROWS - 1)]
-            let tx: f32 = after.x - before.x
-            let ty: f32 = after.y - before.y
-            let inv: f32 = 1.0f32 / (tx * tx + ty * ty + 0.0001f32).sqrt()
-            let t: f32 = r.to_f32() / 7.0f32
-            // A piece of a drawn lock is thick along all of itself, so it is rounded off at both ends.
+            let before: Vec3 = p.shape[if r == 0 { 0u64 } else { r - 1 }]
+            let after: Vec3 = p.shape[std.num.min(r + 1, PIECE_ROWS - 1)]
             let end: u64 = std.num.min(r, PIECE_ROWS - 1 - r)
-            let round: f32 = if p.head != p.tail || end > 1 { 1.0f32 } else if end == 0 { 0.4f32 } else { 0.85f32 }
-            let half: f32 = (p.head + (p.tail - p.head) * t) * round
-            across(mut v, at + r * ROW_VERTS, p.x + p.shape[r].x, p.y + p.shape[r].y, 0.0f32 - ty * inv, tx * inv, half, scale, shade(p.colour, 1.0f32), shade(p.colour, 0.85f32))
+            let round: f32 = if end > 1 { 1.0f32 } else if end == 0 { 0.4f32 } else { 0.85f32 }
+            across(mut v, o + r * ROW_VERTS, add(mid, p.shape[r]), unit(sub(after, before)), p.half * round, r.to_f32() / 7.0f32, p.colour, 1.0f32)
         }
     }
     OK
@@ -911,7 +813,7 @@ fn apart(a: u32, b: u32) -> u32 {
     sum
 }
 
-/// Sums over the hair that is seen, each point by the room it takes: its strand's width and segment.
+/// Sums over all the hair, each point by the room it takes: its strand's width and segment.
 struct Seen { room: f32, curl: f32, tidy: f32, dyed: f32, length: f32 }
 
 /// `first` looks at the hair as the character arrived with it.
@@ -920,12 +822,11 @@ fn seen(s: State, first: bool, colour: u32) -> Seen {
     for i in 0..s.strands.to_u64() {
         let o: u64 = i * POINTS
         let long: f32 = if first { s.first.length[i] } else { s.look.length[i] }
-        let v: Vec2 = s.rest[o + 1]
-        let thick: f32 = std.num.max(s.wide[i], 1.0f32) * std.num.max((v.x * v.x + v.y * v.y).sqrt(), 1.0f32)
+        let v: Vec3 = s.rest[o + 1]
+        let thick: f32 = std.num.max(s.wide[i], 1.0f32) * std.num.max(dot(v, v).sqrt(), 1.0f32)
         all.length += long * thick
         for k in 0..POINTS {
             if k.to_f32() >= long + 1.0f32 { break }
-            if hidden(s, i, along(s, o, std.num.min(k.to_f32(), long))) { continue }
             let at: Style = if first { s.first.style[o + k] } else { s.look.style[o + k] }
             all.room += thick
             all.curl += at.curl * thick

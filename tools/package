@@ -2,14 +2,14 @@
 # Builds the package from a pushed commit, never from the working folder.
 # Usage: tools/package x86_64|aarch64 [COMMIT] [OUT_DIR]
 # aarch64 runs in a container: set BUILDER to an Arch Linux ARM image with base-devel, cmake, ninja,
-# qt6-base, qt6-declarative, qt6-svg, libpipewire and zxing-cpp. The core is cross-built here, because that takes seconds.
+# qt6-base, qt6-declarative, qt6-quick3d, qt6-shadertools, qt6-svg, libpipewire and zxing-cpp. The core is cross-built here, because that takes seconds.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 arch=${1:?x86_64 or aarch64}
 commit=$(git -C "$here" rev-parse "${2:-HEAD}^{commit}")
 mkdir -p "${3:-$here/out}"
 out=$(cd "${3:-$here/out}" && pwd)
-builder=${BUILDER:-localhost/omasalon-builder:arm64-zxing}
+builder=${BUILDER:-localhost/omasalon-builder:arm64-3d}
 case $arch in x86_64) target=linux-x64 ;; aarch64) target=linux-arm64 ;; *) echo "unknown: $arch" >&2; exit 2 ;; esac
 
 git -C "$here" fetch -q origin
