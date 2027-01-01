@@ -33,7 +33,7 @@ A list of bad words would miss names. So it works the other way round: **only wo
 3. **Otherwise word by word:** a word is left out if it is not on the list, has a capital letter in mid-sentence, or is a first name after "I'm" or "am".
 4. **Nothing left, or more left out than kept:** "Pardon? Say it again, please!"
 
-The list is SCOWL sizes 10 and 20 (notice in `data/words.LICENSE`) and about 150 children's words, about 12,700 in all, written by `tools/make_words.py`. The six visitors' names are allowed. It cannot catch private things said in ordinary words, or a name at the start of a sentence that is also a common word.
+The list is SCOWL sizes 10 and 20, British, Australian and American, as the speech model writes American spellings (notice in `data/words.LICENSE`), and about 180 words of children and of the salon, about 12,900 in all, written by `tools/make_words.py`. The six visitors' names are allowed. It cannot catch private things said in ordinary words, or a name at the start of a sentence that is also a common word.
 
 ### Talking changes the wish
 Words in the checked text become wishes (a colour, short or cut, curl, straight, brush), only those that this hair can have. "No" or "not" gives none. After "yes", "yeah" or "okay" the visitor's last sentence is read instead. If the accepted answer names another wish than the present one, the bubble changes to it.

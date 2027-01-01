@@ -436,6 +436,9 @@ private slots:
             QVERIFY2(got.verdict == c.verdict, c.said);
             QCOMPARE(got.text, QString(c.sent));
         }
+        // As the speech model writes it: American spelling, and the words of the salon.
+        QCOMPARE(heard::check("I'd love my hair brushed and colored yellow, please", known).text,
+                 "i'd love my hair brushed and colored yellow please");
         QCOMPARE(heard::check(QString("pink ").repeated(40), known).text.split(' ').size(), 25);
         QCOMPARE(heard::check("do you want pink", {}).verdict, V::Nothing); // without the list nothing goes
     }
