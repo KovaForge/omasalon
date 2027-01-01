@@ -55,7 +55,7 @@ Reach { eye: Vec3, from: Vec3, to: Vec3, radius: f32 }
 - `from` and `to` are where the finger was and is, on the plane through the origin that faces the camera.
 - `radius` is the reach of the tool on that plane. 0 is no tool.
 
-A point of hair is **under the finger** when, seen from `eye`, it lies within `radius` of the line from `from` to `to`, at any depth. A tool leaves alone what the head, neck or shoulders cover from `eye`: to reach the other side, turn the head. The grow-back potion alone also reaches covered hair.
+A point of hair is **under the finger** when, seen from `eye`, it lies within `radius` of the line from `from` to `to`, at any depth. A tool leaves alone what the head, neck or shoulders cover from `eye`: to reach the other side, turn the head. A strand counts as covered only when its whole ribbon is out of sight, not just its line, and a coil, which is drawn in one colour, takes the colour whole. The grow-back potion alone also reaches covered hair.
 
 ## Calls
 

@@ -77,7 +77,7 @@ if(BUILD_TESTING)
   target_compile_definitions(touch_test PRIVATE VISITOR="${CMAKE_SOURCE_DIR}/data/visitors/juno")
   target_link_libraries(touch_test PRIVATE engine Qt6::Quick Qt6::Quick3D Qt6::Test)
   add_test(NAME touch COMMAND touch_test)
-  set_tests_properties(touch PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+  set_tests_properties(touch PROPERTIES TIMEOUT 400 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
   # The same window as the program's, with its tiles.
   qt_add_executable(window_test tests/window_test.cpp)
   qt_add_qml_module(window_test

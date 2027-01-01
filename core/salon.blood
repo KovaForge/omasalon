@@ -186,18 +186,31 @@ fn outside(p: Vec3, b: Body) -> Vec3 {
     Vec3 { x: b.x + (p.x - b.x) * g, y: b.y + (p.y - b.y) * g, z: b.z + (p.z - b.z) * g }
 }
 
+/// The radius that hides: a little less than the body's, and less again by what the hair's width shows.
+fn reaching(r: f32, by: f32, near_side: bool) -> f32 {
+    let part: f32 = if near_side { r * 0.96f32 - by } else { std.num.min(r * 0.96f32, r - by * 0.67f32) }
+    std.num.max(part, r * 0.8f32)
+}
+
 /// Whether a body stands between the point and the eye. The body counts a little smaller than it is, so that
 /// hair lying on it does not cover itself.
-fn behind(p: Vec3, eye: Vec3, b: Body) -> bool {
-    let o = Vec3 { x: (p.x - b.x) / (b.rx * 0.96f32), y: (p.y - b.y) / (b.ry * 0.96f32), z: (p.z - b.z) / (b.rz * 0.96f32) }
-    let d = Vec3 { x: (eye.x - p.x) / (b.rx * 0.96f32), y: (eye.y - p.y) / (b.ry * 0.96f32), z: (eye.z - p.z) / (b.rz * 0.96f32) }
+fn behind(p: Vec3, eye: Vec3, b: Body, by: f32) -> bool {
+    // Towards the eye hair may lie a ribbon's half width inside the body and still be seen, as the window draws it.
+    // On the far side it shows only as a rim past the outline, and less of that counts: else scissors at the top of
+    // the head would take the hair down the back with them.
+    let near_side: bool = (p.x - b.x) * (eye.x - b.x) + (p.y - b.y) * (eye.y - b.y) + (p.z - b.z) * (eye.z - b.z) > 0.0f32
+    let rx: f32 = reaching(b.rx, by, near_side)
+    let ry: f32 = reaching(b.ry, by, near_side)
+    let rz: f32 = reaching(b.rz, by, near_side)
+    let o = Vec3 { x: (p.x - b.x) / rx, y: (p.y - b.y) / ry, z: (p.z - b.z) / rz }
+    let d = Vec3 { x: (eye.x - p.x) / rx, y: (eye.y - p.y) / ry, z: (eye.z - p.z) / rz }
     let t: f32 = (0.0f32 - dot(o, d)) / (dot(d, d) + 0.000001f32)
     if t <= 0.0f32 || t >= 1.0f32 { return false }
     let near: Vec3 = add(o, times(d, t))
     dot(near, near) < 1.0f32
 }
 
-fn covered(s: State, p: Vec3, eye: Vec3) -> bool { behind(p, eye, s.head) || behind(p, eye, s.neck) || behind(p, eye, s.shoulders) }
+fn covered(s: State, p: Vec3, eye: Vec3, by: f32) -> bool { behind(p, eye, s.head, by) || behind(p, eye, s.neck, by) || behind(p, eye, s.shoulders, by) }
 
 /// A Reach made ready: the plane through the origin that faces the eye, and the finger's way on it.
 @derive(Copy)
@@ -322,6 +335,10 @@ fn size_of(s: State, i: u64) -> f32 {
     SMALL + (1.0f32 - SMALL) * part * part
 }
 
+/// How far a strand's ribbon reaches to each side of its line. Hair whose line is just out of sight still shows
+/// by this much, so the tools reach it too.
+fn edge(s: State, i: u64) -> f32 { s.wide[i] * 0.5f32 * size_of(s, i) }
+
 /// One fixed step of 1/60 second. The tool pushes the hair the way the finger moved; radius 0 is no tool.
 /// Afterwards `moving` is 0 when nothing needs another step or another picture.
 const DRAG: f32 = 0.80f32    // how much of its speed a point keeps from one step to the next
@@ -353,7 +370,7 @@ pub fn step(mut s: State, r: Reach) -> i32 {
             if pushing {
                 let here: Vec3 = place(p)
                 let d2: f32 = off(a, here)
-                if d2 < r2 && !covered(s, here, r.eye) {
+                if d2 < r2 && !covered(s, here, r.eye, edge(s, i)) {
                     let w: f32 = 1.0f32 - d2 / r2
                     v = add(times(v, 1.0f32 - w), times(push, w))
                 }
@@ -541,17 +558,23 @@ fn brush(mut s: State, tool: u32, r: Reach, amount: f32, value: u32) -> i32 {
         let o: u64 = i * POINTS
         let long: f32 = s.look.length[i]
         let touched: bool = false
+        // A coil is drawn in one colour (see shared), so it takes the colour whole: dye on the part that shows would
+        // else be lost in the colour of the part that does not.
+        let whole: bool = tool == COLOUR && s.round[i] != 0u32
+        let most: f32 = 0.0f32
         for k in 0..POINTS {
             // One point past the tip, so that the tip itself takes the colour.
             if k.to_f32() >= long + 1.0f32 { break }
             let p: Vec3 = along(s, o, std.num.min(k.to_f32(), long))
             let d2: f32 = off(a, p)
             // The potion alone also reaches what cannot be seen: hair cut while it swung can come to rest there.
-            if d2 >= r2 || (tool != GROW && covered(s, p, r.eye)) { continue }
+            if d2 >= r2 || (tool != GROW && covered(s, p, r.eye, edge(s, i))) { continue }
             touched = true
             let w: f32 = 1.0f32 - d2 / r2
             let was: Style = s.look.style[o + k]
-            if tool == COLOUR {
+            if whole {
+                most = std.num.max(most, w)
+            } else if tool == COLOUR {
                 // Full strength over the inner part of the brush, so that one stroke already shows its colour.
                 let now: u32 = dyed(was.colour, value, amount * std.num.min(w * 2.0f32, 1.0f32))
                 if now != was.colour { s.look.style[o + k].colour = now; any = true }
@@ -562,6 +585,13 @@ fn brush(mut s: State, tool: u32, r: Reach, amount: f32, value: u32) -> i32 {
                 let more: u32 = (amount * w * TIDY.to_f32()).to_u32()
                 let now: u32 = std.num.min(was.tidy + more, TIDY.to_u32())
                 if now != was.tidy { s.look.style[o + k].tidy = now; any = true }
+            }
+        }
+        if whole && most > 0.0f32 {
+            for k in 0..POINTS {
+                let was: u32 = s.look.style[o + k].colour
+                let now: u32 = dyed(was, value, amount * std.num.min(most * 2.0f32, 1.0f32))
+                if now != was { s.look.style[o + k].colour = now; any = true }
             }
         }
         // Grow-back goes as far as the character's own first length.
@@ -586,7 +616,7 @@ fn cut(mut s: State, r: Reach) -> i32 {
         let q: f32 = SHORTEST
         while q < long {
             let p: Vec3 = along(s, o, q)
-            if off(a, p) < reach * reach && !covered(s, p, r.eye) { break }
+            if off(a, p) < reach * reach && !covered(s, p, r.eye, edge(s, i)) { break }
             q += 0.25f32
         }
         if q + 0.05f32 >= long { continue }
