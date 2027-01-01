@@ -709,6 +709,9 @@ private slots:
             if (item->property("need").isValid()) { // the panel, with everything that talking adds to it
                 item->setProperty("page", "panel");
                 picture("9-panel");
+                auto *panel = item->findChild<QQuickItem *>("grownups-panel");
+                QVERIFY(panel);
+                QTRY_VERIFY2(panel->height() > 0 && panel->height() <= item->height() - 16, qPrintable(QString::number(panel->height())));
                 item->setProperty("page", "");
             }
         v.voice->setTalking(false);
@@ -822,18 +825,26 @@ private slots:
     void theHelperWaitsWhileTheChipIsHotOrHairIsWorkedOn() {
         Visit v;
         put(v.dir.path() + "/slow", "");
-        int degrees = 70;
+        int degrees = Ear::Warm + 1;
         talkingVisit(v);
         Ear *ear = v.voice->ear();
         ear->temperature = [&] { return degrees; };
         ear->settle = 200;
         QTRY_COMPARE(v.voice->mic(), "loading");
-        QTRY_VERIFY(ear->paused());
-        degrees = 60; // not yet cool enough
-        QTest::qWait(500);
-        QVERIFY(ear->paused());
-        degrees = 50;
+        QTest::qWait(2 * Ear::Turn);
+        for (int i = 0; i < 30; i++) { // too hot: not one piece
+            QVERIFY(ear->paused());
+            QTest::qWait(20);
+        }
+        degrees = Ear::Warm; // as warm as between two strokes: it loads, in pieces with rests between them
+        for (int i = 0; i < 2; i++) {
+            QTRY_VERIFY(!ear->paused());
+            QTRY_VERIFY(ear->paused());
+        }
+        degrees = 0; // no temperature to be read: straight through
         QTRY_VERIFY(!ear->paused());
+        QTest::qWait(2 * Ear::Turn);
+        QVERIFY(!ear->paused());
         chair->press(QPointF(-150, -60));
         QTRY_VERIFY(ear->paused());
         chair->drag(QPointF(150, -90));
@@ -842,7 +853,7 @@ private slots:
         QTRY_VERIFY(!ear->paused());
         QFile::remove(v.dir.path() + "/slow");
         QTRY_COMPARE_WITH_TIMEOUT(v.voice->mic(), "ready", 10000);
-        degrees = 70; // loaded: it stays as it is
+        degrees = 90; // loaded: it stays as it is
         QTest::qWait(500);
         QVERIFY(!ear->paused());
         v.voice->left = 200;
@@ -861,6 +872,7 @@ private slots:
         put(v.dir.path() + "/slow", "");
         put(v.dir.path() + "/said", "do you like dinosaurs");
         talkingVisit(v);
+        v.voice->ear()->temperature = [] { return 0; }; // straight through, without the rests
         QTRY_COMPARE(v.voice->mic(), "loading");
         QTRY_VERIFY(QFile::exists(v.dir.path() + "/log"));
         QFile::remove(v.dir.path() + "/slow");

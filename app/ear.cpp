@@ -16,9 +16,15 @@ static int hottest() {
 }
 
 Ear::Ear(QString program, QObject *parent) : QObject(parent), temperature(hottest), program_(std::move(program)) {
-    heat_.setInterval(200);
+    heat_.setInterval(Turn);
+    piece_.setSingleShot(true);
+    piece_.setInterval(Piece);
     dog_.setSingleShot(true);
     connect(&heat_, &QTimer::timeout, this, &Ear::watch);
+    connect(&piece_, &QTimer::timeout, this, [this] {
+        if (state_ == Loading)
+            pause(true);
+    });
     connect(&dog_, &QTimer::timeout, this, &Ear::ended);
 }
 
@@ -32,8 +38,10 @@ void Ear::set(State state) {
     state_ = state;
     if (state == Loading)
         heat_.start();
-    else
+    else {
         heat_.stop();
+        piece_.stop();
+    }
     if (state != Listening && state != Thinking)
         dog_.stop();
     emit changed();
@@ -102,21 +110,25 @@ void Ear::setBusy(bool busy) {
         watch();
 }
 
-// Loading is the one hard moment. It waits while the chip is hot and while hair is being drawn.
+// Loading is the one hard moment: a short piece in each turn, and none while the chip is hot or hair is being drawn.
+// Where no temperature can be read it loads straight through.
 void Ear::watch() {
     if (state_ != Loading || !process_ || process_->processId() <= 0)
         return;
     const int degrees = temperature ? temperature() : 0;
-    if (degrees > Hot)
-        hot_ = true;
-    else if (degrees < Cool)
-        hot_ = false;
-    const bool pause = busy_ || hot_ || (free_.isValid() && free_.elapsed() < settle);
-    if (pause == paused_)
+    const bool rest = busy_ || degrees > Warm || (free_.isValid() && free_.elapsed() < settle);
+    pause(rest);
+    if (!rest && degrees > 0)
+        piece_.start();
+    else
+        piece_.stop();
+}
+
+void Ear::pause(bool on) {
+    if (on == paused_)
         return;
-    paused_ = pause;
-    signalIt(pause ? SIGSTOP : SIGCONT);
-    emit changed();
+    paused_ = on;
+    signalIt(on ? SIGSTOP : SIGCONT);
 }
 
 void Ear::send(const char *command) {

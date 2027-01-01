@@ -25,8 +25,8 @@ QSet<QString> words(const QString &file);
 
 Checked check(const QString &said, const QSet<QString> &known);
 
-// The wishes in what was said, among those that can be offered ("brush", "shorter+#e27d93"). After "yes" the
-// visitor's last sentence is read instead. "No" or "not" gives none.
+// The wishes in what was said, among those that can be offered ("brush", "shorter+#e27d93"). After a "yes"
+// that names none, the visitor's last sentence is read. "No", "not" or "don't" gives none.
 QStringList wishes(const QString &sent, const QString &visitorLast, const QStringList &offers);
 
 } // namespace heard

@@ -167,6 +167,7 @@ Item {
         }
 
         Column {
+            objectName: "grownups-panel"
             visible: area.page === "panel"
             anchors.centerIn: parent
             width: Math.min(parent.width - 64, 760)
@@ -176,7 +177,7 @@ Item {
             Line { visible: !camera.scanning; text: "With a MiniMax key, visitors speak with voices made by AI. The game then sends to MiniMax (api.minimax.io): the game's visitor (name, sex, age group, character), the moment of the visit, the wish and how far it has come, what was done to the hair, the salon's colours, the visitor's last sentences, and the sentence to be spoken. It also says that the player is a child." }
             Line { visible: !camera.scanning && !(area.voice && area.voice.talking); text: "Nothing else about your child is sent: no name, no microphone and no picture." }
             Line { visible: !camera.scanning; text: "The camera is on only while you scan the key, and no picture is kept. Each new sentence costs a little on your MiniMax account, up to the daily number below. Without a key the game works as before." }
-            Line { visible: talkRow.visible; text: "When talking is on, you or your child can hold the microphone button and talk to the visitor. The iPad turns the speech into text by itself. No sound is stored or sent. The text goes to MiniMax (api.minimax.io), which writes the visitor's answer. Names, places and numbers are taken out first, but this can miss some. Please ask your child not to say names, addresses or other private things. Each answer counts as one sentence of the daily number." }
+            Line { visible: talkRow.visible; text: "When talking is on, you or your child can hold the microphone button and talk to the visitor. The iPad turns the speech into text by itself; no sound is stored or sent. Names, places, ages and phone numbers are taken out, but this can miss some: please ask your child not to say private things. The text goes to MiniMax, which writes the answer. It stores the text in the United States, may use it to improve its service, and says that nobody under 16 may give it personal information. Each answer counts as one sentence." }
             Row {
                 id: talkRow
                 spacing: 14

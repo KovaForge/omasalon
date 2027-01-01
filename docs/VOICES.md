@@ -23,20 +23,23 @@ Off at first. It needs the key, the package `omasalon-ear`, and **Talking with v
 ### The speech helper
 `omasalon-ear` is a program of its own (`ear/`). It gives itself a network namespace without any network before it does anything else, turns off crash dumps, keeps the sound in one buffer that is overwritten after each use, and writes no file. The microphone is opened at a press and closed before the text is written. The game starts it with a fixed path and no shell; `OMASALON_EAR` names a stand-in for tests.
 
-It is started when talking is on and a visitor sits, and ended when talking is switched off or the window has been left for a minute. Loading it is the one hard moment for a small computer: the game stops it (`SIGSTOP`) while the hottest sensor is above 64 °C, until it is below 56 °C, and during every stroke and for a second after. On a device that stays above 56 °C it may not get loaded; the button then stays faded.
+It is started when talking is on and a visitor sits, and ended when talking is switched off or the window has been left for a minute. Loading it is the one hard moment for a small computer: so it starts with the game, before the first stroke, and loads in short pieces: 0.1 s of work, then 0.2 s of rest (`SIGSTOP`). A piece begins only at 68 °C or less on the hottest sensor, and never during a stroke or in the second after it. At full speed, loading heated the iPad by 34 °C within seconds, and its system slows down at 80 °C; while hair is being cut it is at 67 to 70 °C, so a much lower limit would never let it load. About 4 s of work take 12 s or more, and the button is faded until then. On a device that stays above 68 °C even while nobody plays, it stays faded.
 
 ### The check before sending
 A list of bad words would miss names. So it works the other way round: **only words on a list of common words are sent** (`app/heard.cpp`, `data/words.txt`).
 
-1. **Worrying words** (hurt, scared, secret, blood and so on): nothing is sent. The visitor says "Oh! Please tell your grown-up."
-2. **Private sentences** (my name is, I live, call me, street, phone number, email, three numbers in a row, any digit): nothing is sent. The visitor says "Hee hee! I love talking about my hair!"
-3. **Otherwise word by word:** a word is left out if it is not on the list, has a capital letter in mid-sentence, or is a first name after "I'm" or "am".
-4. **Nothing left, or more left out than kept:** "Pardon? Say it again, please!"
+1. **Worrying words** (hurt, scared, secret, blood, burnt, "cut my finger" and so on): nothing is sent. The visitor says "Oh! Please tell your grown-up."
+2. **Private sentences** (my name is, I live, call me, street, phone number, email, "I am five", three numbers in a row, any digit): nothing is sent. The visitor says "Hee hee! I love talking about my hair!"
+3. **Otherwise word by word:** a word is left out if it is not on the list, has a capital letter in mid-sentence (don't, do, not, no, can and the colours may begin a second sentence), or is a first name that is also a common word ("Rose") after "I'm" or "is", on its own, or at the start as in "Rose is my sister".
+4. **A "no" left out** (no, not, never, or a word like "doesn't"), **nothing left, or more left out than kept:** nothing is sent, as "Don't cut it" must not arrive as "cut it". "Pardon? Say it again, please!"
 
-The list is SCOWL sizes 10 and 20, British, Australian and American, as the speech model writes American spellings (notice in `data/words.LICENSE`), and about 180 words of children and of the salon, about 12,900 in all, written by `tools/make_words.py`. The six visitors' names are allowed. It cannot catch private things said in ordinary words, or a name at the start of a sentence that is also a common word.
+The list is SCOWL sizes 10 and 20, British, Australian and American, as the speech model writes American spellings (notice in `data/words.LICENSE`), and about 180 words of children and of the salon, about 12,900 in all, written by `tools/make_words.py`. The six visitors' names are allowed. It cannot catch private things said in ordinary words, or every name that is also a common word.
+
+### What MiniMax says about children
+Its [privacy policy](https://platform.minimax.io/protocol/privacy-policy) of 2 December 2026 says that the service is not intended for children under 16, that nobody under 16 may give it personal information, and that data is stored in the United States. Its [terms](https://platform.minimax.io/protocol/terms-of-service) of 20 December 2026 let it use what is sent to improve its services. The panel tells the grown-up so beside the switch. **Before the game is released with talking, this has to be settled:** MiniMax's written agreement, another service, or a release without talking.
 
 ### Talking changes the wish
-Words in the checked text become wishes (a colour, short or cut, curl, straight, brush), only those that this hair can have. "No" or "not" gives none. After "yes", "yeah" or "okay" the visitor's last sentence is read instead. If the accepted answer names another wish than the present one, the bubble changes to it.
+Words in the checked text become wishes (a colour, short or cut, curl, straight, brush), only those that this hair can have. "No", "not" or "don't" gives none. The child's own words come first: "Yes, make it blue" means blue. Only after a "yes", "yeah" or "okay" that names nothing is the visitor's last sentence read. If the accepted answer names another wish than the present one, the bubble changes to it.
 
 ## When a sentence is heard
 - Never two at once. Ten seconds lie between remarks. The hello, "done", the mirror and the goodbye belong to the visit and wait only for the sentence before them.

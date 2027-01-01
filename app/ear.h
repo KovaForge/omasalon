@@ -1,6 +1,7 @@
 #pragma once
 // The speech helper, omasalon-ear, as the game sees it: started with a fixed path and no shell, told in lines of
-// text, and stopped while it loads whenever the device is hot or hair is being worked on.
+// text. It loads in short pieces with rests between them, and not at all while the device is hot or hair is being
+// worked on.
 #include <QElapsedTimer>
 #include <QFile>
 #include <QObject>
@@ -13,8 +14,11 @@ class Ear : public QObject {
     Q_OBJECT
 public:
     enum State { Off, Loading, Ready, Listening, Thinking }; // Thinking: the press has ended, the text is to come
-    // Degrees: loading pauses above Hot until the chip is below Cool.
-    static constexpr int Hot = 64, Cool = 56;
+    // Loading at full speed heats the iPad's chip by 34 degrees within seconds, and at 80 the system slows down. So it
+    // loads for Piece out of every Turn (milliseconds), and only in turns that begin at Warm degrees or less. The chip
+    // is at 67 to 70 while hair is being cut and some degrees cooler when the hand rests: a limit much lower than
+    // that would never let it load.
+    static constexpr int Warm = 68, Piece = 100, Turn = 300;
 
     explicit Ear(QString program, QObject *parent = nullptr);
     ~Ear() override;
@@ -45,7 +49,8 @@ signals:
 private:
     void read();
     void line(const QByteArray &line);
-    void watch(); // while it loads
+    void watch(); // while it loads: one turn
+    void pause(bool on);
     void ended();
     void set(State state);
     void send(const char *command);
@@ -54,8 +59,8 @@ private:
     QString program_;
     std::unique_ptr<QProcess> process_;
     State state_ = Off;
-    bool failed_ = false, busy_ = false, hot_ = false, paused_ = false;
+    bool failed_ = false, busy_ = false, paused_ = false;
     int owed_ = 0; // presses whose "listening" is still to come: until then, what arrives is about an older one
     QElapsedTimer free_; // since the last stroke
-    QTimer heat_, dog_;
+    QTimer heat_, piece_, dog_;
 };

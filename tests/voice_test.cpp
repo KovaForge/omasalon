@@ -418,7 +418,25 @@ private slots:
             {"I'm scared of the scissors", V::Worrying, ""},
             {"Can I make it green?", V::Send, "can i make it green"},
             {"Are you three years old?", V::Send, "are you three years old"},
-            {"I am five", V::Send, "i am five"},
+            {"I am five", V::Private, ""},
+            {"I'm nearly six and I like pink", V::Private, ""},
+            {"My little sister is three", V::Private, ""},
+            {"She has two curls", V::Send, "she has two curls"},
+            {"I want two colours", V::Send, "i want two colours"},
+            {"It's nice. Don't cut it.", V::Send, "it's nice don't cut it"},
+            {"Hello! Can I cut it? Pink is pretty.", V::Send, "hello can i cut it pink is pretty"},
+            {"I like to play with Mrs. Brown", V::Send, "i like to play with"},
+            {"It is nice. Never cut it", V::Nothing, ""},
+            {"It doesn't look short", V::Send, "it doesn't look short"},
+            {"It mightn't be short enough", V::Nothing, ""}, // not on the list
+            {"Grace", V::Nothing, ""},
+            {"Rose is my sister", V::Send, "is my sister"},
+            {"I cut my finger", V::Worrying, ""},
+            {"He cut himself", V::Worrying, ""},
+            {"Somebody slapped me", V::Worrying, ""},
+            {"I burnt my tongue", V::Worrying, ""},
+            {"Shall I cut my hair or your hair?", V::Send, "shall i cut my hair or your hair"},
+            {"Can I cut it a bit shorter?", V::Send, "can i cut it a bit shorter"},
             {"Grandma Jean has purple hair", V::Send, "grandma has purple hair"},
             {"Kofi, do you like dinosaurs?", V::Send, "kofi do you like dinosaurs"},
             {"Would you like a strawberry milkshake?", V::Send, "would you like a strawberry milkshake"},
@@ -456,6 +474,10 @@ private slots:
         QCOMPARE(w("yes", "Would pink suit me?"), QStringList{"#e27d93"});
         QCOMPARE(w("okay", "Is my fringe short enough?"), QStringList{"shorter"});
         QCOMPARE(w("yes", ""), QStringList());
+        QCOMPARE(w("yes make it pink", "Is my fringe short enough?"), QStringList{"#e27d93"}); // the child's own words first
+        QCOMPARE(w("yes please", "Would pink suit me?"), QStringList{"#e27d93"});
+        QCOMPARE(w("it's nice don't cut it"), QStringList());
+        QCOMPARE(w("yes but never pink", "Would curls suit me?"), QStringList());
     }
     void anAnswerIsTheVisitorsAndAsksNothingAboutTheChild() {
         talk::Facts f = juno("answer", {"brush", "#e27d93"});
