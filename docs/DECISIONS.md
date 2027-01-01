@@ -1,7 +1,7 @@
 # Decisions, hardware facts and clean room log
 
 ## Status
-- The repository is public. It has no licence yet, so the code and art may be read but not reused.
+- The repository is public. Its licence is GPL 3 only, for the code, pictures, models and sounds (chosen by the owner on 2 January 2027).
 - First target: the iPad 7 (A10, 3 GB memory, 1620x2160 screen) with Omarchy A. Versions are plain, such as `0.1.0-1`: the suffix `+kovaforge.N` is only for our builds of other people's software.
 - The app follows the [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec). App id: `io.github.kovaforge.omasalon`.
 
@@ -34,7 +34,7 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 ## The game in 3D (0.1.0), 1 January 2027
 
 - The salon is drawn with Qt Quick 3D. Bubbles, buttons and the grown-ups' corner stay Qt Quick. The flat game stays as the 0.0.7 package; there is no switch between the two.
-- **Licence:** Qt offers Qt Quick 3D under GPL 3 or a commercial licence only, not under the LGPL. This repository has no licence yet. Nothing that links Qt Quick 3D is published as a package before the owner has chosen one.
+- **Licence:** Qt offers Qt Quick 3D under GPL 3 or a commercial licence only, not under the LGPL. This repository is under GPL 3 only, which fits. Publishing a package is still a separate decision.
 - The hair stays in the Blood core, now with depth: `docs/CORE_API.md` (API 8). It gives the same hair on x86_64 and aarch64.
 - Heads, bodies, tools and the room are made by a program, `sculpt/`, and their meshes are committed.
 - A small touch computer gets a light setting, chosen at the start: no edge smoothing, the whole window at thirty pictures a second (a request for a picture that comes early is held back, and no thread sleeps), half the corners along each strand, no moving shadows. `OMASALON_LIGHT=0` or `1` chooses by hand.

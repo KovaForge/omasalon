@@ -33,4 +33,8 @@ ctest --test-dir build --output-on-failure    # the C interface, and the window 
 
 ## Pictures
 
-Every sound in `data/sounds` is made by `sounds/make.blood`. Every picture in `data/` and `packaging/` was drawn for this project, from the drawings in [docs/design](docs/design). The potion and the undo arrow are stand-ins. No licence is chosen yet.
+Every sound in `data/sounds` is made by `sounds/make.blood`. Every picture in `data/` and `packaging/` was drawn for this project, from the drawings in [docs/design](docs/design). The potion and the undo arrow are stand-ins.
+
+## Licence
+
+OmaSalon is free software under the GNU General Public License, version 3 only: see [LICENSE](LICENSE). That covers the code, the pictures, the models and the sounds.
