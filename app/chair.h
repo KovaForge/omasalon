@@ -2,6 +2,8 @@
 #include <QColor>
 #include <QElapsedTimer>
 #include <QPointF>
+#include <QRectF>
+#include <QUrl>
 #include <QQuickItem>
 #include <QVariantMap>
 #include <vector>
@@ -38,6 +40,10 @@ public:
     QVariantList crown() const;
 
     Q_INVOKABLE void undo();
+    // Whether hair in front of the head is still there, for what is clipped to it.
+    Q_INVOKABLE bool hairAt(qreal x, qreal y) const;
+    // Where a drawing has anything on it, in parts of its width and height.
+    Q_INVOKABLE static QRectF inkBox(const QUrl &drawing);
     // The same three steps for a finger, a mouse and the demo. Points are stage points from the face.
     void press(QPointF p);
     void drag(QPointF p);

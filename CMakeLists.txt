@@ -47,7 +47,7 @@ target_include_directories(sound PUBLIC app)
 qt_add_executable(omasalon app/main.cpp)
 qt_add_qml_module(omasalon
   URI OmaSalon
-  QML_FILES app/Main.qml app/Character.qml app/Station.qml
+  QML_FILES app/Main.qml app/Character.qml app/Visitor.qml app/Station.qml
   SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
@@ -79,7 +79,7 @@ if(BUILD_TESTING)
   qt_add_qml_module(window_test
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
-    QML_FILES app/Main.qml app/Character.qml app/Station.qml
+    QML_FILES app/Main.qml app/Character.qml app/Visitor.qml app/Station.qml
     SOURCES app/chair.cpp app/chair.h app/hairlayer.cpp app/hairlayer.h app/sounds.cpp app/sounds.h)
   target_include_directories(window_test PRIVATE app)
   target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")

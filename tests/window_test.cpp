@@ -132,6 +132,21 @@ private slots:
         QTest::touchEvent(w, screen).release(1, QPoint(560, 400));
         QVERIFY(total() <= cut); // nothing came back; hair that swings into the resting scissors is cut too
     }
+    void everyVisitorWithHairLoads() {
+        for (const QString name : {"kofi", "juno"}) {
+            auto read = [&](const QString &path) {
+                QFile f(QStringLiteral(DATA "/visitors/") + path);
+                return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).toVariant().toMap() : QVariantMap();
+            };
+            QVariantMap who = read(name + ".json");
+            who["hair"] = read(name + "/hair.json");
+            Chair other;
+            other.setCharacter(who);
+            QCOMPARE(other.character().value("name"), who.value("name"));
+            QVERIFY(other.core().state().strands > 0);
+            QCOMPARE(other.core().crashes(), 0);
+        }
+    }
     void aPalmOnUndoDuringACutChangesNothing() {
         QTest::touchEvent(w, screen).press(1, QPoint(470, 400)).commit();
         QTest::touchEvent(w, screen).release(1, QPoint(560, 400));

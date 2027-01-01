@@ -48,13 +48,28 @@ Window {
             floor: (window.layout.floorAt + 20 - window.layout.character[1]) / window.layout.zoom
         }
 
-        Character {
+        Loader { // a visitor is drawn in parts with four faces; the first character is not
             x: chair.origin.x
             y: chair.origin.y
-            chair: chair
-            folder: window.visitorFolder
             scale: chair.zoom
-            pixels: window.fit * chair.zoom * Screen.devicePixelRatio
+            transformOrigin: Item.TopLeft
+            sourceComponent: window.visitor.layers ? drawn : first
+            Component {
+                id: drawn
+                Visitor {
+                    chair: window.chair
+                    folder: window.visitorFolder
+                    pixels: window.fit * window.chair.zoom * Screen.devicePixelRatio
+                }
+            }
+            Component {
+                id: first
+                Character {
+                    chair: window.chair
+                    folder: window.visitorFolder
+                    pixels: window.fit * window.chair.zoom * Screen.devicePixelRatio
+                }
+            }
         }
 
         Image { // what stands in front of the chair

@@ -14,7 +14,9 @@
 #include <cstdio>
 #include <sys/resource.h>
 #include "chair.h"
+#include "parts.h"
 #include "sounds.h"
+#include "steadyclock.h"
 
 static int warnings = 0;
 static QtMessageHandler before = nullptr;
@@ -78,6 +80,9 @@ static void report(const char *what, Chair *s, QElapsedTimer &clock, double &cpu
 }
 
 int main(int argc, char **argv) {
+    // Before any thread starts, so that all of them inherit it. OMASALON_STEADY=0 turns it off, for comparing.
+    if (qgetenv("OMASALON_STEADY") != "0")
+        steadyClock(600);
     QGuiApplication app(argc, argv);
     app.setApplicationName("omasalon");
     app.setApplicationVersion(APP_VERSION);
@@ -89,6 +94,7 @@ int main(int argc, char **argv) {
     args.addOptions({{"data", "Folder with looks and characters.", "folder", DATA_DIR},
                      {"window", "Open in a window instead of full screen."},
                      {"shape", "Window shape for --window and --demo: landscape or portrait.", "shape", "landscape"},
+                     {"visitor", "Who sits in the chair: kofi or juno.", "name", "kofi"},
                      {"stats", "Print figures every five seconds."},
                      {"demo", "Play by itself for some seconds, print figures, and quit.", "seconds"},
                      {"rest", "With --demo: then rest for some seconds and print figures again.", "seconds", "0"},
@@ -111,10 +117,15 @@ int main(int argc, char **argv) {
     before = qInstallMessageHandler(count);
 
     const QDir data(args.value("data"));
-    const QString look = data.absoluteFilePath("looks/workshop"), visitor = data.absoluteFilePath("characters/first");
+    const QString look = data.absoluteFilePath("looks/workshop"), who = args.value("visitor"),
+                  visitor = data.absoluteFilePath((who == "first" ? "characters/" : "visitors/") + who);
+    QVariantMap person = read(visitor + ".json");
+    if (who != "first")
+        person["hair"] = read(visitor + "/hair.json");
     Sounds sounds(data.absoluteFilePath("sounds"));
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{"look", read(look + "/look.json")}, {"visitor", read(visitor + ".json")},
+    engine.addImageProvider("part", new Parts); // the engine owns it
+    engine.setInitialProperties({{"look", read(look + "/look.json")}, {"visitor", person},
                                  {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(visitor)},
                                  {"sounds", QVariant::fromValue<QObject *>(&sounds)}});
     engine.loadFromModule("OmaSalon", "Main");
@@ -168,8 +179,8 @@ int main(int argc, char **argv) {
             chair->stats = {};
             clock.restart();
             cpu = cpuMs();
-            chair->press({70, 150});
-            chair->drag({210, 120});
+            chair->press({-180, -20});
+            chair->drag({-80, -50});
             chair->release(false);
             play.start(16);
         });

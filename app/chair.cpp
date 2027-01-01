@@ -1,4 +1,5 @@
 #include "chair.h"
+#include <QImageReader>
 #include <QQuickWindow>
 #include <algorithm>
 #include <cmath>
@@ -16,10 +17,37 @@ Chair::Chair(QQuickItem *parent) : QQuickItem(parent) {
         qFatal("the game core does not fit this program");
 }
 
+// A visitor's hair is drawn as locks, in the units of the drawings: half a stage point, and smaller for a child.
+static Core::Result drawnHair(Core &core, const QVariantMap &c) {
+    const QVariantMap h = c.value("hair").toMap();
+    const QVariantList head = h.value("head").toList();
+    const float unit = 0.5f * c.value("scale", 1).toFloat();
+    if (head.size() != 4)
+        return Core::BadArgument;
+    std::vector<salon_Lock> locks;
+    for (const QVariant &v : h.value("locks").toList()) {
+        const QVariantMap l = v.toMap();
+        const QVariantList p = l.value("p").toList();
+        if (p.size() != 9)
+            return Core::BadArgument;
+        salon_Lock out{l.value("front").toUInt(), l.value("strands").toUInt(), l.value("width").toFloat() * unit,
+                       l.value("round").toUInt(), l.value("curl").toFloat(), {}};
+        for (int k = 0; k < 9; k++)
+            out.p[k] = {p[k].toList().value(0).toFloat() * unit, p[k].toList().value(1).toFloat() * unit};
+        locks.push_back(out);
+    }
+    // The core wants the shape of a procedural hairstyle to be sane even when the locks replace it.
+    const salon_Character who{head[0].toFloat() * unit, head[1].toFloat() * unit, head[2].toFloat() * unit, head[3].toFloat() * unit,
+        200, 80, h.value("width").toFloat() * unit, 372, 0, QColor(c.value("hairColour").toString()).rgb() & 0xffffff,
+        0, 0, 0, 0.5f, 1, 1, 0.5f, 0.5f, 0.5f};
+    return core.setup(who, locks);
+}
+
 void Chair::setCharacter(const QVariantMap &c) {
     const QVariantMap h = c.value("hair").toMap();
     const QVariantList head = h.value("head").toList();
     auto f = [&](const char *k) { return h.value(k).toFloat(); };
+    const bool drawn = h.contains("locks");
     if (head.size() != 4) {
         qWarning("the character file has no head");
         return;
@@ -28,7 +56,7 @@ void Chair::setCharacter(const QVariantMap &c) {
         f("length"), f("fringe"), f("width"), f("floor"), f("curl"), QColor(h.value("colour").toString()).rgb() & 0xffffff,
         h.value("back").toUInt(), h.value("front").toUInt(), h.value("seed").toUInt(),
         f("parting"), f("sideOut"), f("backOut"), f("sideBend"), f("backBend"), f("fringeBend")};
-    if (core_.setup(who) != Core::Ok) {
+    if ((drawn ? drawnHair(core_, c) : core_.setup(who)) != Core::Ok) {
         qWarning("the character file has hair that the core does not take");
         return;
     }
@@ -73,6 +101,34 @@ void Chair::setFloor(qreal y) {
 
 // Nine colours across the head, each the average of the roots there. The cap under the strands is painted with them,
 // so that a colour reaches the scalp.
+// Every part of a visitor is drawn in one frame, most of it empty. Keeping only what has something on it
+// saves hundreds of megabytes of pictures.
+QRectF Chair::inkBox(const QUrl &drawing) {
+    QImageReader reader(drawing.toLocalFile());
+    const QSize size = reader.size() / 4;
+    reader.setScaledSize(size);
+    const QImage image = reader.read().convertToFormat(QImage::Format_ARGB32);
+    QRect ink;
+    for (int y = 0; y < image.height(); y++)
+        for (int x = 0; x < image.width(); x++)
+            if (qAlpha(image.pixel(x, y)))
+                ink |= QRect(x, y, 1, 1);
+    if (ink.isEmpty())
+        return QRectF(0, 0, 1, 1);
+    ink = ink.adjusted(-2, -2, 2, 2) & image.rect();
+    return QRectF(qreal(ink.x()) / size.width(), qreal(ink.y()) / size.height(),
+                  qreal(ink.width()) / size.width(), qreal(ink.height()) / size.height());
+}
+
+bool Chair::hairAt(qreal x, qreal y) const {
+    const salon_State &s = core_.state();
+    for (unsigned i = s.back; i < s.strands; i++)
+        for (int k = 0; k < 16 && k <= s.look.length[i]; k++)
+            if (std::hypot(s.point[i * 16 + k].x - x, s.point[i * 16 + k].y - y) < 14)
+                return true;
+    return false;
+}
+
 QVariantList Chair::crown() const {
     static constexpr int Bins = 9;
     const salon_State &s = core_.state();

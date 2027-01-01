@@ -19,6 +19,8 @@ The head is 460 drawing units wide and about 530 high, with its middle at 0, 0. 
 
 `hair-back.svg` and `hair-front.svg` are the shape of the hair, apart from the head. The game copies this shape with its own strands. The beard is a part of its own.
 
+`data/visitors/<name>/hair.json` is what the game fills with strands: a few locks for each hairstyle, made by `docs/design/tools/make_hair.py` from the same shapes. So far for Kofi (one lock for each round tuft) and Juno (a dome, a fringe and two sides). `--visitor kofi` or `--visitor juno` picks who sits down.
+
 ## Accessories
 
 | Who | Part | Where | When the hair is cut |
