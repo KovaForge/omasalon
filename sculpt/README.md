@@ -11,6 +11,11 @@ cd sculpt && blood run --release sculpt.main -- ../data/models
 Space and units are those of [docs/CORE_API.md](../docs/CORE_API.md): y up, z towards the viewer, the origin in the middle
 of the skull. Nothing is to be scaled or moved by the window.
 
+The room's light, soft shadows and colours are painted into the corners of its models (`src/paint.blood`, after
+[WARM_ROOM.md](../docs/design/3d/WARM_ROOM.md)), so that the game adds no light or shadow for them while it runs. The
+wall and floor are fine grids for that. `lit_wall` and `lit_floor` in `src/salon.blood` take out what the room's lamps
+add, so that the screen shows the painted colour; measure them again when the lamps change.
+
 A limb is a tube with rings only as close as its bend needs. The beard is made fine, loses what lies inside the head, and
 is then thinned to 4,000 triangles (`src/thin.blood`), which keeps its edge where a coarser grid would fray it.
 

@@ -1,0 +1,48 @@
+/// Light, soft shadows and surfaces painted into the corners of the room before the game runs
+/// (docs/design/3d/WARM_ROOM.md). Colours are mixed as written on paper, 0 to 1, and stored as linear light.
+namespace sculpt
+
+pub fn paper(c: u32) -> V3 { v(byte(c >> 16u32), byte(c >> 8u32), byte(c)) }
+priv fn byte(c: u32) -> f32 { (c & 255u32).to_f32() / 255.0f32 }
+
+/// `lit` is what the room's lamps make of white on a surface that faces this way: the colour is divided by it, so
+/// that the screen shows the colour that was painted. Measured on the PC.
+pub fn baked(c: V3, lit: V3) -> V3 { v(linear(c.x) / lit.x, linear(c.y) / lit.y, linear(c.z) / lit.z) }
+priv fn linear(x: f32) -> f32 { std.f32.pow(sat(x), 2.2f32) }
+
+priv fn chance(x: f32, y: f32) -> f32 {
+    let s = sin(x * 12.9898f32 + y * 78.233f32) * 43758.547f32
+    s - std.f32.floor(s)
+}
+
+/// Smooth noise from -1 to 1, one bump to a unit.
+pub fn noise(x: f32, y: f32) -> f32 {
+    let i = std.f32.floor(x)
+    let j = std.f32.floor(y)
+    let s = smooth(0.0f32, 1.0f32, x - i)
+    let t = smooth(0.0f32, 1.0f32, y - j)
+    let low = chance(i, j) + (chance(i + 1.0f32, j) - chance(i, j)) * s
+    let high = chance(i, j + 1.0f32) + (chance(i + 1.0f32, j + 1.0f32) - chance(i, j + 1.0f32)) * s
+    (low + (high - low) * t) * 2.0f32 - 1.0f32
+}
+
+/// How much of a soft round spot lies on the point: 1 in its middle, 0 from its edge out.
+pub fn pool(x: f32, y: f32, cx: f32, cy: f32, rx: f32, ry: f32) -> f32 {
+    let dx = (x - cx) / rx
+    let dy = (y - cy) / ry
+    1.0f32 - smooth(0.0f32, 1.0f32, std.f32.sqrt(dx * dx + dy * dy))
+}
+
+/// The same for a box of half sizes `hx` by `hy` with a blurred edge: what a flat thing throws on what is behind it.
+pub fn cast(x: f32, y: f32, cx: f32, cy: f32, hx: f32, hy: f32, blur: f32) -> f32 {
+    (1.0f32 - smooth(-blur, blur, std.f32.abs(x - cx) - hx)) * (1.0f32 - smooth(-blur, blur, std.f32.abs(y - cy) - hy))
+}
+
+pub fn shade(c: V3, much: f32) -> V3 { mix(c, paper(0x6a4326u32), much) }
+pub fn lift(c: V3, much: f32) -> V3 { mix(c, paper(0xfffaf0u32), much) }
+
+/// Places `from` to `to`, no further apart than `step`.
+pub fn steps(mut out: Vec<f32>, from: f32, to: f32, step: f32) {
+    let n = std.f32.ceil((to - from) / step).to_u64()
+    for i in 0..n { out.push(from + (to - from) * i.to_f32() / n.to_f32()) }
+}
