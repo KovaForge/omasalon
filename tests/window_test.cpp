@@ -10,6 +10,7 @@
 #include <QTest>
 #include "chair.h"
 #include "door.h"
+#include "pace.h"
 #include "standin.h"
 #include "voice.h"
 #include "sounds.h"
@@ -657,6 +658,52 @@ private slots:
         QVERIFY(!chair->canUndo()); // and nothing of it reached the hair
         QMetaObject::invokeMethod(grownups, "close");
         w->setProperty("voice", QVariant());
+    }
+    // The limit of the light setting. Something asks for a picture all the time, as swinging hair does.
+    void thirtyPicturesASecondAndTheThreadStaysFree() {
+        new Pace(w);
+        bool again = true;
+        int pictures = 0;
+        connect(w, &QQuickWindow::frameSwapped, this, [&] { ++pictures; });
+        connect(w, &QQuickWindow::afterAnimating, this, [&] { if (again) w->update(); });
+        w->update();
+        QTest::qWait(500);
+        // A short timer on the window's thread stands for the finger: how long does it ever wait?
+        QElapsedTimer since;
+        qint64 longest = 0;
+        QTimer finger;
+        finger.setTimerType(Qt::PreciseTimer);
+        connect(&finger, &QTimer::timeout, this, [&] { longest = std::max(longest, since.restart()); });
+        pictures = 0;
+        since.start();
+        finger.start(5);
+        QElapsedTimer whole;
+        whole.start();
+        QTest::qWait(2000);
+        const double rate = pictures * 1000.0 / whole.elapsed();
+        finger.stop();
+        qInfo("%.1f pictures a second, the thread was away for %lld ms at most", rate, longest);
+        QVERIFY(rate > 24 && rate < 32);
+        QVERIFY(longest < 25); // a thread that sleeps until the next picture is due is away for about thirty
+        // One request on its own, too early, is held back and not lost.
+        again = false;
+        QTest::qWait(200);
+        pictures = 0;
+        w->update();
+        QTRY_VERIFY(pictures >= 1);
+        const int first = pictures;
+        w->update();
+        QTRY_VERIFY(pictures > first);
+        // Nor does a window that was away stay still.
+        w->hide();
+        QTest::qWait(200);
+        again = true;
+        w->show();
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        pictures = 0;
+        w->update();
+        QTRY_VERIFY(pictures > 10);
+        w->disconnect(this);
     }
     // Run by the test "faces" under a virtual X screen: Qt Quick 3D draws nothing with the software backend.
     void everyFaceKeepsItsHeadAndIsItsOwn() {

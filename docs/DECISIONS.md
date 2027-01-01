@@ -37,7 +37,7 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 - **Licence:** Qt offers Qt Quick 3D under GPL 3 or a commercial licence only, not under the LGPL. This repository has no licence yet. Nothing that links Qt Quick 3D is published as a package before the owner has chosen one.
 - The hair stays in the Blood core, now with depth: `docs/CORE_API.md` (API 8). It gives the same hair on x86_64 and aarch64.
 - Heads, bodies, tools and the room are made by a program, `sculpt/`, and their meshes are committed.
-- A small touch computer gets a light setting, chosen at the start: no edge smoothing, the whole window at thirty pictures a second, half the corners along each strand, no moving shadows. `OMASALON_LIGHT=0` or `1` chooses by hand.
+- A small touch computer gets a light setting, chosen at the start: no edge smoothing, the whole window at thirty pictures a second (a request for a picture that comes early is held back, and no thread sleeps), half the corners along each strand, no moving shadows. `OMASALON_LIGHT=0` or `1` chooses by hand.
 - The room does not move, so it is a view of its own, drawn only when it changes.
 
 ## Hardware facts, checked on 1 January 2027
