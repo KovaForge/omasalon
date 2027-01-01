@@ -12,7 +12,7 @@
 class Core {
 public:
     enum Result { Crashed = 0, Ok = 1, BadArgument = 2, BadState = 3, Nothing = 4 };
-    enum Tool { Cut = 1, Colour = 2, Curl = 3, Grow = 4 };
+    enum Tool { Cut = 1, Colour = 2, Curl = 3, Grow = 4, Brush = 5 };
 
     Core();
     bool usable() const { return usable_; } // false if the library and this program do not fit together

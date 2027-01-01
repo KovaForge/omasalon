@@ -32,8 +32,8 @@ static double loudness(const std::vector<int16_t> &x, bool loop) {
 
 int main(int argc, char **argv) {
     Mixer m;
-    CHECK(argc == 2 && m.load(argv[1]) == 46);
-    const std::vector<std::string> once{"snip", "brush", "drips", "curler-clip", "curler-spring", "straightener-click", "dab", "potion-cork", "undo", "bell"};
+    CHECK(argc == 2 && m.load(argv[1]) == 50);
+    const std::vector<std::string> once{"snip", "brush", "drips", "curler-clip", "curler-spring", "straightener-click", "dab", "potion-cork", "undo", "bell", "step"};
     const std::vector<std::string> loops{"dryer-loop", "water-loop", "straightener-glide", "potion-shimmer"};
     const std::vector<std::string> ends{"dryer-start", "dryer-stop"};
     CHECK(m.sounds().size() == once.size() + loops.size() + ends.size());

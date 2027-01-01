@@ -25,14 +25,18 @@
         {"do": "colour", "colour": "#7d4f8c", "name": "plum", "x": 745, "y": 222, "size": 64},
         {"do": "colour", "colour": "#e27d93", "name": "rose", "x": 825, "y": 222, "size": 64},
         {"do": "colour", "colour": "#e5705f", "name": "coral", "x": 905, "y": 222, "size": 64},
-        {"do": "cut", "icon": "scissors.svg", "x": 665, "y": 400, "size": 120},
-        {"do": "curl", "icon": "curler.svg", "x": 797, "y": 400, "size": 120},
-        {"do": "straighten", "icon": "straightener.svg", "x": 929, "y": 400, "size": 120},
-        {"do": "grow", "icon": "grow.svg", "x": 665, "y": 532, "size": 120},
-        {"do": "undo", "icon": "undo.svg", "x": 929, "y": 532, "size": 120},
-        {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 797, "y": 532, "size": 120}
+        {"do": "cut", "icon": "scissors.svg", "x": 665, "y": 465, "size": 88},
+        {"do": "brush", "icon": "brush.svg", "x": 764, "y": 465, "size": 88},
+        {"do": "curl", "icon": "curler.svg", "x": 863, "y": 465, "size": 88},
+        {"do": "straighten", "icon": "straightener.svg", "x": 961, "y": 465, "size": 88},
+        {"do": "grow", "icon": "grow.svg", "x": 714, "y": 564, "size": 88},
+        {"do": "undo", "icon": "undo.svg", "x": 813, "y": 564, "size": 88},
+        {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 912, "y": 564, "size": 88},
+        {"do": "done", "icon": "done.svg", "x": 48, "y": 48, "size": 96}
       ],
       "floorAt": 650,
+      "mirror": [700, 60, 300, 320],
+      "away": -760,
       "hairAt": 764
     },
     "portrait": {
@@ -55,14 +59,18 @@
         {"do": "colour", "colour": "#7d4f8c", "name": "plum", "x": 722, "y": 304, "size": 64},
         {"do": "colour", "colour": "#e27d93", "name": "rose", "x": 722, "y": 384, "size": 64},
         {"do": "colour", "colour": "#e5705f", "name": "coral", "x": 722, "y": 464, "size": 64},
-        {"do": "cut", "icon": "scissors.svg", "x": 29, "y": 830, "size": 112},
-        {"do": "curl", "icon": "curler.svg", "x": 157, "y": 830, "size": 112},
-        {"do": "straighten", "icon": "straightener.svg", "x": 285, "y": 830, "size": 112},
-        {"do": "grow", "icon": "grow.svg", "x": 413, "y": 830, "size": 112},
-        {"do": "undo", "icon": "undo.svg", "x": 541, "y": 830, "size": 112},
-        {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 669, "y": 830, "size": 112}
+        {"do": "cut", "icon": "scissors.svg", "x": 25, "y": 830, "size": 100},
+        {"do": "brush", "icon": "brush.svg", "x": 135, "y": 830, "size": 100},
+        {"do": "curl", "icon": "curler.svg", "x": 245, "y": 830, "size": 100},
+        {"do": "straighten", "icon": "straightener.svg", "x": 355, "y": 830, "size": 100},
+        {"do": "grow", "icon": "grow.svg", "x": 465, "y": 830, "size": 100},
+        {"do": "undo", "icon": "undo.svg", "x": 575, "y": 830, "size": 100},
+        {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 685, "y": 830, "size": 100},
+        {"do": "done", "icon": "done.svg", "x": 357, "y": 32, "size": 96}
       ],
       "floorAt": 950,
+      "mirror": [506, 520, 270, 290],
+      "away": -760,
       "hairAt": 1000
     }
   }

@@ -17,7 +17,10 @@ Item {
     // Smile or calm for a while, and now and then a short reaction on top.
     property string resting: "smile"
     property string reaction: ""
-    readonly property string mood: reaction || resting
+    property bool gazing: false       // the look in the mirror, for as long as this lasts
+    property bool pleased: false      // and the delight at what is in it
+    property point gaze              // where the eyes go then, in stage points from the face
+    readonly property string mood: pleased ? "delight" : gazing ? "smile" : reaction || resting
     property bool blinking: false
     property int looks: 0 // counts the changes of the hair
     property int taken: 0 // strands cut in this stroke
@@ -124,8 +127,8 @@ Item {
             sourceComponent: Item {
                 id: eyes
                 readonly property bool shut: person.blinking && person.mood !== "delight"
-                readonly property real dx: person.chair.busy ? person.chair.at.x : 0
-                readonly property real dy: person.chair.busy ? person.chair.at.y : 0
+                readonly property real dx: person.gazing ? person.gaze.x : person.chair.busy ? person.chair.at.x : 0
+                readonly property real dy: person.gazing ? person.gaze.y : person.chair.busy ? person.chair.at.y : 0
                 readonly property real far: Math.max(120, Math.hypot(dx, dy))
                 x: dx / far * 5
                 y: dy / far * 6

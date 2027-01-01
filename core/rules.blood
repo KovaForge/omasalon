@@ -2,7 +2,7 @@
 namespace salon.rules
 
 priv fn empty() -> salon.State {
-    let look = salon.Look { length: [0.0f32; 400], style: [salon.Style { curl: 0.0f32, wet: 0.0f32, colour: 0u32 }; 6400] }
+    let look = salon.Look { length: [0.0f32; 400], style: [salon.Style { curl: 0.0f32, wet: 0u16, tidy: 0u16, colour: 0u32 }; 6400] }
     salon.State {
         api: 0, strands: 0, back: 0, stroke: 0, undo_count: 0, undo_next: 0, next_piece: 0, ticks: 0
         moving: 0, quiet: 0, changed: 0, pieces_alive: 0, width: 0.0f32, floor_y: 0.0f32
@@ -34,7 +34,7 @@ priv fn start() -> salon.State {
 priv fn same(a: salon.Look, b: salon.Look) -> bool {
     for i in 0..400u64 { if a.length[i] != b.length[i] { return false } }
     for i in 0..6400u64 {
-        if a.style[i].curl != b.style[i].curl || a.style[i].wet != b.style[i].wet || a.style[i].colour != b.style[i].colour { return false }
+        if a.style[i].curl != b.style[i].curl || a.style[i].wet != b.style[i].wet || a.style[i].colour != b.style[i].colour || a.style[i].tidy != b.style[i].tidy { return false }
     }
     true
 }
@@ -250,6 +250,23 @@ test "curl goes up and down and stays between 0 and 1" {
     assert straight > 5
 }
 
+test "the brush tidies where it goes and nothing else" {
+    let s = start()
+    let before = s.look
+    assert dab(mut s, salon.BRUSH, 0.5f32, 0) == salon.OK
+    let brushed: u32 = 0
+    for i in 0..4800u64 {
+        assert s.look.style[i].tidy <= salon.TIDY
+        assert s.look.style[i].colour == before.style[i].colour && s.look.style[i].curl == before.style[i].curl
+        if s.look.style[i].tidy > 0u16 { brushed += 1 }
+    }
+    assert brushed > 5 && brushed < 1200
+    for i in 0..400u64 { assert s.look.length[i] == before.length[i] }
+    for _ in 0..1100 { let _ = dab(mut s, salon.BRUSH, 1.0f32, 0) }
+    // Hair that is as tidy as it gets leaves no undo step.
+    assert dab(mut s, salon.BRUSH, 1.0f32, 0) == salon.NOTHING
+}
+
 test "grow-back is local and restores the first length" {
     let s = start()
     assert dab(mut s, salon.GROW, 1.0f32, 0) == salon.NOTHING
@@ -268,7 +285,7 @@ test "grow-back is local and restores the first length" {
 
 test "undo covers colour, curl and grow-back" {
     let s = start()
-    for tool in [salon.COLOUR, salon.CURL, salon.GROW] {
+    for tool in [salon.COLOUR, salon.CURL, salon.GROW, salon.BRUSH] {
         if tool == salon.GROW { cut_right(mut s) }
         let was = s.look
         if tool != salon.GROW { assert dab(mut s, tool, 0.5f32, BLUE) == salon.OK }

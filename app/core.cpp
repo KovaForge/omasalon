@@ -2,7 +2,7 @@
 
 Core::Core() : now_(std::make_unique<salon_State>()), good_(std::make_unique<salon_State>()) {
     salon_Limits l{};
-    usable_ = salon_limits(&l) == Ok && l.api == 5
+    usable_ = salon_limits(&l) == Ok && l.api == 6
         && l.strands * sizeof(float) == sizeof now_->look.length
         && l.strands * l.points * sizeof(salon_Point) == sizeof now_->point
         && l.pieces * sizeof(salon_Piece) == sizeof now_->piece

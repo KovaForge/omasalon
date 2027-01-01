@@ -8,7 +8,7 @@
 static constexpr double Step = 1.0 / 60;
 static constexpr float CutRadius = 9, BrushRadius = 34, PushRadius = 46;
 // How much a brush does in one step of 1/60 second, in its middle. Holding it still goes on working.
-static constexpr float ColourStep = 0.5f, CurlStep = 0.05f, GrowStep = 0.5f;
+static constexpr float ColourStep = 0.5f, CurlStep = 0.05f, GrowStep = 0.5f, BrushStep = 0.12f;
 
 Chair::Chair(QQuickItem *parent) : QQuickItem(parent) {
     setAcceptTouchEvents(true);
@@ -56,6 +56,7 @@ void Chair::setCharacter(const QVariantMap &c) {
         f("length"), f("fringe"), f("width"), f("floor"), f("curl"), QColor(h.value("colour").toString()).rgb() & 0xffffff,
         h.value("back").toUInt(), h.value("front").toUInt(), h.value("seed").toUInt(),
         f("parting"), f("sideOut"), f("backOut"), f("sideBend"), f("backBend"), f("fringeBend")};
+    release(true); // a finger that is still down belongs to whoever sat here before
     if ((drawn ? drawnHair(core_, c) : core_.setup(who)) != Core::Ok) {
         qWarning("the character file has hair that the core does not take");
         return;
@@ -74,6 +75,17 @@ void Chair::setTool(const QString &t) {
     release(true);
     tool_ = t;
     emit toolChanged();
+}
+
+// A stroke that is going on when the visit ends stays, as if the finger had lifted. A finger that stays down
+// does nothing afterwards, also not for the next visitor: only a new touch starts a stroke.
+void Chair::setSeated(bool seated) {
+    if (seated_ == seated)
+        return;
+    if (!seated)
+        release(false);
+    seated_ = seated;
+    emit seatedChanged();
 }
 
 void Chair::undo() {
@@ -137,7 +149,7 @@ void Chair::check(Core::Result r) {
 }
 
 void Chair::press(QPointF p) {
-    if (stroke_ || core_.begin() != Core::Ok)
+    if (!seated_ || stroke_ || core_.begin() != Core::Ok)
         return;
     stroke_ = true;
     at_ = stepped_ = used_ = p;
@@ -165,6 +177,7 @@ void Chair::use(bool first) {
     else if (tool_ == "curl") { t = Core::Curl; amount = CurlStep; }
     else if (tool_ == "straighten") { t = Core::Curl; amount = -CurlStep; }
     else if (tool_ == "grow") { t = Core::Grow; amount = GrowStep; }
+    else if (tool_ == "brush") { t = Core::Brush; amount = BrushStep; }
     const unsigned pieces = core_.state().next_piece;
     const auto r = core_.apply(t, used_.x(), used_.y(), at_.x(), at_.y(), radius, amount, colour_.rgb() & 0xffffff);
     const QPointF way = at_ - used_;

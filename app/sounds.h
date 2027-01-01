@@ -23,6 +23,10 @@ public:
     void setMuted(bool muted);
     Mixer &mixer() { return mixer_; }
     void render(int16_t *out, size_t frames) { mixer_.render(out, frames); }
+    // Between visitors: everything of the last one falls silent, the door bell rings, somebody walks.
+    Q_INVOKABLE void hush() { mixer_.stopAll(); }
+    Q_INVOKABLE void bell();
+    Q_INVOKABLE void step();
     void lost() { lost_ = true; } // the sound server went away; PipeWire says so on its own thread
 
 signals:
@@ -38,6 +42,7 @@ private:
     QElapsedTimer since_, changed_; // the last short sound of a stroke; the last time that hair grew
     QTimer rest_;
     int quiet_ = 0;
+    qreal swept_ = 0; // the way the brush has gone since its last swish
     bool muted_ = false, running_ = false;
     std::atomic<bool> lost_ = false;
     QElapsedTimer tried_; // the last attempt to get a lost stream back

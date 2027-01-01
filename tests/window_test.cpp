@@ -6,6 +6,8 @@
 #include <QQuickWindow>
 #include <QTest>
 #include "chair.h"
+#include "door.h"
+#include "parts.h"
 #include "sounds.h"
 
 class WindowTest : public QObject {
@@ -16,6 +18,37 @@ class WindowTest : public QObject {
     Chair *chair = nullptr;
     QVariantList stations;
     QScopedPointer<Sounds> sounds;
+    QScopedPointer<Door> door;
+    QString phase() const { return w->property("phase").toString(); }
+    QString name() const { return chair->character().value("name").toString().toLower(); }
+    void tap(const char *what) {
+        QTest::touchEvent(w, screen).press(1, tile(what));
+        QTest::touchEvent(w, screen).release(1, tile(what));
+    }
+    // The Done tile as it is on the screen.
+    bool doneShown() const {
+        QList<QQuickItem *> todo{w->contentItem()};
+        while (!todo.isEmpty()) {
+            QQuickItem *item = todo.takeLast();
+            if (item->property("modelData").toMap().value("do") == "done")
+                return item->isVisible();
+            todo += item->childItems();
+        }
+        return false;
+    }
+    int lying() const {
+        int n = 0;
+        for (const salon_Piece &p : chair->core().state().piece) n += p.state != 0;
+        return n;
+    }
+    static int megabytes() {
+        QFile f("/proc/self/status");
+        if (f.open(QIODevice::ReadOnly))
+            for (const QByteArray &l : f.readAll().split('\n'))
+                if (l.startsWith("VmRSS:"))
+                    return l.mid(6).simplified().split(' ').first().toInt() / 1024;
+        return 0;
+    }
 
     static QVariantMap read(const QString &path) {
         QFile f(path);
@@ -44,10 +77,12 @@ private slots:
         person["hair"] = read(who + "/hair.json");
         stations = l.value("layouts").toMap().value("landscape").toMap().value("stations").toList();
         sounds.reset(new Sounds(data.absoluteFilePath("sounds"))); // never opened: nothing is heard
+        door.reset(new Door(data.absolutePath(), "juno", QString())); // turns go on, nothing is saved
         engine.reset(new QQmlApplicationEngine);
+        engine->addImageProvider("part", new Parts);
         engine->setInitialProperties({{"look", l}, {"visitor", person},
             {"lookFolder", QUrl::fromLocalFile(look)}, {"visitorFolder", QUrl::fromLocalFile(who)},
-            {"sounds", QVariant::fromValue<QObject *>(sounds.data())}});
+            {"sounds", QVariant::fromValue<QObject *>(sounds.data())}, {"door", QVariant::fromValue<QObject *>(door.data())}});
         engine->loadFromModule("OmaSalon", "Main");
         QVERIFY(!engine->rootObjects().isEmpty());
         w = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
@@ -165,6 +200,117 @@ private slots:
         QVERIFY(total() <= second);
         chair->undo();
         QCOMPARE(total(), first);
+    }
+    void doneSeatsTheNextVisitorWithNothingLeftOver() {
+        w->setProperty("pace", 1); // slow enough to see every part, also on a slow machine
+        stroke("cut", QPoint(470, 320), QPoint(600, 320));
+        lift(QPoint(600, 320));
+        QVERIFY(chair->canUndo());
+        QVERIFY(lying() > 0);
+        QVERIFY(doneShown());
+        tap("done");
+        QTRY_COMPARE(phase(), "goodbye");
+        QVERIFY(!doneShown());
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "coming", 30000);
+        QVERIFY(!doneShown());
+        QCOMPARE(name(), "nell"); // juno was here
+        QVERIFY(heard().contains("bell"));
+        QTRY_VERIFY(heard().contains("step"));
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        QVERIFY(doneShown());
+        QVERIFY(!chair->canUndo());
+        QCOMPARE(lying(), 0);
+        stroke("cut", QPoint(200, 130), QPoint(590, 130)); // and the chair works as before, here on two puffs
+        qWarning() << "busy" << chair->busy() << total() << chair->tool() << chair->at() << lying();
+        lift(QPoint(600, 320));
+        QVERIFY(chair->canUndo());
+    }
+    void undoDuringTheGoodbyeBringsThemBack() {
+        stroke("cut", QPoint(470, 320), QPoint(600, 320));
+        lift(QPoint(600, 320));
+        const float cut = total();
+        w->setProperty("pace", 3); // time to tap, also on a slow machine
+        for (const double out : {0.0, 0.1}) { // at the mirror, and on the way out
+            tap("done");
+            QTRY_COMPARE(phase(), "goodbye");
+            QTest::qWait(300);
+            QTRY_VERIFY_WITH_TIMEOUT(w->property("gone").toDouble() >= out, 30000);
+            tap("cut"); // the other tiles rest
+            tap("done");
+            QCOMPARE(phase(), "goodbye");
+            tap("undo");
+            tap("undo"); // an eager second tap takes nothing of the haircut back
+            QTRY_COMPARE(phase(), "here");
+            QCOMPARE(total(), cut);
+            QTRY_VERIFY(chair->seated());
+            QCOMPARE(w->property("gone").toDouble(), 0);
+        }
+        QTest::qWait(10000); // nothing of the goodbye is left running
+        QCOMPARE(name(), "juno");
+        QCOMPARE(total(), cut); // the way back takes no haircut back
+        tap("undo");
+        QTRY_VERIFY(total() > cut);
+    }
+    void aRestingHandDoesNotPressDone() {
+        QTest::touchEvent(w, screen).press(1, tile("done"));
+        QTest::qWait(1500);
+        QTest::touchEvent(w, screen).release(1, tile("done"));
+        QTest::qWait(100);
+        QCOMPARE(phase(), "here");
+    }
+    void aFingerThatStaysDownDoesNothingToTheNextVisitor() {
+        w->setProperty("pace", 1);
+        chair->setProperty("tool", "cut");
+        QTest::touchEvent(w, screen).press(1, QPoint(470, 320));
+        QTest::touchEvent(w, screen).stationary(1).press(2, tile("done"));
+        QTest::touchEvent(w, screen).stationary(1).release(2, tile("done"));
+        QCOMPARE(phase(), "here"); // not while a tool is in use
+        QTest::touchEvent(w, screen).release(1, QPoint(470, 320));
+        tap("done");
+        QTRY_COMPARE(phase(), "goodbye");
+        QTest::touchEvent(w, screen).press(3, QPoint(470, 320)); // lands during the goodbye and stays
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        const float fresh = total();
+        QTest::touchEvent(w, screen).move(3, QPoint(600, 320));
+        QVERIFY(!chair->busy());
+        QCOMPARE(total(), fresh);
+        QTest::touchEvent(w, screen).release(3, QPoint(600, 320));
+        QVERIFY(!chair->canUndo());
+        // Even a stroke that is going on when the chair is left ends there.
+        QTest::touchEvent(w, screen).press(4, QPoint(470, 320));
+        QVERIFY(chair->busy());
+        chair->setSeated(false);
+        QVERIFY(!chair->busy());
+        chair->setSeated(true);
+        QTest::touchEvent(w, screen).release(4, QPoint(470, 320));
+    }
+    void everybodyInTurnRoundAfterRound() {
+        w->setProperty("pace", 0.02);
+        QQuickItem *litter = w->findChild<QQuickItem *>("litter");
+        QVERIFY(litter);
+        const QStringList turns{"juno", "nell", "sami", "ada", "ruth", "kofi"};
+        int after = 0;
+        QList<int> dropped;
+        for (int round = 0; round < 3; round++) {
+            for (int i = 0; i < 6; i++) {
+                QCOMPARE(name(), turns[i]);
+                stroke("cut", QPoint(330, 200), QPoint(600, 320));
+                lift(QPoint(600, 320));
+                tap("done");
+                QTRY_COMPARE(phase(), "goodbye");
+                QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+                QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                if (round == 0)
+                    dropped << int(litter->childItems().size());
+                else
+                    QCOMPARE(int(litter->childItems().size()), dropped[i]);
+                QCOMPARE(chair->core().crashes(), 0);
+            }
+            if (round == 1)
+                after = megabytes();
+        }
+        qInfo("memory after 2 rounds %d MB, after 3 rounds %d MB", after, megabytes());
+        QVERIFY(megabytes() - after < 30);
     }
 };
 QTEST_MAIN(WindowTest)

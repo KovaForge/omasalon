@@ -2,7 +2,7 @@
 
 The skeleton is built and has not run on an iPad. Empty rows are not looked at yet. This checklist follows version 0.1 of the [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec).
 
-- **App and version:** OmaSalon 0.0.3, the hair tools with sound
+- **App and version:** OmaSalon 0.0.5, the hair tools with sound, and visits one after another
 - **Devices it was used on:** none. An x86_64 computer, and aarch64 under emulation
 - **Omarchy A version:**
 - **Not tested:** anything on an iPad: speed, memory, touch, rotation, sleep
@@ -30,6 +30,7 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 | BU4 | **Must** build for `aarch64`, and **should** build for `x86_64` too, so that the app also runs on other Omarchy computers | yes | tools/package |
 | BU5 | **Must** build on a computer or in CI, not on the iPad | yes | tools/package |
 | BU6 | **Must** build a package from a pushed commit, never from a folder with unsaved changes | yes | tools/package refuses a commit that is not pushed |
+| BU7 | C or C++ that computes pixels or a simulation that must match between computers **must** be built with `-ffp-contract=off` | n/a | the simulation and the hair's shapes are in the Blood core, not in C or C++; tests/core_test.cpp holds one checksum for both processors |
 
 ## Touch and gestures
 

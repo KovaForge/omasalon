@@ -2,7 +2,7 @@
 
 A hair salon game for children, for Omarchy on the iPad first and on any Omarchy computer. Working name.
 
-**State:** one head of hair that moves, with scissors, colour, curler, straightener, grow-back and undo. Cut locks land on the floor and the character blinks and looks at the tool. The tools make sounds, and a tile turns them off. Each normal start seats the next of the six visitors (`--visitor <name>` picks one without moving the turn on). Nothing else is saved. Not tried on an iPad yet.
+**State:** one head of hair that moves, with scissors, brush, colour, curler, straightener, grow-back and undo. Cut locks land on the floor and the character blinks and looks at the tool. The tools make sounds, and a tile turns them off. The round green button ends a visit: the visitor looks in the mirror and leaves (Undo brings them back during those 3 seconds), and the door bell brings the next of the six. Each normal start seats the next one too (`--visitor <name>` picks one without moving the turn on). Nothing else is saved.
 
 - What it must do: [docs/SPEC.md](docs/SPEC.md)
 - How core and window fit together: [docs/CORE_API.md](docs/CORE_API.md)
