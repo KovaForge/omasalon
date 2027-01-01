@@ -170,7 +170,8 @@ void Chair::use(bool first) {
     const QPointF way = at_ - used_;
     used_ = at_;
     check(r);
-    const int ring = int(sizeof core_.state().piece / sizeof core_.state().piece[0]);
+    // Drawn hair keeps its pieces in a shorter ring: CRUMBS in core/salon.blood.
+    const int ring = core_.state().wide[0] > 0 ? 72 : int(sizeof core_.state().piece / sizeof core_.state().piece[0]);
     const int cut = (int(core_.state().next_piece) - int(pieces) + ring) % ring;
     emit used(tool_, first, r == Core::Ok ? cut : -1, std::hypot(way.x(), way.y()));
     if (r != Core::Ok)

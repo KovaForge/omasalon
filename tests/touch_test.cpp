@@ -90,6 +90,23 @@ private slots:
         QTRY_VERIFY(!rested.isEmpty());
         QVERIFY(!chair->core().moving());
     }
+    void aCutCountsTheRightNumberOfTufts() { // also when the ring of pieces starts again
+        int most = 0, wraps = 0;
+        unsigned last = chair->core().state().next_piece;
+        connect(chair, &Chair::used, this, [&](const QString &, bool, int strands) {
+            most = std::max(most, strands);
+            wraps += chair->core().state().next_piece < last;
+            last = chair->core().state().next_piece;
+        });
+        for (int y = 120; y <= 360; y += 12) { // one thin slice after another, across the head
+            chair->press(QPointF((150 - 390) / 1.29, (y - 242) / 1.29));
+            chair->drag(QPointF((630 - 390) / 1.29, (y - 242) / 1.29));
+            chair->release(false);
+        }
+        QVERIFY(wraps > 0);
+        QVERIFY(most > 0);
+        QVERIFY2(most <= 72, qPrintable(QString::number(most)));
+    }
     void oneStrokeOfPinkLooksPink() {
         const QColor pink("#e27d93");
         chair->setProperty("colour", pink);
