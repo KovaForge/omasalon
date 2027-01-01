@@ -3,12 +3,22 @@
 Source: a functional summary that the owner supplied on 1 January 2027. It was written from public store pages. On the same day the owner also supplied six screenshots of it on a phone, which the project lead turned into the functional notes in this file. The pictures themselves are not shared with the people who design and build. This file is the only description of that game that they may use.
 
 ## What it is
-A calm makeover game for young children. Choose a character, wash, cut, style and colour their hair, add make-up and accessories, and take a photo. The heart of it is hair that reacts to touch. There is no timer, no score and no way to lose.
+A calm makeover game for young children. Visitors come to the salon one at a time. Wash, cut, style and colour their hair, add make-up and accessories, and take a photo. The heart of it is hair that reacts to touch. There is no timer, no score and no way to lose.
 
 ## Play
-1. Choose a character.
+1. The door bell rings, and a visitor comes in and sits down.
 2. Use any tool in any order. Nothing is forced, and nothing is final.
-3. Take a photo, then go back and choose someone else. An unfinished look is kept.
+3. Take a photo. When the child decides that the visit is over, the visitor looks in the mirror, is delighted, and leaves with the new hair.
+4. The next visitor comes in. An unfinished look is kept.
+
+## Visitors
+- **One at a time.** Only one visitor is in the chair, and nobody is seen waiting. There is no queue, no clock and no impatience. A visit lasts as long as the child likes.
+- **Really different people.** They differ in age, from children to grandparents, and in skin tone, face shape, body shape, clothes and way of moving. Some have glasses, freckles, a hearing aid or a wheelchair. They are not one face with other colours.
+- **Each arrives with their own hairstyle**, which is the starting point for play. Between them: long and straight, a bob with a fringe, a short crop, shoulder-length waves, loose curls, tight coils, a big round afro, thin grey hair, and hair that is wild and tangled. Ponytails, buns, plaits and locs follow with the hair ties.
+- **The next one is a surprise.** The order is mixed, and a visitor never follows someone with the same hair type. Everybody comes before anybody comes back.
+- **Choosing is possible too.** A wall of portraits shows everybody from the first minute. Tapping one invites that person next.
+- **They come back as they left.** A returning visitor still has the look that the child made. A fresh start brings back their first hairstyle.
+- Each visitor is a data file: face, body, clothes, hair type, starting hairstyle and voice. A new one needs no code.
 
 ## Stations and tools
 
@@ -46,6 +56,32 @@ These are the reasons to play this game and not another one. A feature that weak
 - Grow-back makes every cut reversible. Undo covers every tool.
 - Characters have different skin tones and hair types, from straight to tight curls, and every tool works on all of them.
 
+## Sounds
+Every tool has a sound of its own, so that a child knows the tool with closed eyes. All of them are made by us.
+
+| Tool or moment | Sound |
+|---|---|
+| Scissors | A crisp snip for each cut, fuller in thick hair and lighter in thin hair |
+| Brush | A soft swish that follows the speed of the stroke |
+| Dryer | Starts up, hums and winds down. The air sounds different when it meets hair |
+| Water | A gentle shower, with drips after it stops |
+| Shampoo | Squishy foam and small bubbles popping |
+| Towel | A muffled rub |
+| Curlers | A clip, a slow roll and a springy release. The large one sounds lower |
+| Straightener | A soft click and a long smooth glide |
+| Colour and remover | A wet dab for colour, a light fizz for the remover |
+| Grow-back potion | A cork, then a rising shimmer for as long as the hair grows |
+| Hats, bows, clips, glasses, necklaces | Felt, ribbon, snap, tap and beads |
+| Lipstick, blush, eye colour | A small pop, a powder puff and a twinkle |
+| Sweeping up, undo, camera | Bristles on wood, a short backwards swoosh, a shutter |
+| Visitors | The door bell, footsteps, and a giggle, hum or happy sigh in a voice of their own |
+
+- The sound follows the finger: it starts with the touch, changes with the movement and stops when the finger lifts. Aim for less than 50 ms from touch to sound, measured on the iPad.
+- Short sounds have at least four variations each, never the same one twice in a row. Long sounds loop without a seam or a click.
+- Soft and friendly at every volume. Nothing is shrill, sudden or frightening, and the dryer is never louder than the rest.
+- Made in code, and rendered ahead of time to files. No recordings or sound libraries from others. The source of every sound is in the repository.
+- The game is complete without sound: everything that is heard can also be seen.
+
 ## Hair model
 - A few hundred guide strands for each head, drawn as textured ribbons.
 - Each strand stores length, and curl, wetness and colour along its length.
@@ -75,13 +111,13 @@ Cast, art style, colours, icons, screen layout, music, voice and text are made b
 - Landscape, with the character to one side and the stations as places in the room, not as a strip of category buttons.
 - No currency. If rewards come later, they are our own idea.
 - A calm, handmade look: matte surfaces, soft light and natural materials. Not a glossy, pink toy salon with shiny round buttons.
-- Our characters have their own proportions and faces, and look like children from many places, girls and boys, some with glasses, freckles or a hearing aid.
+- Our characters have their own proportions and faces, and look like people from many places and of every age, as described under Visitors.
 - Tools are simple objects of our own drawing, without pictures or faces on them.
 
 ## Build order
-1. **Hair prototype:** one head with cut, colour, curl, grow-back and undo, on the iPad. The character blinks and looks at the tool, and cut hair falls. Children try it before anything else is built.
-2. **First playable:** three characters, all five stations, accessories and photo.
-3. **Full version:** eight or more characters, make-up, sound and voice, and a grown-ups' area.
+1. **Hair prototype:** one head with cut, colour, curl, grow-back and undo, on the iPad. The character blinks and looks at the tool, cut hair falls, and each of these tools has its own sound. Children try it before anything else is built.
+2. **First playable:** six visitors who come in one at a time, each with a different hairstyle, all five stations with their sounds, accessories and photo.
+3. **Full version:** twelve or more visitors, make-up, music and spoken prompts, and a grown-ups' area.
 4. **Later:** a look album, gentle challenges and seasonal items.
 
 ## Clean room rules
