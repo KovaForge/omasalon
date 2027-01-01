@@ -10,7 +10,7 @@ commit=$(git -C "$here" rev-parse "${2:-HEAD}^{commit}")
 mkdir -p "${3:-$here/out}"
 out=$(cd "${3:-$here/out}" && pwd)
 builder=${BUILDER:-localhost/omasalon-builder:arm64}
-case $arch in x86_64) target=linux-x86_64 ;; aarch64) target=linux-arm64 ;; *) echo "unknown: $arch" >&2; exit 2 ;; esac
+case $arch in x86_64) target=linux-x64 ;; aarch64) target=linux-arm64 ;; *) echo "unknown: $arch" >&2; exit 2 ;; esac
 
 git -C "$here" fetch -q origin
 [ -n "$(git -C "$here" branch -r --contains "$commit")" ] || { echo "$commit is not pushed" >&2; exit 1; }

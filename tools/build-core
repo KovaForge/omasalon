@@ -1,13 +1,12 @@
 #!/bin/sh
 # Builds the game core: libsalon.a and salon.h. Usage: tools/build-core OUT_DIR [linux-arm64]
-# The iPad's processor is ARMv8.0. Blood's default for Linux arm64 is newer and would be stopped there.
+# `generic`, because the iPad's processor is ARMv8.0 and Blood's default for Linux arm64 is newer: it would
+# be stopped there. Older PCs gain from it too.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
-case "${2:-$(uname -m)}" in
-  linux-arm64 | aarch64) export BLOOD_CPU=generic ;;
-esac
+export BLOOD_CPU=generic
 cd "$here/core"
 exec blood build salon.api --release --emit staticlib --rt-prefix salon ${2:+--target "$2"} \
   --emit-header "$out/salon.h" -o "$out/libsalon.a"
