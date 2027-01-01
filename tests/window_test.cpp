@@ -706,7 +706,7 @@ private slots:
         v.voice->setTalking(true); // the grown-up's switch
         QTRY_COMPARE_WITH_TIMEOUT(v.voice->mic(), "ready", 10000);
         for (QQuickItem *item : w->contentItem()->childItems())
-            if (item->property("need").isValid()) { // the panel, with everything that talking adds to it
+            if (item->objectName() == "grownups") { // the panel, with everything that talking adds to it
                 item->setProperty("page", "panel");
                 picture("9-panel");
                 auto *panel = item->findChild<QQuickItem *>("grownups-panel");
@@ -731,7 +731,7 @@ private slots:
         QTest::touchEvent(w, screen).press(5, talkButton());
         QTRY_COMPARE(v.voice->mic(), "listening");
         QTRY_COMPARE(v.voice->loudness(), 5);
-        QVERIFY(!chair->seated()); // the hair rests while the child speaks
+        QVERIFY(!chair->seated()); // the hair rests while somebody speaks
         picture("6-listening");
         QVERIFY(sounds->mixer().playing().empty()); // and nothing is said
         QCOMPARE(v.moments.size(), before);
@@ -957,63 +957,33 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
         w->setProperty("voice", QVariant());
     }
-    void theGrownUpsCornerNeedsHoldingAndReading() {
-        QObject *grownups = nullptr;
-        for (QQuickItem *item : w->contentItem()->childItems())
-            if (item->property("need").isValid())
-                grownups = item;
-        QVERIFY(grownups);
-        QTemporaryDir dir;
-        Voice voice(dir.path(), Speaker::service("http://127.0.0.1:1"), {});
-        w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
-        const QPoint button(52, 758);
-        grownups->setProperty("need", 300);
-        QTest::mouseClick(w, Qt::LeftButton, {}, button); // a tap does nothing
-        QCOMPARE(grownups->property("page").toString(), "");
-        QTest::mousePress(w, Qt::LeftButton, {}, button);
-        QTRY_COMPARE(grownups->property("page").toString(), "ask");
-        QTest::mouseRelease(w, Qt::LeftButton, {}, button);
-        QVERIFY(!chair->seated()); // nothing behind it can be touched
-        const QVariantList code = grownups->property("code").toList();
-        QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, (code[0].toInt() + 1) % 10));
-        QCOMPARE(grownups->property("page").toString(), "");
-        QVERIFY(chair->seated());
-        QMetaObject::invokeMethod(grownups, "ask");
-        for (const QVariant &digit : grownups->property("code").toList())
-            QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, digit));
-        QCOMPARE(grownups->property("page").toString(), "panel");
-        picture("5-grownups");
-        QMetaObject::invokeMethod(grownups, "close");
-        w->setProperty("voice", QVariant());
-    }
-    void theCogSaysToHoldAndAWobblingFingerOpensIt() {
+    void theCogOpensWithATapAndTheNumbersKeepAChildOut() {
         QQuickItem *grownups = nullptr;
         for (QQuickItem *item : w->contentItem()->childItems())
-            if (item->property("need").isValid())
+            if (item->objectName() == "grownups")
                 grownups = item;
         QVERIFY(grownups);
         QTemporaryDir dir;
         Voice voice(dir.path(), Speaker::service("http://127.0.0.1:1"), {});
         w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
-        auto *hint = grownups->findChild<QQuickItem *>("grownups-hint");
-        QVERIFY(hint);
-        QVERIFY(!hint->isVisible());
+        const auto page = [&] { return grownups->property("page").toString(); };
         const QPoint button(52, 758);
-        grownups->setProperty("need", 1000);
-        QTest::touchEvent(w, screen).press(1, button); // a short press only says what to do
-        QTest::touchEvent(w, screen).release(1, button);
-        QVERIFY(hint->isVisible());
-        QCOMPARE(grownups->property("page").toString(), "");
-        QCOMPARE(grownups->property("progress").toDouble(), 0);
-        QTRY_VERIFY(!hint->isVisible());
-        QTest::touchEvent(w, screen).press(1, button);
-        for (int i = 0; i < 100 && grownups->property("page").toString().isEmpty(); i++) {
-            QTest::touchEvent(w, screen).move(1, button + QPoint(i % 2 ? 14 : -14, i % 3 * 9 - 9));
-            QTest::qWait(30);
-        }
-        QCOMPARE(grownups->property("page").toString(), "ask");
-        QTest::touchEvent(w, screen).release(1, button);
+        QTest::touchEvent(w, screen).press(1, button); // a finger that wobbles a little
+        QTest::touchEvent(w, screen).move(1, button + QPoint(9, -7));
+        QTest::touchEvent(w, screen).release(1, button + QPoint(9, -7));
+        QCOMPARE(page(), "ask");
+        QVERIFY(!chair->seated()); // nothing behind it can be touched
         QVERIFY(!chair->canUndo()); // and nothing of it reached the hair
+        const QVariantList code = grownups->property("code").toList();
+        QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, (code[0].toInt() + 1) % 10));
+        QCOMPARE(page(), "");
+        QVERIFY(chair->seated());
+        QTest::mouseClick(w, Qt::LeftButton, {}, button);
+        QCOMPARE(page(), "ask");
+        for (const QVariant &digit : grownups->property("code").toList())
+            QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, digit));
+        QCOMPARE(page(), "panel");
+        picture("5-grownups");
         QMetaObject::invokeMethod(grownups, "close");
         w->setProperty("voice", QVariant());
     }

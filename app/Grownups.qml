@@ -1,16 +1,16 @@
 import QtQuick
 import OmaSalon
 
-// The grown-ups' corner: a small button that has to be held, then three numbers written as words, which a child
-// who cannot read does not get past. Behind it: what the voice is, its key and its daily limit.
+// The grown-ups' corner: a small button, then three numbers written as words, which a child who cannot read
+// does not get past. Behind it: what the voice is, its key and its daily limit.
 Item {
     id: area
+    objectName: "grownups"
     property var voice: null
     property var look
     property var spot: [0, 0, 64]      // where the button sits, in stage points of the window's layout
     property real fit: 1
     property point corner              // of the stage in the window
-    property int need: 3000            // milliseconds of holding; the tests are in a hurry
     property string page: ""           // "", "ask" or "panel"
     readonly property bool open: page !== ""
     property var code: []
@@ -37,17 +37,6 @@ Item {
     }
     Timer { running: camera.scanning; interval: 60000; onTriggered: camera.scanning = false }
 
-    // A short press says what is wanted, and a ring fills round the button for as long as it is held.
-    property real progress: 0 // of the holding, 0 to 1
-    NumberAnimation { id: filling; target: area; property: "progress"; from: 0; to: 1; duration: area.need }
-    Timer { id: held; interval: area.need; onTriggered: { area.release(); hint.stop(); area.ask() } }
-    Timer { id: hint; interval: 2000 }
-    function release() {
-        held.stop()
-        filling.stop()
-        progress = 0
-    }
-
     Rectangle {
         id: cog
         objectName: "grownups-button"
@@ -60,56 +49,16 @@ Item {
         color: area.look.tile
         border.width: 3
         border.color: area.look.lid
-        opacity: hold.pressed ? 1 : 0.6
-        scale: hold.pressed ? 1.25 : 1
+        scale: finger.pressed ? 1.15 : 1
         Behavior on scale { NumberAnimation { duration: 150 } }
         Text { anchors.centerIn: parent; text: "\u2699"; font.pixelSize: parent.width * 0.6; color: area.look.lid }
-        Canvas { // the ring
-            anchors.fill: parent
-            anchors.margins: -parent.width * 0.14
-            visible: area.progress > 0
-            readonly property real done: area.progress
-            onDoneChanged: requestPaint()
-            onPaint: {
-                const c = getContext("2d")
-                c.reset()
-                c.lineWidth = width * 0.09
-                c.strokeStyle = area.look.chosen
-                c.arc(width / 2, height / 2, (width - c.lineWidth) / 2, -Math.PI / 2, -Math.PI / 2 + done * 2 * Math.PI)
-                c.stroke()
-            }
-        }
         MouseArea {
-            id: hold
-            anchors.fill: parent
-            preventStealing: true // a finger that wobbles goes on holding
-            onPressed: {
-                held.restart()
-                filling.restart()
-                hint.restart()
-            }
-            onReleased: area.release()
-            onCanceled: area.release()
-        }
-    }
-    Rectangle {
-        objectName: "grownups-hint"
-        visible: cog.visible && (hold.pressed || hint.running)
-        // Beside the button, on the side that has room.
-        x: cog.x < area.width / 2 ? cog.x + cog.width * 1.3 : cog.x - width - cog.width * 0.3
-        anchors.verticalCenter: cog.verticalCenter
-        width: says.implicitWidth + 28
-        height: says.implicitHeight + 16
-        radius: 14
-        color: area.look.tile
-        border.width: 3
-        border.color: area.look.lid
-        Text {
-            id: says
+            id: finger
             anchors.centerIn: parent
-            text: "Hold for " + Math.round(area.need / 1000) + " seconds"
-            font.pixelSize: Math.max(18, 22 * area.fit)
-            color: "#2a1d14"
+            width: Math.max(64, cog.width) // also where the window is small
+            height: width
+            preventStealing: true
+            onClicked: area.ask()
         }
     }
 
@@ -177,7 +126,7 @@ Item {
             Line { visible: !camera.scanning; text: "With a MiniMax key, visitors speak with voices made by AI. The game then sends to MiniMax (api.minimax.io): the game's visitor (name, sex, age group, character), the moment of the visit, the wish and how far it has come, what was done to the hair, the salon's colours, the visitor's last sentences, and the sentence to be spoken. It also says that the player is a child." }
             Line { visible: !camera.scanning && !(area.voice && area.voice.talking); text: "Nothing else about your child is sent: no name, no microphone and no picture." }
             Line { visible: !camera.scanning; text: "The camera is on only while you scan the key, and no picture is kept. Each new sentence costs a little on your MiniMax account, up to the daily number below. Without a key the game works as before." }
-            Line { visible: talkRow.visible; text: "When talking is on, you or your child can hold the microphone button and talk to the visitor. The iPad turns the speech into text by itself; no sound is stored or sent. Names, places, ages and phone numbers are taken out, but this can miss some: please ask your child not to say private things. The text goes to MiniMax, which writes the answer. It stores the text in the United States, may use it to improve its service, and says that nobody under 16 may give it personal information. Each answer counts as one sentence." }
+            Line { visible: talkRow.visible; text: "Talking is for a grown-up: only somebody aged 16 or over should use the microphone button, as MiniMax does not let anybody younger give it personal information. The device turns your speech into text; no sound is stored or sent. Names, places, ages and phone numbers are taken out, but this can miss some. The text goes to MiniMax, which stores it in the United States and may use it to improve its service. Each answer counts as one sentence." }
             Row {
                 id: talkRow
                 spacing: 14
