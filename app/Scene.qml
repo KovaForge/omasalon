@@ -323,7 +323,7 @@ Item {
                     readonly property var clip: view.about.hair?.clips?.[name]
                     readonly property bool gone: clip !== undefined && view.looks >= 0
                                                  && !view.chair.hairAt(clip[0], clip[1], clip[2])
-                    property real fallen: gone ? -view.chair.floor / view.chair.zoom - clip[1] + 8 : 0
+                    property real fallen: gone ? -view.chair.floor - clip[1] + 8 : 0 // the floor is in head units, as the clip is
                     Behavior on fallen {
                         enabled: slot.gone
                         NumberAnimation { duration: 600; easing.type: Easing.InQuad }
