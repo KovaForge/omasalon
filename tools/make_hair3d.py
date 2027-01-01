@@ -61,37 +61,44 @@ class Head:
             end = [add(add(middle, u, radius * 0.95), add(p, middle, -1), 0.12) for p in side]
             self.lock(strands, width, start, side, end, 1, curl)
 
+    def band(self, strands, width, edge, inset=12, far=1.078):
+        """Hair combed along a hairline: the strands run beside it, so the edge is the side of a strand and not a
+        row of ends. `edge` is three places on the hairline (theta, phi); the rest of the band lies inside them."""
+        rows = [[self.at(theta - inset * k, phi, far) for k in (1, 0.5, 0)] for theta, phi in edge]
+        self.lock(strands, width, *rows)
+
     def crown(self, strands, width, wide=30):
         """Over the top from front to back, so that no scalp shows where the other locks meet."""
         row = lambda theta, phi, far: [add(self.at(theta, phi, far), [k * wide, 0, 0]) for k in (-1, 0, 1)]
         self.lock(strands, width, row(34, 0, 1.03), row(0, 0, 1.05), row(48, 180, 1.04))
 
 
-    def cap(self, strands, front, width=21, sectors=5):
+    def cap(self, strands, front, width=21, sectors=5, side=82, back=108, brow=(28, 34, 50)):
         """The hair that lies under what is combed and tied, so that no scalp shows between the locks."""
         for k in range(sectors):
             row = [60 + 240 / sectors * (k + i / 2) for i in range(3)]
-            ends = [self.at(116 if 115 < p < 245 else 92, p, 1.03) for p in row]
-            self.lock(strands, width, [self.at(6, p) for p in row], [self.at(60, p, 1.05) for p in row], ends)
+            ends = [self.at(back if 115 < p < 245 else side, p, 1.008) for p in row]
+            self.lock(strands, width, [self.at(6, p) for p in row], [self.at(60, p, 1.012) for p in row], ends)
         for s in (-1, 1):
             row = [s * 2, s * 34, s * 68]
-            self.lock(front, width, [self.at(8, p, 1.02) for p in row], [self.at(30, p, 1.05) for p in row],
-                      [self.at(theta, p, 1.02) for theta, p in zip((38, 46, 66), row)])
+            self.lock(front, width, [self.at(8, p, 1.008) for p in row], [self.at(30, p, 1.012) for p in row],
+                      [self.at(theta, p, 1.008) for theta, p in zip(brow, row)])
 
 
 def nell(h):
     for s in (-1, 1):
         tie = [s * 86, 103, -6]
-        # The hairline on this side, from the parting to the nape: theta, phi.
-        edge = [(36, 4), (47, 40), (65, 58), (86, 68), (104, 76), (106, 108), (114, 132), (122, 156), (126, 180)]
-        means = [(38, 45), (62, 88), (80, 120), (82, 150)]
+        means = [(40, 50), (62, 92), (78, 122), (80, 150)]
+        # Where the combed hair begins, a little inside the hairline: theta, phi.
+        edge = [(30, 4), (38, 38), (52, 54), (72, 60), (88, 72), (96, 104), (104, 130), (110, 156), (112, 180)]
         for k, mean in enumerate(means):
-            line = [h.at(t, s * p, 1.03) for t, p in edge[2 * k:2 * k + 3]]
-            h.gather(19, 19, line, h.at(mean[0], s * mean[1], 1.07), tie)
-        back = [h.at(t, 180 - s * 4, 1.03) for t in (12, 45, 78)]
-        h.gather(8, 19, back, h.at(48, s * 138, 1.08), tie)
+            line = [h.at(t, s * p, 1.045) for t, p in edge[2 * k:2 * k + 3]]
+            h.gather(13, 20, line, h.at(mean[0], s * mean[1], 1.07), tie)
+        h.band(20, 19, [(34, -17 * s), (62, 54 * s), (102, 74 * s)])
+        h.band(18, 19, [(92, 68 * s), (116, 122 * s), (124, 184 * s)])
+        h.band(12, 19, [(34, 4 * s), (46, 66 * s), (42, 92 * s)], 10, 1.12)
         h.ball([s * 118, 136, -8], 43, [s * 0.72, 0.7, 0], 6, 9, 24, 0.35)
-    h.cap(18, 14)
+    h.cap(14, 8, brow=(26, 30, 44))
 
 
 def juno(h):
@@ -111,6 +118,7 @@ def juno(h):
 
 
 def kofi(h):
+    UNDER = 48
     golden = math.pi * (3 - math.sqrt(5))
     spots = []
     for i in range(240):
@@ -130,26 +138,35 @@ def kofi(h):
         starts = [add(out, other, k * 9) for k in (-1, 0, 1)]
         passes = [add(add(h.at(theta, phi, 1.27), side, 13), other, k * 13) for k in (-1, 0, 1)]
         ends = [add(add(h.at(theta, phi, 1.22), side, 27), other, k * 7) for k in (-1, 0, 1)]
-        h.lock(BUDGET // len(spots) + (n < BUDGET % len(spots)), 25, starts, passes, ends, 2, 0.6)
+        tufts = BUDGET - UNDER
+        h.lock(tufts // len(spots) + (n < tufts % len(spots)), 25, starts, passes, ends, 2, 0.6)
+    for k in range(4):
+        row = [105 + 150 / 4 * (k + i / 2) for i in range(3)]
+        h.lock(UNDER // 4, 34, [h.at(50, p) for p in row], [h.at(84, p, 1.12) for p in row],
+               [h.at(116, p, 1.04) for p in row], 2, 0.6)
 
 
 def ada(h):
     nape = [104, -30, -40]  # where the braid begins
-    # The swept front of the drawing: from the parting at the right, high over the forehead, down to the left ear.
-    h.lock(42, 21, [h.at(t, p, 1.04) for t, p in ((12, 62), (27, 47), (42, 32))],
-           [h.at(16, -45, 1.04), h.at(30, -30, 1.09), h.at(43, -14, 1.07)],
-           [h.at(100, -104, 1.05), h.at(86, -80, 1.08), h.at(68, -60, 1.07)])
-    line = lambda pts: [h.at(t, p, 1.03) for t, p in pts]
+    # The swept front of the drawing: from the parting at the right, round over the forehead, down to the left ear.
+    h.lock(40, 22, [h.at(t, p, 1.05) for t, p in ((14, 60), (24, 44), (36, 30))],
+           [h.at(28, -52, 1.1), h.at(35, -34, 1.12), h.at(42, -16, 1.1)],
+           [h.at(92, -104, 1.05), h.at(78, -84, 1.08), h.at(62, -66, 1.07)])
+    h.band(28, 20, [(40, 34), (46, -30), (100, -76)], 13, 1.11)
+    h.band(20, 20, [(40, 26), (62, 62), (100, 80)])
+    for s in (-1, 1):
+        h.band(16, 20, [(92, 70 * s), (116, 124 * s), (124, 184 * s)])
+    line = lambda pts: [h.at(t, p, 1.045) for t, p in pts]
     # The left side, around the back.
-    h.gather(24, 21, line([(62, -62), (88, -72), (106, -96)]), h.at(102, -145, 1.08), h.at(100, 160, 1.1), 10)
-    h.gather(24, 21, line([(20, -80), (45, -95), (72, -110)]), h.at(75, -155, 1.08), nape, 9)
-    h.gather(20, 21, line([(112, -108), (124, -145), (128, 180)]), h.at(112, 165, 1.08), nape, 9)
+    h.gather(18, 22, line([(52, -62), (76, -72), (94, -96)]), h.at(100, -145, 1.08), h.at(98, 160, 1.1), 10)
+    h.gather(20, 22, line([(22, -80), (44, -95), (66, -110)]), h.at(72, -155, 1.08), nape, 9)
+    h.gather(22, 22, line([(100, -108), (112, -145), (114, 180)]), h.at(106, 165, 1.08), nape, 9)
     # The back from the crown, and the right side.
-    h.gather(28, 21, [h.at(8, p, 1.03) for p in (-90, 180, 90)], h.at(68, 172, 1.08), nape, 9)
-    h.gather(20, 21, line([(42, 32), (55, 55), (74, 64)]), h.at(72, 92, 1.1), nape, 8)
-    h.gather(14, 21, line([(12, 70), (25, 100), (40, 130)]), h.at(70, 125, 1.1), nape, 8)
-    h.gather(14, 21, line([(94, 74), (108, 106), (122, 140)]), h.at(108, 122, 1.1), nape, 8)
-    h.cap(18, 14)
+    h.gather(24, 22, [h.at(12, p, 1.03) for p in (-90, 180, 90)], h.at(68, 172, 1.08), nape, 9)
+    h.gather(14, 22, line([(32, 40), (45, 60), (64, 68)]), h.at(70, 92, 1.1), nape, 8)
+    h.gather(14, 22, line([(16, 70), (28, 100), (42, 130)]), h.at(68, 125, 1.1), nape, 8)
+    h.gather(12, 22, line([(84, 74), (98, 106), (110, 140)]), h.at(100, 122, 1.1), nape, 8)
+    h.cap(11, 6, brow=(24, 28, 40))
     # The braid: every lock runs from the nape down the braid and ends in a slant, from the left and from the
     # right in turn. What is cut high up takes all that is below it along.
     spine = [(-30, 106, -30), (-41, 130, 16), (-80, 147, 22), (-124, 156, 24), (-166, 161, 24), (-206, 165, 24),
@@ -187,10 +204,10 @@ def sami(h):
         a = math.radians(lean)
         base = h.at(abs(lean) * 0.75 + 12, math.copysign(63, lean) if lean else 0, 1.04)
         along = [math.cos(a), -math.sin(a), 0]
-        tip = add(base, [math.sin(a), math.cos(a), 0.12], 52 + 6 * (n % 2))
+        tip = add(base, [math.sin(a), math.cos(a), 0.12], 62 + 8 * (n % 2))
         middle = add(base, add(tip, base, -1), 0.5)
-        h.lock(14, 14, [add(base, along, k * 20) for k in (-1, 0, 1)], [add(middle, along, k * 9) for k in (-1, 0, 1)],
-               [add(tip, along, k) for k in (-1, 0, 1)])
+        h.lock(14, 12, [add(base, along, k * 21) for k in (-1, 0, 1)], [add(middle, along, k * 8) for k in (-1, 0, 1)],
+               [add(tip, along, k * 0.5) for k in (-1, 0, 1)], 0)
     for s in (-1, 1):  # sideburns down into the beard
         row = lambda theta, far: [h.at(theta, s * p, far) for p in (64, 72, 80)]
         h.lock(9, 13, row(66, 1.03), row(84, 1.06), row(102, 1.04))
@@ -200,20 +217,22 @@ def sami(h):
 def ruth(h):
     bun = [108, -86, -56]
     for s in (-1, 1):
-        # The hairline: from the parting, past the temple to the ear and behind it to the nape.
-        edge = [(34, 16), (47, 44), (64, 58), (84, 66), (102, 72), (106, 106), (114, 130), (122, 156), (126, 180)]
+        # Where the combed hair begins, a little inside the hairline.
+        edge = [(28, 14), (40, 42), (54, 56), (72, 60), (88, 68), (96, 104), (104, 128), (110, 154), (112, 180)]
         for k in range(4):
-            line = [h.at(t, s * p, 1.035) for t, p in edge[2 * k:2 * k + 3]]
+            line = [h.at(t, s * p, 1.045) for t, p in edge[2 * k:2 * k + 3]]
             if s > 0:
-                through = h.at(*[(52, 62), (80, 92), (96, 122), (108, 150)][k], 1.08)
-                h.gather(18, 20, line, through, bun, 9)
+                through = h.at(*[(50, 66), (78, 94), (94, 124), (106, 152)][k], 1.075)
+                h.gather(16, 22, line, through, bun, 9)
             else:
-                through = h.at([58, 82, 100, 112][k], -[76, 100, 128, 155][k], 1.08)
-                h.gather(18, 20, line, through, h.at([92, 100, 108, 114][k], 165, 1.09), 10)
+                through = h.at([56, 80, 96, 108][k], -[80, 104, 130, 156][k], 1.075)
+                h.gather(16, 22, line, through, h.at([90, 96, 104, 110][k], 165, 1.08), 10)
+        h.band(20, 20, [(32, -2 if s > 0 else 15), (60, 56 * s), (100, 76 * s)])
+        h.band(16, 20, [(90, 70 * s), (116, 124 * s), (124, 184 * s)])
     # From the back of the head to the bun.
-    h.gather(24, 20, [h.at(t, p, 1.04) for t, p in ((8, -90), (10, 180), (8, 90))], h.at(70, 165, 1.1), bun, 9)
-    h.gather(22, 20, [h.at(t, -158, 1.04) for t in (60, 92, 118)], h.at(100, 178, 1.1), bun, 9)
-    h.cap(18, 14)
+    h.gather(22, 22, [h.at(t, p, 1.04) for t, p in ((12, -90), (14, 180), (12, 90))], h.at(70, 165, 1.09), bun, 9)
+    h.gather(20, 22, [h.at(t, -158, 1.04) for t in (60, 88, 108)], h.at(98, 178, 1.09), bun, 9)
+    h.cap(12, 10, brow=(24, 30, 42))
     h.ball(bun, 40, [0.5, -0.2, 1], 7, 11, 18)
 
 
