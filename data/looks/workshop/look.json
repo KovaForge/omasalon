@@ -32,12 +32,14 @@
         {"do": "undo", "icon": "undo.svg", "x": 929, "y": 532, "size": 120},
         {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 797, "y": 532, "size": 120}
       ],
-      "floorAt": 650
+      "floorAt": 650,
+      "hairAt": 732
     },
     "portrait": {
       "width": 810,
       "height": 1080,
       "room": "room-portrait.svg",
+      "front": "front-portrait.svg",
       "character": [405, 354],
       "zoom": 1.29,
       "stations": [
@@ -60,7 +62,8 @@
         {"do": "undo", "icon": "undo.svg", "x": 541, "y": 830, "size": 112},
         {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 669, "y": 830, "size": 112}
       ],
-      "floorAt": 950
+      "floorAt": 950,
+      "hairAt": 1000
     }
   }
 }

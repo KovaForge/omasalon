@@ -45,7 +45,7 @@ Window {
             origin: Qt.point(window.layout.character[0], window.layout.character[1])
             zoom: window.layout.zoom
             character: window.visitor
-            floor: (window.layout.floorAt + 20 - window.layout.character[1]) / window.layout.zoom
+            floor: (window.layout.hairAt - window.layout.character[1]) / window.layout.zoom
         }
 
         Loader { // a visitor is drawn in parts with four faces; the first character is not
@@ -60,6 +60,7 @@ Window {
                     chair: window.chair
                     folder: window.visitorFolder
                     pixels: window.fit * window.chair.zoom * Screen.devicePixelRatio
+                    ground: litter
                 }
             }
             Component {
@@ -76,6 +77,14 @@ Window {
             anchors.fill: parent
             source: window.layout.front ? window.lookFolder + "/" + window.layout.front : ""
             sourceSize: room.sourceSize
+        }
+
+        Item { // what fell off lies in front of the table, placed as the visitor is
+            id: litter
+            x: chair.origin.x
+            y: chair.origin.y
+            scale: chair.zoom
+            transformOrigin: Item.TopLeft
         }
 
         Item {

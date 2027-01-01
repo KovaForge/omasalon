@@ -2,5 +2,4 @@
 <defs><linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8e6cb"/><stop offset="1" stop-color="#eccaa2"/></linearGradient></defs>
 <rect width="1620" height="2160" fill="url(#wall)"/>
 <rect x="0" y="1900" width="1620" height="260" fill="#c49770"/>
-<rect x="40" y="1900" width="1540" height="22" fill="#b8986f"/>
 </svg>

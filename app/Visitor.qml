@@ -8,6 +8,7 @@ Item {
     property Chair chair
     property url folder
     property real pixels: 1
+    property Item ground: person // where cut hair and what was clipped to it come to lie
     readonly property var about: chair.character
     readonly property var art: about.art
     readonly property real size: about.scale
@@ -66,6 +67,10 @@ Item {
         function onLookChanged() { person.looks++ }
     }
 
+    function holds(clip: var): bool {
+        return looks >= 0 && chair.hairAt(clip[0] / 2 * size, clip[1] / 2 * size)
+    }
+
     component Part: Image {
         property string file
         property real lower: 0
@@ -105,7 +110,7 @@ Item {
         readonly property var accessory: (person.about.accessories ?? []).find(a => a.part === part)
         readonly property var clip: person.about.hair.clips?.[part]
         // What is clipped to the hair goes with it, and comes back with it.
-        visible: clip === undefined || (person.looks >= 0 && person.chair.hairAt(clip[0] / 2 * person.size, clip[1] / 2 * person.size))
+        visible: clip === undefined || person.holds(clip)
 
         Loader {
             active: ["brows", "mouth"].includes(drawing.part)
@@ -144,5 +149,26 @@ Item {
             }
         }
     }
-    HairLayer { chair: person.chair; depth: 2; pixels: person.pixels }
+    HairLayer { parent: person.ground; chair: person.chair; depth: 2; pixels: person.pixels }
+    Repeater { // what was clipped to the hair drops to the floor, and is back on the head when the hair is
+        model: Object.keys(person.about.hair.clips ?? {})
+        Item {
+            id: dropped
+            required property string modelData
+            readonly property var clip: person.about.hair.clips[modelData]
+            readonly property bool gone: !person.holds(clip)
+            parent: person.ground
+            scale: person.size
+            transformOrigin: Item.TopLeft
+            visible: gone
+            Part {
+                file: dropped.modelData
+                lower: dropped.gone ? (person.chair.floor + 22) / person.size - dropped.clip[1] / 2 : 0
+                Behavior on lower {
+                    enabled: dropped.gone
+                    NumberAnimation { duration: 600; easing.type: Easing.InQuad }
+                }
+            }
+        }
+    }
 }

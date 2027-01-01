@@ -32,4 +32,4 @@ The head is 460 drawing units wide and about 530 high, with its middle at 0, 0. 
 | Ada | braid tie | on the braid | Drops when the braid is cut above it or opens into loose hair |
 | Ruth | glasses | on the face, arms under the hair | Stay |
 
-A tie or clip that dropped comes back with grow-back or undo, so nothing is lost for good. These are the rules to build; the game does not have them yet.
+A tie or clip that dropped comes back with grow-back or undo, so nothing is lost for good. The game has the rule for Juno's star; the others are still to build.
