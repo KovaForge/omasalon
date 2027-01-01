@@ -509,3 +509,35 @@ test "a coil is drawn in one colour, however it was dyed" {
         assert v[r * 4 + 2].rgba == colour
     }
 }
+
+test "short drawn hair is drawn until the scissors take it" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    locks[0].round = 0
+    for k in 0u64..3u64 {
+        locks[0].p[3 + k].y = -65.0f32
+        locks[0].p[6 + k].y = -50.0f32
+    }
+    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+    let v: [salon.Vertex; 496] = [salon.Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 }; 496]
+    assert salon.mesh(s, 1, 1.0f32, mut v) == salon.OK
+    assert v[41].rgba != 0u32
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.CUT, 150.0f32, -65.0f32, 230.0f32, -65.0f32, 9.0f32, 1.0f32, 0) == salon.OK
+    assert salon.end(mut s) == salon.OK
+    assert salon.mesh(s, 1, 1.0f32, mut v) == salon.OK
+    assert v[41].rgba == 0u32
+}
+
+test "no colour is carried past a neighbour that was cut shorter" {
+    let s = empty()
+    let locks: [salon.Lock; 2] = two_locks()
+    assert salon.setup_locks(mut s, someone(), locks) == salon.OK
+    // The second strand of the straight lock is dyed and cut to a third.
+    for k in 0u64..16u64 { s.look.style[16 + k].colour = 0xff0000 }
+    s.look.length[1] = 5.0f32
+    let v: [salon.Vertex; 744] = [salon.Vertex { x: 0.0f32, y: 0.0f32, rgba: 0u32 }; 744]
+    assert salon.mesh(s, 0, 1.0f32, mut v) == salon.OK
+    assert v[4 * 4 + 1].rgba != v[4 * 4 + 2].rgba
+    for r in 12u64..31u64 { assert v[r * 4 + 1].rgba == v[r * 4 + 2].rgba }
+}

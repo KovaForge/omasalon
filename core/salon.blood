@@ -715,10 +715,10 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
         let coil: bool = drawn && s.round[i] == 1u32
         let flat: u32 = if coil { shared(s, i, from, to) } else { 0u32 }
         let flat_next: u32 = if coil && right { shared(s, i + 1, from, to) } else { flat }
-        // A straight strand that is cut almost to its root would be a thin splinter as wide as itself: not drawn.
+        // A straight strand that the scissors took almost to its root would be a thin splinter as wide as itself: not drawn.
         let sx: f32 = p[1].x - p[0].x
         let sy: f32 = p[1].y - p[0].y
-        let splinter: bool = drawn && !coil && long * long * (sx * sx + sy * sy) < STUB * STUB
+        let splinter: bool = drawn && !coil && long < s.first.length[i] && long * long * (sx * sx + sy * sy) < STUB * STUB
         // A round end takes the last rows: they go on past the tip as half a circle.
         let tip: u64 = if s.round[i] == 1u32 { ROWS - 1 - CAP } else { ROWS - 1 }
         for r in 0..ROWS {
@@ -772,7 +772,9 @@ pub fn mesh(s: State, layer: u32, scale: f32, mut v: [Vertex]) -> i32 {
                     let next: u32 = shade(flat_next, 1.0f32)
                     let there: Point = s.point[(i + 1) * POINTS + k]
                     if (there.x - b.x) * nx + (there.y - b.y) * ny < 0.0f32 { light = next } else { dark = next }
-                } else if right {
+                } else if right && s.look.length[i + 1] >= q {
+                    // Only while the next strand reaches this far: where it was cut shorter, nothing lies over this one,
+                    // and a colour carried past the next one would show as a dark ray.
                     let there: Point = s.point[(i + 1) * POINTS + k]
                     let other: u32 = mix(s.look.style[(i + 1) * POINTS + k].colour, s.look.style[(i + 1) * POINTS + k + 1].colour, f)
                     let apart: f32 = ((there.x - b.x) * (there.x - b.x) + (there.y - b.y) * (there.y - b.y)).sqrt()
