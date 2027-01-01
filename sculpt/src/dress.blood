@@ -54,7 +54,7 @@ pub fn worn(w: Who, k: Skin) -> Vec<Part> {
             out.push(part(if side < 0.0f32 { "tie-left" } else { "tie-right" }, move m, 0.5f32, 0.0f32))
         }
     }
-    if w.name == "juno" { out.push(part("star", star(v(78.0f32, 72.6f32, 66.0f32), 19.0f32, hex(0xf2c14e)), 0.35f32, 0.5f32)) }
+    if w.name == "juno" { out.push(part("star", star(v(78.0f32, 72.6f32, 66.0f32), 19.0f32, hex(0xf2c14e)), 0.4f32, 0.05f32)) }
     if w.name == "kofi" {
         let m = Mesh.new()
         let x = w.head.x + 5.0f32
@@ -68,7 +68,7 @@ pub fn worn(w: Who, k: Skin) -> Vec<Part> {
         for side in [-1.0f32, 1.0f32] {
             ring(mut m, v(side * (w.head.x + 5.0f32), -55.0f32, -8.0f32), v(13.0f32 * 0.8f32, 0.0f32, 13.0f32 * 0.6f32 * side), v(0.0f32, 15.0f32, 0.0f32), 2.6f32, hex(0xe8b54a))
         }
-        out.push(part("hoops", move m, 0.25f32, 1.0f32))
+        out.push(part("hoops", move m, 0.3f32, 0.1f32))
         let seams: [(f32, f32); 6] = [(132.0f32, -41.0f32), (148.0f32, -79.5f32), (156.5f32, -124.5f32), (161.0f32, -166.0f32), (164.5f32, -206.0f32), (167.5f32, -246.0f32)]
         for i in 0..6u64 {
             let (x, y) = seams[i]
