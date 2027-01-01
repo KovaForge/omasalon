@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <thread>
 #include <vector>
 #include "mixer.h"
 
@@ -91,6 +92,13 @@ int main(int argc, char **argv) {
     m.play("snip");
     m.render(out.data(), Mixer::Rate);
     CHECK(m.idle());
+    // With no speaker nothing asks for sound. What waited too long is dropped, not played late all at once.
+    m.play("bell");
+    m.play("snip");
+    std::this_thread::sleep_for(std::chrono::milliseconds(350));
+    out.assign(Mixer::Rate / 10, 1);
+    m.render(out.data(), out.size());
+    CHECK(m.idle() && std::all_of(out.begin(), out.end(), [](int16_t s) { return s == 0; }));
     // Muted is silent, and stays so.
     m.setMuted(true);
     m.play("bell");

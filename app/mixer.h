@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <mutex>
@@ -35,6 +36,7 @@ private:
         size_t variation, at = 0;
         float gain, now, fade = 0; // `now` moves towards `gain`, so that a change does not click
         bool looping;
+        std::chrono::steady_clock::time_point heard; // when it was asked for, or last sent to the speakers
     };
     std::map<std::string, std::vector<std::vector<int16_t>>> sounds_; // not changed after load()
     std::map<std::string, size_t> last_;

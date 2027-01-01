@@ -70,7 +70,7 @@ void Mixer::play(const std::string &name, float gain) {
     last_[name] = v;
     if (voices_.size() >= 16) // an eager child: the oldest sound makes room
         voices_.erase(voices_.begin());
-    voices_.push_back({&found->second[v], name, v, 0, gain, gain, 1, false});
+    voices_.push_back({&found->second[v], name, v, 0, gain, gain, 1, false, std::chrono::steady_clock::now()});
 }
 
 void Mixer::loop(const std::string &name, float gain) {
@@ -83,7 +83,7 @@ void Mixer::loop(const std::string &name, float gain) {
             v.gain = gain;
             return;
         }
-    voices_.push_back({&found->second[0], name, 0, 0, gain, 0, 1, true});
+    voices_.push_back({&found->second[0], name, 0, 0, gain, 0, 1, true, std::chrono::steady_clock::now()});
 }
 
 // A stopped loop fades as a sound that is played once, and may be started again meanwhile.
@@ -111,6 +111,10 @@ void Mixer::setMuted(bool muted) {
 void Mixer::render(int16_t *out, size_t frames) {
     const std::lock_guard<std::mutex> hold(lock_);
     constexpr float Ramp = 1.0f / (0.03f * Rate); // from silent to full in 30 ms
+    // A short sound that has waited for a speaker is dropped: late, and with all the others, it is only noise.
+    const auto now = std::chrono::steady_clock::now();
+    std::erase_if(voices_, [&](const Voice &v) { return !v.looping && now - v.heard > std::chrono::milliseconds(300); });
+    for (Voice &v : voices_) v.heard = now;
     for (size_t i = 0; i < frames; i++) {
         float sum = 0;
         for (Voice &v : voices_) {
