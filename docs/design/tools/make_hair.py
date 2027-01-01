@@ -166,7 +166,21 @@ def sami():
     return {'head': list(head), 'width': 18, 'locks': locks}
 
 
-for name, hair in (('kofi', kofi()), ('juno', juno()), ('nell', nell()), ('ada', ada()), ('sami', sami())):
+def ruth():
+    head = (0, 7, 214, 253)
+    locks = crop(head, 40, 2, 11, (200, 340))
+    locks.append(lock(0, 24, 74, [[(-70, -256), (0, -260), (70, -256)], [(-203, -50), (0, -30), (203, -50)],
+                                  [(-176, 150), (0, 188), (176, 150)]], True))
+    bun = [blob(0, (140, 130), (212, 196), 128, 180, 5, 50)]
+    bun += [blob(0, (140, 130), (212 + 84 * math.cos(math.radians(a)), 196 + 84 * math.sin(math.radians(a))), 44, 70, 3)
+            for a in range(-60, 200, 36)]
+    locks += bun
+    locks.append(cap([(-212, 10), (-194, -208), (26, -272)], [(-212, 10), (-128, -130), (18, -192)], 11, 22))
+    locks.append(cap([(-18, -272), (196, -206), (212, 10)], [(2, -192), (108, -150), (212, 10)], 11, 22))
+    return {'head': list(head), 'width': 18, 'clips': {'bun-swirl': [246, 196, 'back', 'vanish']}, 'locks': locks}
+
+
+for name, hair in (('kofi', kofi()), ('juno', juno()), ('nell', nell()), ('ada', ada()), ('sami', sami()), ('ruth', ruth())):
     rows = ',\n'.join('    ' + json.dumps(l) for l in hair.pop('locks'))
     head = json.dumps(hair)[1:-1]
     (ROOT / 'data/visitors' / name / 'hair.json').write_text(f'{{{head},\n  "locks": [\n{rows}\n  ]}}\n')
