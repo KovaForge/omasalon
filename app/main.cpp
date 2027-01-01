@@ -191,6 +191,8 @@ int main(int argc, char **argv) {
                                         service,
                                         Door::read(data.absoluteFilePath("voices.json")));
         voice->follow(chair, w->property("wisher").value<Wisher *>(), &entrance, &sounds);
+        // The speech helper comes in a package of its own. OMASALON_EAR names a stand-in for tests.
+        voice->hearing(qEnvironmentVariable("OMASALON_EAR", EAR_PATH), data.absoluteFilePath("words.txt"));
         w->setProperty("voice", QVariant::fromValue<QObject *>(voice.get()));
     }
 

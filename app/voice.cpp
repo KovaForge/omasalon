@@ -1,4 +1,5 @@
 #include "voice.h"
+#include "heard.h"
 #include <QJsonObject>
 #include <QRandomGenerator>
 #include <algorithm>
@@ -34,14 +35,38 @@ Voice::Voice(const QString &folder, const QUrl &service, const QVariantMap &know
     connect(this, &Voice::keyGiven, speaker_, &Speaker::saveKey);
     connect(this, &Voice::keyTaken, speaker_, &Speaker::removeKey);
     connect(this, &Voice::limitGiven, speaker_, &Speaker::setLimit);
-    connect(speaker_, &Speaker::stands, this, [this](bool key, int used, int limit) {
+    connect(this, &Voice::talkingGiven, speaker_, &Speaker::setTalking);
+    connect(this, &Voice::asked, speaker_, &Speaker::answer);
+    connect(this, &Voice::dropped, speaker_, &Speaker::drop);
+    connect(this, &Voice::phraseWanted, speaker_, &Speaker::phrase);
+    connect(speaker_, &Speaker::answered, this, &Voice::answered);
+    connect(speaker_, &Speaker::phrased, this, &Voice::phrased);
+    think_.setSingleShot(true);
+    giveUp_.setSingleShot(true);
+    picture_gone_.setSingleShot(true);
+    left_.setSingleShot(true);
+    delivery_.setInterval(100);
+    connect(&think_, &QTimer::timeout, this, &Voice::thinking);
+    connect(&giveUp_, &QTimer::timeout, this, &Voice::gaveUp);
+    connect(&picture_gone_, &QTimer::timeout, this, [this] { show({}); });
+    connect(&delivery_, &QTimer::timeout, this, &Voice::deliver);
+    connect(&left_, &QTimer::timeout, this, [this] {
+        away_ = true;
+        wantEar();
+    });
+    connect(speaker_, &Speaker::stands, this, [this](bool key, int used, int limit, bool talking) {
         const bool arrived = key && !key_;
         key_ = key;
         used_ = used;
         limit_ = limit;
-        emit changed();
-        if (arrived) // a key that was just given: the visitor in the chair gets words too
+        const bool switched = talking != talking_;
+        talking_ = talking;
+        if (switched && !talking)
+            cancel();
+        if (arrived) // a key that was just given, or read late: the visitor in the chair gets words too
             seated();
+        wantEar();
+        emit changed();
     });
     connect(speaker_, &Speaker::ready, this,
             [this](const QString &visitor, const QString &shelf, const QString &wish, const QString &text,
@@ -60,6 +85,9 @@ Voice::Voice(const QString &folder, const QUrl &service, const QVariantMap &know
 }
 
 Voice::~Voice() {
+    if (ear_) // its end is not told to a window that would ask this half-gone object how it stands
+        ear_->disconnect(this);
+    ear_.reset();
     thread_.quit();
     thread_.wait();
 }
@@ -75,16 +103,25 @@ void Voice::follow(Chair *chair, Wisher *wisher, Door *door, Sounds *sounds) {
     connect(chair, &Chair::stopped, this, &Voice::stopped);
     connect(chair, &Chair::undone, this, &Voice::undone);
     connect(chair, &Chair::busyChanged, this, [this] {
+        if (ear_)
+            ear_->setBusy(chair_->busy());
         if (chair_->busy())
             began();
         else if (key_)
             lull_.start(lull); // also after a stroke that changed nothing
     });
-    connect(wisher, &Wisher::showingChanged, this, &Voice::shown);
+    connect(wisher, &Wisher::showingChanged, this, &Voice::shownBubble);
+    if (sounds)
+        connect(sounds, &Sounds::mutedChanged, this, [this] {
+            if (muted())
+                cancel();
+            emit changed();
+        });
     seated();
 }
 
 void Voice::removeKey() {
+    cancel();
     ready_.clear();
     waiting_.reset();
     if (sounds_)
@@ -132,6 +169,8 @@ void Voice::ahead(const char *moment) {
 void Voice::want(const QString &moment, const QString &news) {
     if (!key_ || muted() || who_.isEmpty() || !wisher_ || wisher_->wish().isEmpty())
         return;
+    if (conversing() && !ofTheVisit(moment))
+        return;
     // A remark does not push aside the hello, done or goodbye that is waiting.
     if (waiting_ && ofTheVisit(waiting_->moment) && !ofTheVisit(moment))
         return;
@@ -152,6 +191,10 @@ void Voice::tick() {
     if (!waiting_ || muted() || now > waiting_->until) {
         waiting_.reset();
         tick_.stop();
+        return;
+    }
+    if (conversing()) { // the hello, done and goodbye wait; remarks were dropped at the press
+        waiting_->until = std::max(waiting_->until, now + lasts(waiting_->moment));
         return;
     }
     const Waiting w = *waiting_;
@@ -183,6 +226,7 @@ void Voice::tick() {
     until_ = now + qint64(words.sound.size()) * 1000 / Mixer::Rate;
     QStringList &said = said_[w.visitor];
     said << words.text;
+    last_ = words.text;
     while (said.size() > Said)
         said.removeFirst();
     if (sounds_)
@@ -194,7 +238,8 @@ void Voice::tick() {
 
 // Nothing has happened for a while: a kind word for the hairdresser, or a question to play with.
 void Voice::idle() {
-    if (!chair_ || !wisher_ || chair_->busy() || wisher_->wish().isEmpty() || once_.contains("done") || once_.contains("left"))
+    if (!chair_ || !wisher_ || chair_->busy() || conversing() || wisher_->wish().isEmpty() || once_.contains("done")
+        || once_.contains("left"))
         return;
     const qint64 soon = until_ + rest - clock_.elapsed(); // until the pause is over
     if (waiting_ || soon > 0) {
@@ -213,6 +258,13 @@ void Voice::seated() {
     if (!chair_ || !wisher_ || !door_ || !key_ || chair_->character().isEmpty())
         return;
     const QString name = chair_->character().value("name").toString();
+    cancel();
+    if (name != who_.value("name").toString()) {
+        talk_ = {};
+        last_.clear();
+        if (ear_)
+            ear_->again();
+    }
     who_ = chair_->character();
     happened_ = {};
     once_.clear();
@@ -239,9 +291,15 @@ void Voice::seated() {
     QStringList later = wisher_->offersFor(other);
     later.removeAll(wisher_->wish());
     fetch(next, "greet", later);
+    wantEar();
+    // The key was read after the greeting had passed, or was given in the middle of a visit: say it now.
+    if (strokes_ == 0 && wisher_->greeted() && !wisher_->wish().isEmpty()) {
+        once_.insert("greet");
+        want("greet");
+    }
 }
 
-void Voice::shown() {
+void Voice::shownBubble() {
     const QString showing = wisher_->showing();
     if (showing.isEmpty() || !key_)
         return;
@@ -351,4 +409,263 @@ void Voice::undone() {
 void Voice::stay() {
     if (waiting_ && (waiting_->moment == "mirror" || waiting_->moment == "bye"))
         waiting_.reset();
+}
+
+void Voice::hearing(const QString &program, const QString &words) {
+    words_ = heard::words(words);
+    ear_ = std::make_unique<Ear>(program);
+    connect(ear_.get(), &Ear::changed, this, [this] {
+        const bool listening = ear_->state() == Ear::Listening;
+        if (sounds_)
+            sounds_->mixer().duck(listening);
+        if (!listening && loudness_) {
+            loudness_ = 0;
+            emit loudnessChanged();
+        }
+        emit changed();
+    });
+    connect(ear_.get(), &Ear::level, this, [this](int level) {
+        loudness_ = level;
+        emit loudnessChanged();
+    });
+    connect(ear_.get(), &Ear::heard, this, &Voice::hear);
+    connect(ear_.get(), &Ear::nothing, this, [this] { fixed(talk::Fixed::Pardon); });
+    wantEar();
+    emit changed();
+}
+
+void Voice::wantEar() {
+    if (ear_)
+        ear_->setWanted(key_ && talking_ && !away_ && !who_.isEmpty());
+}
+
+QString Voice::mic() const {
+    if (!ear_ || !key_ || !talking_ || muted() || who_.isEmpty() || ear_->failed())
+        return {};
+    switch (ear_->state()) {
+    case Ear::Off: return {};
+    case Ear::Loading: return QStringLiteral("loading");
+    case Ear::Listening: return QStringLiteral("listening");
+    default: break;
+    }
+    // An answer stops with the last ten of the day, like other remarks.
+    return limit_ - used_ < talk::Reserve ? QStringLiteral("tired") : QStringLiteral("ready");
+}
+
+bool Voice::conversing() const {
+    const bool listened = ear_ && (ear_->state() == Ear::Listening || ear_->state() == Ear::Thinking);
+    return listened || awaiting_ || phrase_ >= 0 || reply_;
+}
+
+void Voice::press() {
+    const QString at = mic();
+    if (at == "listening") { // a second tap: enough
+        pressing_ = false;
+        ear_->stop();
+        return;
+    }
+    if (at != "ready" || !chair_ || chair_->busy())
+        return;
+    cancel(); // also words of the last press that are still to come
+    if (waiting_ && !ofTheVisit(waiting_->moment))
+        waiting_.reset();
+    if (sounds_)
+        sounds_->say({}); // the visitor falls silent: the microphone must not hear them
+    until_ = clock_.elapsed();
+    pressing_ = true;
+    pressed_.start();
+    ear_->start();
+}
+
+void Voice::release() {
+    if (!pressing_)
+        return;
+    pressing_ = false;
+    if (pressed_.elapsed() <= tap)
+        ear_->tapped();
+    else
+        ear_->stop();
+}
+
+void Voice::cancel() {
+    pressing_ = false;
+    if (ear_)
+        ear_->cancel();
+    drop();
+}
+
+void Voice::awake(bool on) {
+    if (on) {
+        left_.stop();
+        if (away_) {
+            away_ = false;
+            wantEar();
+        }
+    } else {
+        cancel();
+        left_.start(left);
+    }
+}
+
+// Whatever was on its way is not heard.
+void Voice::drop() {
+    emit dropped(answer_);
+    awaiting_ = false;
+    phrase_ = -1;
+    reply_.reset();
+    heard_.clear();
+    think_.stop();
+    giveUp_.stop();
+    delivery_.stop();
+    show({});
+}
+
+void Voice::show(const QString &picture, int milliseconds) {
+    if (milliseconds)
+        picture_gone_.start(milliseconds);
+    else
+        picture_gone_.stop();
+    if (picture_ == picture)
+        return;
+    picture_ = picture;
+    emit changed();
+}
+
+void Voice::hear(const QString &said) {
+    if (!key_ || !talking_ || muted() || who_.isEmpty() || !wisher_ || wisher_->wish().isEmpty())
+        return;
+    const heard::Checked checked = heard::check(said, words_);
+    switch (checked.verdict) {
+    case heard::Verdict::Worrying: return fixed(talk::Fixed::TellGrownUp);
+    case heard::Verdict::Private: return fixed(talk::Fixed::LoveTalking);
+    case heard::Verdict::Nothing: return fixed(talk::Fixed::Pardon);
+    case heard::Verdict::Send: break;
+    }
+    const auto voice = talk::voiceFor(who_, known_);
+    if (!voice)
+        return;
+    // The present wish first, then those that were talked about. The device decides what is possible.
+    QStringList wishes = heard::wishes(checked.text, last_, wisher_->offers());
+    wishes.removeAll(wisher_->wish());
+    wishes.prepend(wisher_->wish());
+    talk::Facts f = facts(who_, "answer", {}, wishes);
+    f.heard = checked.text;
+    f.talk = talk_;
+    heard_ = checked.text;
+    awaiting_ = true;
+    emit asked(++answer_, f, *voice);
+    show("dots");
+    emit nodded();
+    think_.start(think);
+    giveUp_.start(giveUp);
+}
+
+// One of the sentences that are always the same. Until it is there, the bubble shows a picture.
+void Voice::fixed(talk::Fixed which) {
+    const auto voice = talk::voiceFor(who_, known_);
+    if (!key_ || muted() || !voice)
+        return;
+    phrase_ = int(which);
+    show(which == talk::Fixed::Pardon ? "ear" : "heart");
+    giveUp_.start(giveUp);
+    emit phraseWanted(phrase_, who_.value("name").toString(), *voice);
+}
+
+void Voice::thinking() {
+    const auto voice = talk::voiceFor(who_, known_);
+    if (!awaiting_ || !voice)
+        return;
+    phrase_ = int(talk::Fixed::Think);
+    emit phraseWanted(phrase_, who_.value("name").toString(), *voice);
+}
+
+void Voice::gaveUp() {
+    if (awaiting_) {
+        awaiting_ = false;
+        emit dropped(answer_);
+        fixed(talk::Fixed::LikeItHere);
+    } else {
+        phrase_ = -1;
+        show({});
+    }
+}
+
+void Voice::answered(int id, const QString &wish, const QString &text, const std::vector<qint16> &sound) {
+    if (!awaiting_ || id != answer_)
+        return;
+    awaiting_ = false;
+    think_.stop();
+    giveUp_.stop();
+    phrase_ = -1;
+    if (sound.empty())
+        return fixed(talk::Fixed::LikeItHere);
+    reply_ = Reply{wish, text, heard_, sound};
+    delivery_.start();
+    deliver();
+}
+
+void Voice::phrased(int which, const QString &visitor, const std::vector<qint16> &sound) {
+    if (which != phrase_ || visitor != who_.value("name").toString())
+        return;
+    phrase_ = -1;
+    if (which == int(talk::Fixed::Think)) { // the answer is still to come
+        if (!sound.empty() && chair_ && !chair_->busy() && !muted())
+            speak(sound);
+        return;
+    }
+    giveUp_.stop();
+    if (sound.empty())
+        return show(picture_, shown); // the picture does the job
+    reply_ = Reply{{}, talk::fixedSentence(talk::Fixed(which)), {}, sound};
+    delivery_.start();
+    deliver();
+}
+
+// Says the answer as soon as no tool is in use and nothing else is being said.
+void Voice::deliver() {
+    if (!reply_) {
+        delivery_.stop();
+        return;
+    }
+    if ((chair_ && chair_->busy()) || clock_.elapsed() < until_)
+        return;
+    const Reply reply = *reply_;
+    reply_.reset();
+    delivery_.stop();
+    show({});
+    if (muted())
+        return;
+    speak(reply.sound);
+    if (!reply.heard.isEmpty()) { // an answer: remembered for this visit only, and never written down
+        talk_.append(QJsonObject{{"hairdresser", reply.heard}, {"visitor", reply.text}});
+        while (talk_.size() > 2)
+            talk_.removeFirst();
+        last_ = reply.text;
+        heard_.clear();
+        if (!reply.wish.isEmpty() && wisher_ && reply.wish != wisher_->wish())
+            newWish(reply.wish);
+    }
+    emit spoke(who_.value("name").toString(), reply.heard.isEmpty() ? "fixed" : "answer", reply.text);
+}
+
+void Voice::speak(const std::vector<qint16> &sound) {
+    until_ = clock_.elapsed() + qint64(sound.size()) * 1000 / Mixer::Rate;
+    if (sounds_)
+        sounds_->say(sound);
+    if (!lull_.isActive())
+        lull_.start(lull);
+}
+
+void Voice::newWish(const QString &wish) {
+    const QString name = who_.value("name").toString() + '/';
+    once_.insert("greet"); // the bubble shows it; nothing more is said
+    for (const char *moment : {"nearly", "done"}) { // they come again, for the new wish
+        once_.remove(moment);
+        once_.remove(QStringLiteral("ahead ") + moment);
+        ready_.remove(name + moment);
+        asked_.remove(name + moment);
+        if (waiting_ && waiting_->moment == moment)
+            waiting_.reset();
+    }
+    wisher_->change(wish);
 }

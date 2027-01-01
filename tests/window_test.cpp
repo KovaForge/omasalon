@@ -1,5 +1,6 @@
 // The real window with its tool tiles: a second finger on a tile during a stroke changes nothing.
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QJsonDocument>
 #include <QQmlApplicationEngine>
@@ -133,6 +134,60 @@ class WindowTest : public QObject {
         v.voice->follow(chair, wisher(), door.data(), sounds.data());
         w->setProperty("voice", QVariant::fromValue<QObject *>(v.voice.get()));
     }
+    static QStringList logged;
+    static void keepLog(QtMsgType, const QMessageLogContext &, const QString &m) { logged << m; }
+    static void put(const QString &file, const QByteArray &bytes) {
+        QFile f(file);
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size());
+    }
+    static QByteArray get(const QString &file) {
+        QFile f(file);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+    // A stand-in for the speech helper: it "hears" what is in the file `said`, and notes what it is told.
+    static QString standInEar(const QString &folder) {
+        const QString path = folder + "/ear.sh";
+        put(path, "#!/bin/sh\nd=${0%/*}\necho start >> \"$d/log\"\nwhile [ -e \"$d/slow\" ]; do sleep 0.05; done\necho ready\n"
+                  "while read -r c; do\n  echo \"$c\" >> \"$d/log\"\n  case $c in\n    hold) echo listening; echo 'level 5' ;;\n"
+                  "    tap|stop) if [ -s \"$d/said\" ]; then echo \"text $(cat \"$d/said\")\"; else echo nothing; fi ;;\n"
+                  "  esac\ndone\n");
+        QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        return path;
+    }
+    // A visit with talking, and its stand-ins: the voice service answers "pink" to what is said.
+    void talkingVisit(Visit &v, bool on = true) {
+        if (on)
+            put(v.dir.path() + "/talk.json", "{\"on\":true}");
+        visit(v);
+        const auto usual = v.service.words;
+        v.service.words = [usual](const QJsonObject &facts) {
+            if (facts.value("moment").toString() != "answer")
+                return usual(facts);
+            const QJsonArray wishes = facts.value("wishes").toArray();
+            const QString wish = wishes.last().toString();
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{"wish", wish}, {"say", "Yes please, that sounds lovely!"}}).toJson());
+        };
+        v.voice->think = 20000;
+        v.voice->giveUp = 20000;
+        v.voice->hearing(standInEar(v.dir.path()), DATA "/words.txt");
+        v.voice->ear()->temperature = [] { return 40; };
+    }
+    static int answers(const Standin &service) {
+        int n = 0;
+        for (const auto &r : std::as_const(service.requests))
+            n += r.path == "/v1/chat/completions" && Standin::facts(r).value("moment").toString() == "answer";
+        return n;
+    }
+    QPoint talkButton() const { return {968, 724}; }
+    // Held for longer than a tap.
+    void say(Visit &v, const char *what) {
+        put(v.dir.path() + "/said", what);
+        QTest::touchEvent(w, screen).press(5, talkButton());
+        QTRY_COMPARE(v.voice->mic(), "listening");
+        QTest::qWait(500);
+        QTest::touchEvent(w, screen).release(5, talkButton());
+    }
+
     // One stroke with a tool, on the hair.
     void work(const char *tool, const QString &colour = {}) {
         chair->setProperty("tool", tool);
@@ -639,63 +694,296 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
         }
     }
-    void theGrownUpsCornerNeedsHoldingAndReading() {
-        QObject *grownups = nullptr;
+    void switchedOffTheHelperIsNeverStarted() {
+        Visit v;
+        talkingVisit(v, false);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QCOMPARE(v.voice->mic(), "");
+        QVERIFY(!w->findChild<QQuickItem *>("talk-button")->isVisible());
+        QVERIFY(!QFile::exists(v.dir.path() + "/log"));
+        for (const auto &r : std::as_const(v.service.requests))
+            QVERIFY(!r.body.contains("heard") && !r.body.contains("answer:"));
+        v.voice->setTalking(true); // the grown-up's switch
+        QTRY_COMPARE_WITH_TIMEOUT(v.voice->mic(), "ready", 10000);
         for (QQuickItem *item : w->contentItem()->childItems())
-            if (item->property("need").isValid())
-                grownups = item;
-        QVERIFY(grownups);
-        QTemporaryDir dir;
-        Voice voice(dir.path(), Speaker::service("http://127.0.0.1:1"), {});
-        w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
-        const QPoint button(52, 758);
-        grownups->setProperty("need", 300);
-        QTest::mouseClick(w, Qt::LeftButton, {}, button); // a tap does nothing
-        QCOMPARE(grownups->property("page").toString(), "");
-        QTest::mousePress(w, Qt::LeftButton, {}, button);
-        QTRY_COMPARE(grownups->property("page").toString(), "ask");
-        QTest::mouseRelease(w, Qt::LeftButton, {}, button);
-        QVERIFY(!chair->seated()); // nothing behind it can be touched
-        const QVariantList code = grownups->property("code").toList();
-        QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, (code[0].toInt() + 1) % 10));
-        QCOMPARE(grownups->property("page").toString(), "");
-        QVERIFY(chair->seated());
-        QMetaObject::invokeMethod(grownups, "ask");
-        for (const QVariant &digit : grownups->property("code").toList())
-            QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, digit));
-        QCOMPARE(grownups->property("page").toString(), "panel");
-        picture("5-grownups");
-        QMetaObject::invokeMethod(grownups, "close");
+            if (item->objectName() == "grownups") { // the panel, with everything that talking adds to it
+                item->setProperty("page", "panel");
+                picture("9-panel");
+                auto *panel = item->findChild<QQuickItem *>("grownups-panel");
+                QVERIFY(panel);
+                QTRY_VERIFY2(panel->height() > 0 && panel->height() <= item->height() - 16, qPrintable(QString::number(panel->height())));
+                item->setProperty("page", "");
+            }
+        v.voice->setTalking(false);
+        QTRY_COMPARE(v.voice->mic(), "");
         w->setProperty("voice", QVariant());
     }
-    void theCogSaysToHoldAndAWobblingFingerOpensIt() {
+    void anAnswerIsHeardAndChangesTheWishAndIsNotKept() {
+        logged.clear();
+        qInstallMessageHandler(keepLog);
+        Visit v;
+        talkingVisit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        QVERIFY(wisher()->ask("brush"));
+        put(v.dir.path() + "/said", "Do you want pink?");
+        const qsizetype before = v.moments.size();
+        QTest::touchEvent(w, screen).press(5, talkButton());
+        QTRY_COMPARE(v.voice->mic(), "listening");
+        QTRY_COMPARE(v.voice->loudness(), 5);
+        QVERIFY(!chair->seated()); // the hair rests while somebody speaks
+        picture("6-listening");
+        QVERIFY(sounds->mixer().playing().empty()); // and nothing is said
+        QCOMPARE(v.moments.size(), before);
+        QTest::qWait(500); // held: longer than a tap
+        QTest::touchEvent(w, screen).release(5, talkButton());
+        QTRY_VERIFY(get(v.dir.path() + "/log").endsWith("hold\nstop\n"));
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("answer"), 20000);
+        QVERIFY(chair->seated());
+        QCOMPARE(wisher()->wish(), "#e27d93"); // "Do you want pink?" changes the bubble
+        QCOMPARE(wisher()->showing(), "wish");
+        picture("7-answered");
+        QCOMPARE(answers(v.service), 1);
+        for (const auto &r : std::as_const(v.service.requests))
+            if (r.path == "/v1/chat/completions" && Standin::facts(r).value("moment") == "answer") {
+                QCOMPARE(Standin::facts(r).value("heard").toString(), "do you want pink");
+                QCOMPARE(Standin::facts(r).value("wishes").toArray(), QJsonArray({"brush", "pink"}));
+            }
+        say(v, "no blue thank you"); // "no": the wish stays
+        QTRY_COMPARE_WITH_TIMEOUT(v.moments.count("answer"), 2, 20000);
+        QCOMPARE(wisher()->wish(), "#e27d93");
+        // Neither what was said nor the answer is in any file or in the log.
+        QDirIterator files(v.dir.path(), QDir::Files, QDirIterator::Subdirectories);
+        while (files.hasNext()) {
+            const QString file = files.next();
+            if (file.endsWith("/said") || file.endsWith("/ear.sh")) // the stand-in's own
+                continue;
+            const QByteArray bytes = get(file);
+            QVERIFY2(!bytes.contains("want pink") && !bytes.contains("that sounds lovely"), qPrintable(file));
+        }
+        QVERIFY(!QDir(v.dir.path() + "/sentences/Juno/answer").exists());
+        qInstallMessageHandler(nullptr);
+        for (const QString &line : std::as_const(logged))
+            QVERIFY(!line.contains("pink") && !line.contains("sounds lovely"));
+        w->setProperty("voice", QVariant());
+    }
+    void aTapStopsByItselfAndHeldBackWordsAreNotSent() {
+        Visit v;
+        talkingVisit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        put(v.dir.path() + "/said", "My name is Sally");
+        QTest::touchEvent(w, screen).press(5, talkButton());
+        QTest::touchEvent(w, screen).release(5, talkButton());
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("fixed"), 20000);
+        QTRY_VERIFY(get(v.dir.path() + "/log").endsWith("hold\ntap\n"));
+        QCOMPARE(v.texts.last(), "Hee hee! I love talking about my hair!");
+        say(v, "I am scared");
+        QTRY_COMPARE_WITH_TIMEOUT(v.texts.last(), "Oh! Please tell your grown-up.", 20000);
+        say(v, "");
+        QTRY_COMPARE_WITH_TIMEOUT(v.texts.last(), "Pardon? Say it again, please!", 20000);
+        QCOMPARE(answers(v.service), 0); // no sentence was asked for
+        for (const auto &r : std::as_const(v.service.requests))
+            QVERIFY(!r.body.contains("Sally") && !r.body.contains("scared"));
+        w->setProperty("voice", QVariant());
+    }
+    void anAnswerAfterDoneOrForTheLastVisitorIsNotHeard() {
+        Visit v;
+        talkingVisit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        v.service.delay = 700;
+        say(v, "do you like dinosaurs");
+        QTRY_COMPARE(v.voice->picture(), "dots");
+        QTRY_COMPARE(answers(v.service), 1);
+        tap("done");
+        QCOMPARE(v.voice->picture(), "");
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "coming", 30000);
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        QTest::qWait(2500);
+        QVERIFY(!v.moments.contains("answer"));
+        w->setProperty("voice", QVariant());
+    }
+    void aLateAnswerIsBridgedAndAVeryLateOneDropped() {
+        Visit v;
+        talkingVisit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        v.service.delay = 900;
+        v.voice->think = 100;
+        v.voice->giveUp = 1200; // the sentence and its sound take 1800
+        say(v, "do you like dinosaurs");
+        QTRY_COMPARE_WITH_TIMEOUT(v.texts.last(), "Ooh, I like it here!", 20000);
+        QVERIFY(v.service.count("/v1/t2a_v2") > 0);
+        bool thought = false;
+        for (const auto &r : std::as_const(v.service.requests))
+            thought |= r.body.contains("Hmm, let me think!");
+        QVERIFY(thought);
+        QVERIFY(!v.moments.contains("answer"));
+        w->setProperty("voice", QVariant());
+    }
+    void theHelperWaitsWhileTheChipIsHotOrHairIsWorkedOn() {
+        Visit v;
+        put(v.dir.path() + "/slow", "");
+        int degrees = Ear::Warm + 1;
+        talkingVisit(v);
+        Ear *ear = v.voice->ear();
+        ear->temperature = [&] { return degrees; };
+        ear->settle = 200;
+        QTRY_COMPARE(v.voice->mic(), "loading");
+        QTest::qWait(2 * Ear::Turn);
+        for (int i = 0; i < 30; i++) { // too hot: not one piece
+            QVERIFY(ear->paused());
+            QTest::qWait(20);
+        }
+        degrees = Ear::Warm; // as warm as between two strokes: it loads, in pieces with rests between them
+        for (int i = 0; i < 2; i++) {
+            QTRY_VERIFY(!ear->paused());
+            QTRY_VERIFY(ear->paused());
+        }
+        degrees = 0; // no temperature to be read: straight through
+        QTRY_VERIFY(!ear->paused());
+        QTest::qWait(2 * Ear::Turn);
+        QVERIFY(!ear->paused());
+        chair->press(QPointF(-150, -60));
+        QTRY_VERIFY(ear->paused());
+        chair->drag(QPointF(150, -90));
+        chair->release(false);
+        QVERIFY(ear->paused()); // a moment longer
+        QTRY_VERIFY(!ear->paused());
+        QFile::remove(v.dir.path() + "/slow");
+        QTRY_COMPARE_WITH_TIMEOUT(v.voice->mic(), "ready", 10000);
+        degrees = 90; // loaded: it stays as it is
+        QTest::qWait(500);
+        QVERIFY(!ear->paused());
+        v.voice->left = 200;
+        v.voice->awake(false); // the window was left
+        QTRY_COMPARE(ear->state(), Ear::Off);
+        degrees = 50;
+        v.voice->awake(true);
+        QTRY_COMPARE_WITH_TIMEOUT(v.voice->mic(), "ready", 10000);
+        v.voice->setLimit(10);
+        QTRY_COMPARE(v.voice->mic(), "tired");
+        picture("8-tired");
+        w->setProperty("voice", QVariant());
+    }
+    void aHelperThatIsReadyWhileAStrokeStopsItGoesOn() {
+        Visit v;
+        put(v.dir.path() + "/slow", "");
+        put(v.dir.path() + "/said", "do you like dinosaurs");
+        talkingVisit(v);
+        v.voice->ear()->temperature = [] { return 0; }; // straight through, without the rests
+        QTRY_COMPARE(v.voice->mic(), "loading");
+        QTRY_VERIFY(QFile::exists(v.dir.path() + "/log"));
+        QFile::remove(v.dir.path() + "/slow");
+        QThread::msleep(400); // its "ready" is written, and not read yet
+        chair->press(QPointF(0, 0));
+        QVERIFY(v.voice->ear()->paused());
+        chair->release(false);
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        v.voice->press();
+        QTest::qWait(500);
+        v.voice->release();
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("answer"), 8000);
+        w->setProperty("voice", QVariant());
+    }
+    void wordsOfThePressBeforeDoNotEndThisOne() {
+        Visit v;
+        talkingVisit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        put(v.dir.path() + "/said", "do you like dinosaurs");
+        v.voice->press();
+        QTest::qWait(500);
+        v.voice->release();
+        QThread::msleep(300); // the words are written, and not read yet
+        v.voice->press();     // and the child presses again
+        QCOMPARE(v.voice->mic(), "listening");
+        QTest::qWait(500);
+        QCOMPARE(v.voice->mic(), "listening"); // else the helper would listen on without anybody knowing
+        QCOMPARE(answers(v.service), 0);
+        v.voice->release();
+        QTRY_VERIFY(get(v.dir.path() + "/log").endsWith("hold\nstop\ncancel\nhold\nstop\n"));
+        QTRY_COMPARE_WITH_TIMEOUT(answers(v.service), 1, 10000);
+        w->setProperty("voice", QVariant());
+    }
+    void aHelperThatFailsOrFallsSilentIsGivenUp() {
+        for (const bool refuses : {true, false}) {
+            Visit v;
+            talkingVisit(v, false);
+            const QString pid = v.dir.path() + "/pid";
+            put(v.dir.path() + "/ear.sh", "#!/bin/sh\necho $$ > \"" + pid.toUtf8() + "\"\n"
+                + (refuses ? "echo error network\n" : "echo ready\n") + "exec sleep 60\n");
+            v.voice->ear()->patience = 400;
+            v.voice->setTalking(true);
+            if (!refuses) {
+                QTRY_COMPARE(v.voice->mic(), "ready");
+                v.voice->press();
+                QCOMPARE(v.voice->mic(), "listening");
+                QVERIFY(!chair->seated());
+            }
+            QTRY_VERIFY(v.voice->ear()->failed());
+            QCOMPARE(v.voice->mic(), "");
+            QVERIFY(chair->seated()); // the tools work again
+            QVERIFY(!QFile::exists("/proc/" + QString::fromLatin1(get(pid).trimmed())));
+            w->setProperty("voice", QVariant());
+        }
+    }
+    void undoRestsWhileTheChildSpeaks() {
+        Visit v;
+        talkingVisit(v);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        work("cut");
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        const float cut = total();
+        v.voice->press();
+        QTRY_COMPARE(v.voice->mic(), "listening");
+        tap("undo");
+        QCOMPARE(total(), cut);
+        v.voice->cancel();
+        QTRY_COMPARE(v.voice->mic(), "ready");
+        tap("undo");
+        QVERIFY(total() > cut);
+        w->setProperty("voice", QVariant());
+    }
+    void aKeyThatComesAfterTheGreetingStillGetsOneSpoken() {
+        Visit v;
+        visit(v);
+        v.voice->removeKey();
+        QTRY_VERIFY(!v.voice->hasKey());
+        v.moments.clear();
+        QTRY_VERIFY_WITH_TIMEOUT(wisher()->greeted(), 30000);
+        v.voice->saveKey("test-key-not-real-0123456789abcdefghij");
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        w->setProperty("voice", QVariant());
+    }
+    void theCogOpensWithATapAndTheNumbersKeepAChildOut() {
         QQuickItem *grownups = nullptr;
         for (QQuickItem *item : w->contentItem()->childItems())
-            if (item->property("need").isValid())
+            if (item->objectName() == "grownups")
                 grownups = item;
         QVERIFY(grownups);
         QTemporaryDir dir;
         Voice voice(dir.path(), Speaker::service("http://127.0.0.1:1"), {});
         w->setProperty("voice", QVariant::fromValue<QObject *>(&voice));
-        auto *hint = grownups->findChild<QQuickItem *>("grownups-hint");
-        QVERIFY(hint);
-        QVERIFY(!hint->isVisible());
+        const auto page = [&] { return grownups->property("page").toString(); };
         const QPoint button(52, 758);
-        grownups->setProperty("need", 1000);
-        QTest::touchEvent(w, screen).press(1, button); // a short press only says what to do
-        QTest::touchEvent(w, screen).release(1, button);
-        QVERIFY(hint->isVisible());
-        QCOMPARE(grownups->property("page").toString(), "");
-        QCOMPARE(grownups->property("progress").toDouble(), 0);
-        QTRY_VERIFY(!hint->isVisible());
-        QTest::touchEvent(w, screen).press(1, button);
-        for (int i = 0; i < 100 && grownups->property("page").toString().isEmpty(); i++) {
-            QTest::touchEvent(w, screen).move(1, button + QPoint(i % 2 ? 14 : -14, i % 3 * 9 - 9));
-            QTest::qWait(30);
-        }
-        QCOMPARE(grownups->property("page").toString(), "ask");
-        QTest::touchEvent(w, screen).release(1, button);
+        QTest::touchEvent(w, screen).press(1, button); // a finger that wobbles a little
+        QTest::touchEvent(w, screen).move(1, button + QPoint(9, -7));
+        QTest::touchEvent(w, screen).release(1, button + QPoint(9, -7));
+        QCOMPARE(page(), "ask");
+        QVERIFY(!chair->seated()); // nothing behind it can be touched
         QVERIFY(!chair->canUndo()); // and nothing of it reached the hair
+        const QVariantList code = grownups->property("code").toList();
+        QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, (code[0].toInt() + 1) % 10));
+        QCOMPARE(page(), "");
+        QVERIFY(chair->seated());
+        QTest::mouseClick(w, Qt::LeftButton, {}, button);
+        QCOMPARE(page(), "ask");
+        for (const QVariant &digit : grownups->property("code").toList())
+            QMetaObject::invokeMethod(grownups, "press", Q_ARG(QVariant, digit));
+        QCOMPARE(page(), "panel");
+        picture("5-grownups");
         QMetaObject::invokeMethod(grownups, "close");
         w->setProperty("voice", QVariant());
     }
@@ -805,5 +1093,6 @@ private slots:
         QVERIFY(megabytes() - after < 30);
     }
 };
+QStringList WindowTest::logged;
 QTEST_MAIN(WindowTest)
 #include "window_test.moc"

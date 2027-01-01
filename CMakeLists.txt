@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(omasalon VERSION 0.1.1 LANGUAGES CXX)
+project(omasalon VERSION 0.1.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,14 +48,15 @@ target_include_directories(sound PUBLIC app)
 qt_add_executable(omasalon app/main.cpp)
 qt_add_qml_module(omasalon
   URI OmaSalon
-  QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml
+  QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml app/TalkButton.qml
   RESOURCES app/hair.vert app/hair.frag
   SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/shape.cpp app/shape.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
-      app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h)
+      app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h app/ear.cpp app/ear.h app/heard.cpp app/heard.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
   APP_ID="${APP_ID}" APP_VERSION="${PROJECT_VERSION}"
-  DATA_DIR="${CMAKE_INSTALL_PREFIX}/share/omasalon")
+  DATA_DIR="${CMAKE_INSTALL_PREFIX}/share/omasalon"
+  EAR_PATH="${CMAKE_INSTALL_PREFIX}/lib/omasalon/omasalon-ear")
 target_link_libraries(omasalon PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Quick3D Qt6::Svg Qt6::Network)
 # The iPad has 16 KB memory pages.
 target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
@@ -63,7 +64,7 @@ target_link_options(omasalon PRIVATE -Wl,-z,max-page-size=65536)
 include(GNUInstallDirs)
 install(TARGETS omasalon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY data/looks data/models data/sounds data/visitors DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
-install(FILES data/voices.json DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
+install(FILES data/voices.json data/words.txt data/words.LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/omasalon)
 install(FILES packaging/${APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/${APP_ID}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 
@@ -83,16 +84,16 @@ if(BUILD_TESTING)
   qt_add_qml_module(window_test
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
-    QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml
+    QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml app/TalkButton.qml
     SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/shape.cpp app/shape.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
-      app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h
+      app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h app/ear.cpp app/ear.h app/heard.cpp app/heard.h
     RESOURCES app/hair.vert app/hair.frag)
   target_include_directories(window_test PRIVATE app)
   target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
   target_link_libraries(window_test PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Quick3D Qt6::Svg Qt6::Network Qt6::Test)
   add_test(NAME tiles COMMAND window_test)
   set_tests_properties(tiles PROPERTIES TIMEOUT 600 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
-  qt_add_executable(voice_test tests/voice_test.cpp app/speaker.cpp app/speaker.h app/talk.cpp app/talk.h app/qr.cpp app/qr.h)
+  qt_add_executable(voice_test tests/voice_test.cpp app/speaker.cpp app/speaker.h app/talk.cpp app/talk.h app/qr.cpp app/qr.h app/heard.cpp app/heard.h)
   target_include_directories(voice_test PRIVATE app)
   target_compile_definitions(voice_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
   target_link_libraries(voice_test PRIVATE ZXing::ZXing Qt6::Gui Qt6::Network Qt6::Test)
@@ -120,4 +121,10 @@ if(BUILD_TESTING)
   else()
     message(WARNING "no xvfb-run: the tests window_landscape, window_portrait and faces are left out")
   endif()
+endif()
+
+# The speech helper (ear/), only where sherpa-onnx is at hand.
+set(SALON_SHERPA_DIR "" CACHE PATH "Unpacked sherpa-onnx shared release, to build omasalon-ear")
+if(SALON_SHERPA_DIR)
+  add_subdirectory(ear)
 endif()

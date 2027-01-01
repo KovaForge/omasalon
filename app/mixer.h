@@ -23,6 +23,7 @@ public:
     // A spoken sentence, 48 kHz mono. It takes the place of the one before: never two voices at once.
     void say(std::vector<int16_t> sentence);
     void setMuted(bool muted);
+    void duck(bool on); // everything but the voice to a fifth, while somebody is listened to
 
     void render(int16_t *out, size_t frames);
     bool idle() const; // nothing is playing
@@ -47,4 +48,5 @@ private:
     mutable std::mutex lock_;
     uint32_t dice_ = 2463534242u;
     bool muted_ = false;
+    float ducked_ = 1, duckTo_ = 1;
 };

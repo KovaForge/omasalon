@@ -2,7 +2,7 @@
 
 A hair salon game for children, for Omarchy on the iPad first and on any Omarchy computer. Working name.
 
-**State:** one head of hair that moves, with scissors, brush, colour, curler, straightener, grow-back and undo. Cut locks land on the floor and the character blinks and looks at the tool. The tools make sounds, and a tile turns them off. The round green button ends a visit: the visitor looks in the mirror and leaves (Undo brings them back during those 3 seconds), and the door bell brings the next of the six. Each normal start seats the next one too (`--visitor <name>` picks one without moving the turn on). Each visitor has a wish, shown as pictures in a bubble: a tool, a jar of colour, or both, with half a heart when it is nearly there and a whole one when it is done. It is only an idea: Done always works. A grown-up can give a MiniMax key, and the visitors then say their wishes in AI voices ([docs/VOICES.md](docs/VOICES.md)); without it the game needs no network. Apart from that key and the spoken sentences, nothing else is saved.
+**State:** one head of hair that moves, with scissors, brush, colour, curler, straightener, grow-back and undo. Cut locks land on the floor and the character blinks and looks at the tool. The tools make sounds, and a tile turns them off. The round green button ends a visit: the visitor looks in the mirror and leaves (Undo brings them back during those 3 seconds), and the door bell brings the next of the six. Each normal start seats the next one too (`--visitor <name>` picks one without moving the turn on). Each visitor has a wish, shown as pictures in a bubble: a tool, a jar of colour, or both, with half a heart when it is nearly there and a whole one when it is done. It is only an idea: Done always works. A grown-up can give a MiniMax key, and the visitors then say their wishes in AI voices ([docs/VOICES.md](docs/VOICES.md)); without it the game needs no network. With the speech package and the grown-up's switch, the grown-up can also talk to them. Apart from that key, the switch and the spoken sentences, nothing else is saved.
 
 - What it must do: [docs/SPEC.md](docs/SPEC.md)
 - How core and window fit together: [docs/CORE_API.md](docs/CORE_API.md)
@@ -30,6 +30,8 @@ ctest --test-dir build --output-on-failure    # the C interface, and the window 
 ## Package
 
 `tools/package x86_64` or `tools/package aarch64` builds from a pushed commit into `out/`.
+
+Talking to the visitors comes in a second package, `omasalon-ear`, which the game does not need: `tools/package aarch64 COMMIT OUT ear`. It downloads the speech library and model, pinned by SHA-256 in `packaging/ear/PKGBUILD`. The model's licence is not confirmed: do not publish that package before it is (`packaging/ear/NOTICE.kroko-model`).
 
 ## Pictures
 

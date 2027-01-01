@@ -1,7 +1,13 @@
 #include "speaker.h"
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRandomGenerator>
+#include <QSaveFile>
 #include <algorithm>
 
 static constexpr int Patience = 15000; // milliseconds for one request
@@ -9,7 +15,7 @@ static constexpr qint64 MostBytes = 4 << 20;
 
 Speaker::Speaker(const QString &folder, const QUrl &service, QObject *parent)
     : QObject(parent), service_(service), key_(folder + "/key"), ledger_(folder + "/spoken.json"),
-      shelf_(folder + "/sentences") {}
+      shelf_(folder + "/sentences"), switch_(folder + "/talk.json") {}
 
 QUrl Speaker::service(const QString &wanted) {
     const QUrl stand(wanted, QUrl::StrictMode);
@@ -83,10 +89,7 @@ void Speaker::recall(const talk::Facts &facts) {
 void Speaker::fetch(const talk::Facts &facts, const QString &voice, const QString &fallback) {
     if (key_.read().isEmpty() || facts.wishes.isEmpty() || voice.isEmpty())
         return emit done(facts);
-    const QDate today = QDate::currentDate();
-    const bool paid = (ledger_.left(today) >= talk::Reserve || talk::comesFirst(facts.moment)) && ledger_.take(today);
-    report();
-    if (!paid) {
+    if (!pay(facts.moment)) {
         giveKept(facts);
         return emit done(facts);
     }
@@ -138,6 +141,7 @@ void Speaker::saveKey(const QString &key) {
 
 void Speaker::removeKey() {
     key_.remove();
+    QFile::remove(switch_);
     report();
 }
 
@@ -146,4 +150,71 @@ void Speaker::setLimit(int limit) {
     report();
 }
 
-void Speaker::report() { emit stands(!key_.read().isEmpty(), ledger_.used(QDate::currentDate()), ledger_.limit()); }
+void Speaker::report() {
+    const bool key = !key_.read().isEmpty();
+    emit stands(key, ledger_.used(QDate::currentDate()), ledger_.limit(), key && talking());
+}
+
+bool Speaker::pay(const QString &moment) {
+    const QDate today = QDate::currentDate();
+    const bool paid = (ledger_.left(today) >= talk::Reserve || talk::comesFirst(moment)) && ledger_.take(today);
+    report();
+    return paid;
+}
+
+bool Speaker::talking() const {
+    QFile f(switch_);
+    return f.open(QIODevice::ReadOnly) && QJsonDocument::fromJson(f.read(256)).object().value("on").toBool();
+}
+
+void Speaker::setTalking(bool on) {
+    if (on && !key_.read().isEmpty()) {
+        QDir().mkpath(QFileInfo(switch_).absolutePath());
+        QSaveFile f(switch_);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write("{\"on\":true}\n");
+            f.commit();
+        }
+    } else {
+        QFile::remove(switch_);
+    }
+    report();
+}
+
+void Speaker::answer(int id, const talk::Facts &facts, const QString &voice) {
+    const auto none = [this, id] { emit answered(id, {}, {}, {}); };
+    if (id <= dropped_ || key_.read().isEmpty() || facts.wishes.isEmpty() || voice.isEmpty() || !pay(facts.moment))
+        return none();
+    post("/v1/chat/completions", talk::chatRequest(facts), [this, id, facts, voice, none](const QByteArray &body, bool reached) {
+        if (!reached) {
+            ledger_.giveBack(QDate::currentDate());
+            report();
+            return none();
+        }
+        const auto line = talk::chatAnswer(body, facts);
+        if (!line || id <= dropped_ || key_.read().isEmpty())
+            return none();
+        post("/v1/t2a_v2", talk::speechRequest(line->text, voice), [this, id, line](const QByteArray &sound, bool) {
+            emit answered(id, line->wish, line->text, talk::speechAnswer(sound));
+        });
+    });
+}
+
+void Speaker::phrase(int which, const QString &visitor, const QString &voice) {
+    const talk::Line line{{}, talk::fixedSentence(talk::Fixed(which))};
+    const QString shelf = "fixed-" + QString::number(which);
+    if (const auto kept = shelf_.take(visitor, shelf, line))
+        return emit phrased(which, visitor, kept->sound);
+    if (key_.read().isEmpty() || voice.isEmpty() || !pay("answer"))
+        return emit phrased(which, visitor, {});
+    post("/v1/t2a_v2", talk::speechRequest(line.text, voice), [this, which, visitor, shelf, line](const QByteArray &body, bool reached) {
+        const talk::Kept kept{line, talk::speechAnswer(body)};
+        if (!kept.sound.empty())
+            shelf_.put(visitor, shelf, kept);
+        else if (!reached) {
+            ledger_.giveBack(QDate::currentDate());
+            report();
+        }
+        emit phrased(which, visitor, kept.sound);
+    });
+}

@@ -1,0 +1,9 @@
+The speech model in ear-model/ (encoder.onnx, decoder.onnx, joiner.onnx, tokens.txt) is the English streaming
+model of Kroko ASR by Banafo, https://huggingface.co/Banafo/Kroko-ASR, as converted for sherpa-onnx
+(sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06). It is unchanged.
+
+Its maker states CC BY-SA for its community models. The licence field of the model's page says only "other",
+and no version is named here. Confirm the licence before this package is published or passed on. See
+README.kroko-model.
+
+The other parts: sherpa-onnx (Apache-2.0), ONNX Runtime (MIT), Silero VAD (MIT), with their texts beside this file.
