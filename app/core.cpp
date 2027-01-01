@@ -2,11 +2,11 @@
 
 Core::Core() : now_(std::make_unique<salon_State>()), good_(std::make_unique<salon_State>()) {
     salon_Limits l{};
-    usable_ = salon_limits(&l) == Ok && l.api == 1
+    usable_ = salon_limits(&l) == Ok && l.api == 2
         && l.strands * sizeof(float) == sizeof now_->look.length
         && l.strands * l.points * sizeof(salon_Point) == sizeof now_->point
         && l.pieces * sizeof(salon_Piece) == sizeof now_->piece
-        && l.rows == 31 && l.row_verts == 4 && l.piece_rows == 4;
+        && l.rows == 31 && l.row_verts == 4 && l.piece_rows == 8;
 }
 
 // A crash skips the rest of the call, so the state may be half changed: go back to the last good one.
@@ -36,11 +36,12 @@ Core::Result Core::apply(Tool t, float x0, float y0, float x1, float y1, float r
 Core::Result Core::end() { return keep(run([&] { return salon_end(now_.get()); })); }
 Core::Result Core::cancel() { return run([&] { return salon_cancel(now_.get()); }); }
 Core::Result Core::undo() { return keep(run([&] { return salon_undo(now_.get()); })); }
+Core::Result Core::floor(float y) { return keep(run([&] { return salon_floor(now_.get(), y); })); }
 Core::Result Core::crashForTest() { return run([&] { return salon_crash_for_test(now_.get()); }); }
 
 size_t Core::vertices(int layer) const {
     const size_t strand = 31 * 4;
-    return layer == 0 ? now_->back * strand : layer == 1 ? (now_->strands - now_->back) * strand : sizeof now_->piece / sizeof(salon_Piece) * 16;
+    return layer == 0 ? now_->back * strand : layer == 1 ? (now_->strands - now_->back) * strand : sizeof now_->piece / sizeof(salon_Piece) * 8 * 4;
 }
 
 // Reads only, so a crash here loses a picture and nothing else.

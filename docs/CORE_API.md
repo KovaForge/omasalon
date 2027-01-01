@@ -26,7 +26,6 @@ The game is two programs in one. They can be built and tested apart, as long as 
 | 2 | `BAD_ARGUMENT` | A value makes no sense, also NaN. Nothing changed |
 | 3 | `BAD_STATE` | Not the moment: no character yet, or no stroke. Nothing changed |
 | 4 | `NOTHING` | Allowed, but there was nothing to do |
-| 5 | `NOT_BUILT` | The tool is in the interface and its rule is not written yet |
 
 ## Calls
 
@@ -41,15 +40,20 @@ The game is two programs in one. They can be built and tested apart, as long as 
 | `salon_cancel(s)` | The system took the touch away. The stroke never happened |
 | `salon_undo(s)` | Takes back one stroke, up to 24 |
 | `salon_mesh(s, layer, scale, vertices, count)` | Ribbons of layer 0 (behind the head) or 1 (in front). `count` = strands of that layer x 31 x 4 |
-| `salon_mesh_pieces(s, scale, vertices, count)` | Cut hair that falls. `count` = 192 x 4 x 4 |
+| `salon_mesh_pieces(s, scale, vertices, count)` | Cut hair that falls. `count` = 192 x 8 x 4, falling and lying |
+| `salon_floor(s, y)` | Where cut hair lands. The window says so, and again when the screen turns |
 | `salon_crash_for_test(s)` | Crashes on purpose, for the window's own test |
 
 | Tool | Number | `amount` | `value` | State |
 |---|---|---|---|---|
-| Cut | 1 | ignored | ignored | Works |
-| Colour | 2 | 0 to 1, how strongly | the colour | `NOT_BUILT` |
-| Curl | 3 | 1 curls, -1 straightens | ignored | `NOT_BUILT` |
-| Grow back | 4 | 0 to 1, how strongly | ignored | `NOT_BUILT` |
+| Cut | 1 | ignored | ignored | Shortens every strand it crosses. The rest falls as a lock |
+| Colour | 2 | 0 to 1, how strongly | the colour | Soft edge; repeated calls arrive at exactly that colour |
+| Curl | 3 | above 0 curls, below 0 straightens | ignored | Soft edge, between 0 and 1 |
+| Grow back | 4 | 0 to 1, how fast | ignored | Up to the length the character arrived with |
+
+The window calls the cut on every move of the finger, and the three brushes once for each step of 1/60 second, so that holding still goes on working.
+
+Grown hair has the colour and curl it had before it was cut. A cut lock stays on the floor until its stroke is undone or 192 newer ones push it out.
 
 ## What the hair is
 
@@ -63,6 +67,6 @@ Up to 400 strands of 16 points. The strands behind the head come first. For each
 2. Write its tests in `core/rules.blood`: it is local, the other values survive, undo brings them back.
 3. If the hair of an untouched head changes too, the checksum in `tests/core_test.cpp` changes. Check that x86_64 and aarch64 still agree, then write the new one down.
 
-The window already calls all four tools and shows their buttons. `Chair::applied` is the signal for the sound of a tool.
+`Chair::applied` is the signal for the sound of a tool.
 
 A change to a call or to `State` raises `API` in `core/salon.blood`, and the number in `app/core.cpp` with it.

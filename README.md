@@ -2,7 +2,7 @@
 
 A hair salon game for children, for Omarchy on the iPad first and on any Omarchy computer. Working name.
 
-**State:** the skeleton. One head of hair that moves, scissors that cut it where they touch, cut hair that falls, and undo. The buttons for colour, curl, straighten and grow-back are there, and their rules are not written yet. No sound, and nothing is saved. Not tried on an iPad yet.
+**State:** one head of hair that moves, with scissors, colour, curler, straightener, grow-back and undo. Cut locks land on the floor and the character blinks and looks at the tool. No sound yet, and nothing is saved. Not tried on an iPad yet.
 
 - What it must do: [docs/SPEC.md](docs/SPEC.md)
 - How core and window fit together: [docs/CORE_API.md](docs/CORE_API.md)

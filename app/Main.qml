@@ -44,6 +44,7 @@ Window {
             origin: Qt.point(window.layout.character[0], window.layout.character[1])
             zoom: window.layout.zoom
             character: window.visitor
+            floor: (window.layout.floorAt + 20 - window.layout.character[1]) / window.layout.zoom
         }
 
         Character {

@@ -20,6 +20,8 @@ class Chair : public QQuickItem {
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)          // a tool is in use
     Q_PROPERTY(QPointF at READ at NOTIFY atChanged)             // where the tool is, for the eyes
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY lookChanged)
+    Q_PROPERTY(qreal floor READ floor WRITE setFloor NOTIFY floorChanged) // from the face down, where cut hair lands
+    Q_PROPERTY(QVariantList crown READ crown NOTIFY crownChanged)         // the colours at the roots, left to right
 public:
     explicit Chair(QQuickItem *parent = nullptr);
 
@@ -31,6 +33,9 @@ public:
     QPointF at() const { return at_; }
     bool canUndo() const { return core_.canUndo(); }
     const Core &core() const { return core_; }
+    qreal floor() const { return floor_; }
+    void setFloor(qreal y);
+    QVariantList crown() const;
 
     Q_INVOKABLE void undo();
     // The same three steps for a finger, a mouse and the demo. Points are stage points from the face.
@@ -51,6 +56,8 @@ signals:
     void busyChanged();
     void atChanged();
     void lookChanged();
+    void floorChanged();
+    void crownChanged();
     void applied(const QString &tool); // the tool changed hair: the place to start its sound
 
 protected:
@@ -66,11 +73,13 @@ private:
     void tick();
     void wake();
     void check(Core::Result r);
+    void use(); // the tool does its work from where it last did it to where it is now
 
     Core core_;
     QVariantMap character_;
     QPointF point(const QPointF &item) const { return (item - origin_) / zoom_; }
-    QPointF origin_, at_, stepped_;
+    QPointF origin_, at_, stepped_, used_;
+    qreal floor_ = 0; // 0 until the window says; the character file has its own
     qreal zoom_ = 1;
     QString tool_ = QStringLiteral("cut");
     QColor colour_ = Qt::black;

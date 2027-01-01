@@ -10,7 +10,7 @@
 // Qt holds the window's thread still.
 class Core {
 public:
-    enum Result { Crashed = 0, Ok = 1, BadArgument = 2, BadState = 3, Nothing = 4, NotBuilt = 5 };
+    enum Result { Crashed = 0, Ok = 1, BadArgument = 2, BadState = 3, Nothing = 4 };
     enum Tool { Cut = 1, Colour = 2, Curl = 3, Grow = 4 };
 
     Core();
@@ -23,6 +23,7 @@ public:
     Result end();
     Result cancel();
     Result undo();
+    Result floor(float y);
     Result crashForTest();
 
     size_t vertices(int layer) const; // 0 behind the head, 1 in front of it, 2 falling hair

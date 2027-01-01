@@ -2,7 +2,7 @@
 
 The skeleton is built and has not run on an iPad. Empty rows are not looked at yet. This checklist follows version 0.1 of the [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec).
 
-- **App and version:** OmaSalon 0.0.1, the skeleton
+- **App and version:** OmaSalon 0.0.2, the hair tools without sound
 - **Devices it was used on:** none. An x86_64 computer, and aarch64 under emulation
 - **Omarchy A version:**
 - **Not tested:** anything on an iPad: speed, memory, touch, rotation, sleep

@@ -15,12 +15,18 @@ class TouchTest : public QObject {
         for (unsigned i = 0; i < chair->core().state().strands; i++) t += chair->core().state().look.length[i];
         return t;
     }
+    unsigned blueness() const { // the sum of the blue in all the hair
+        unsigned t = 0;
+        for (unsigned i = 0; i < chair->core().state().strands * 16; i++) t += chair->core().state().look.style[i].colour & 0xff;
+        return t;
+    }
 private slots:
     void init() {
         QFile f(CHARACTER);
         QVERIFY(f.open(QIODevice::ReadOnly));
         w.resize(1080, 810);
-        chair = new Chair(w.contentItem());
+        chair = new Chair;
+        chair->setParentItem(w.contentItem()); // after it exists, as QML does it: then it hears of the window
         chair->setSize(w.size());
         chair->setProperty("origin", QPointF(390, 242));
         chair->setCharacter(QJsonDocument::fromJson(f.readAll()).toVariant().toMap());
@@ -62,6 +68,18 @@ private slots:
         QVERIFY(!chair->busy());
         QCOMPARE(total(), before);
         QVERIFY(!chair->canUndo());
+    }
+    void aBrushHeldStillGoesOnWorking() {
+        chair->setProperty("colour", QColor("#4f9fd6"));
+        chair->setProperty("tool", "colour");
+        const QVariantList before = chair->crown();
+        QTest::touchEvent(&w, screen).press(1, QPoint(470, 120)); // on top of the head
+        const unsigned first = blueness();
+        QTRY_VERIFY(blueness() > first + 3000);
+        QTest::touchEvent(&w, screen).release(1, QPoint(470, 120));
+        QVERIFY(chair->crown() != before); // the scalp takes the colour too
+        chair->undo();
+        QCOMPARE(chair->crown(), before);
     }
 };
 QTEST_MAIN(TouchTest)

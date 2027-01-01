@@ -6,10 +6,11 @@ priv fn empty() -> salon.State {
     salon.State {
         api: 0, strands: 0, back: 0, stroke: 0, undo_count: 0, undo_next: 0, next_piece: 0, ticks: 0
         moving: 0, quiet: 0, changed: 0, pieces_alive: 0, width: 0.0f32, floor_y: 0.0f32
+        serial: 0, undo_serial: [0u32; 24]
         look: look, before: look, first: look
         point: [salon.Point { x: 0.0f32, y: 0.0f32, px: 0.0f32, py: 0.0f32 }; 6400]
         rest: [salon.Vec2 { x: 0.0f32, y: 0.0f32 }; 6400]
-        piece: [salon.Piece { x: 0.0f32, y: 0.0f32, vx: 0.0f32, vy: 0.0f32, dx: 0.0f32, dy: 0.0f32, spin: 0.0f32, age: 0.0f32, floor: 0.0f32, colour: 0u32 }; 192]
+        piece: [salon.Piece { x: 0.0f32, y: 0.0f32, vx: 0.0f32, vy: 0.0f32, spin: 0.0f32, drop: 0.0f32, head: 0.0f32, tail: 0.0f32, colour: 0u32, state: 0u32, stroke: 0u32, shape: [salon.Vec2 { x: 0.0f32, y: 0.0f32 }; 8] }; 192]
         undo: [look; 24]
     }
 }
@@ -167,4 +168,153 @@ test "nonsense is refused and changes nothing" {
     c.front = 999
     assert salon.setup(mut s, c) == salon.BAD_ARGUMENT
     assert same(s.look, first)
+}
+
+priv fn rest(mut s: salon.State) -> u64 {
+    let n: u64 = 0
+    while (n == 0 || s.moving == 1) && n < 900 {
+        assert salon.step(mut s, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32) == salon.OK
+        n += 1
+    }
+    n
+}
+
+/// One stroke with a brush on the hair at the right of the face.
+priv fn dab(mut s: salon.State, tool: u32, amount: f32, value: u32) -> i32 {
+    assert salon.begin(mut s) == salon.OK
+    let done: i32 = salon.apply(mut s, tool, 560.0f32, 500.0f32, 600.0f32, 500.0f32, 34.0f32, amount, value)
+    let _ = salon.end(mut s)
+    done
+}
+
+const BLUE: u32 = 0x4f9fd6u32
+
+test "colour is local, blends at the edges and keeps length and curl" {
+    let s = start()
+    let before = s.look
+    assert dab(mut s, salon.COLOUR, 0.25f32, BLUE) == salon.OK
+    let touched: u32 = 0
+    let part: u32 = 0
+    for i in 0..4800u64 {
+        assert s.look.style[i].curl == before.style[i].curl
+        if s.look.style[i].colour != before.style[i].colour {
+            touched += 1
+            if s.look.style[i].colour != BLUE { part += 1 }
+            assert s.point[i].x > 480.0f32
+        }
+    }
+    assert touched > 5
+    assert touched < 1200
+    assert part == touched
+    for i in 0..300u64 { assert s.look.length[i] == before.length[i] }
+}
+
+test "enough colour arrives at exactly that colour" {
+    let s = start()
+    for i in 0..300u64 { let _ = dab(mut s, salon.COLOUR, 1.0f32, BLUE) }
+    let full: u32 = 0
+    for i in 0..4800u64 { if s.look.style[i].colour == BLUE { full += 1 } }
+    assert full > 5
+    assert dab(mut s, salon.COLOUR, 1.0f32, BLUE) == salon.NOTHING
+}
+
+test "colour survives a cut and a curl" {
+    let s = start()
+    assert dab(mut s, salon.COLOUR, 1.0f32, BLUE) == salon.OK
+    let dyed = s.look
+    assert dab(mut s, salon.CURL, 0.5f32, 0) == salon.OK
+    cut_right(mut s)
+    for i in 0..6400u64 { assert s.look.style[i].colour == dyed.style[i].colour }
+}
+
+test "curl goes up and down and stays between 0 and 1" {
+    let s = start()
+    let before = s.look
+    for i in 0..40u64 { let _ = dab(mut s, salon.CURL, 0.5f32, 0) }
+    let curled: u32 = 0
+    for i in 0..4800u64 {
+        assert s.look.style[i].curl <= 1.0f32
+        assert s.look.style[i].colour == before.style[i].colour
+        if s.look.style[i].curl > before.style[i].curl { curled += 1 }
+    }
+    assert curled > 5
+    assert curled < 1200
+    for i in 0..60u64 { let _ = dab(mut s, salon.CURL, -0.5f32, 0) }
+    let straight: u32 = 0
+    for i in 0..4800u64 {
+        assert s.look.style[i].curl >= 0.0f32
+        if s.look.style[i].curl == 0.0f32 { straight += 1 }
+    }
+    assert straight > 5
+}
+
+test "grow-back is local and restores the first length" {
+    let s = start()
+    assert dab(mut s, salon.GROW, 1.0f32, 0) == salon.NOTHING
+    cut_right(mut s)
+    let short = s.look
+    for i in 0..200u64 {
+        assert salon.begin(mut s) == salon.OK
+        let _ = salon.apply(mut s, salon.GROW, 460.0f32, 380.0f32, 640.0f32, 420.0f32, 120.0f32, 1.0f32, 0)
+        let _ = salon.end(mut s)
+    }
+    for i in 0..300u64 {
+        assert s.look.length[i] >= short.length[i]
+        assert s.look.length[i] == s.first.length[i]
+    }
+}
+
+test "undo covers colour, curl and grow-back" {
+    let s = start()
+    for tool in [salon.COLOUR, salon.CURL, salon.GROW] {
+        if tool == salon.GROW { cut_right(mut s) }
+        let was = s.look
+        if tool != salon.GROW { assert dab(mut s, tool, 0.5f32, BLUE) == salon.OK }
+        if tool == salon.GROW {
+            assert salon.begin(mut s) == salon.OK
+            assert salon.apply(mut s, tool, 520.0f32, 400.0f32, 640.0f32, 420.0f32, 90.0f32, 1.0f32, 0) == salon.OK
+            assert salon.end(mut s) == salon.OK
+        }
+        assert !same(s.look, was)
+        assert salon.undo(mut s) == salon.OK
+        assert same(s.look, was)
+    }
+}
+
+test "cut hair lands, lies on the floor and stays there" {
+    let s = start()
+    cut_right(mut s)
+    assert rest(mut s) < 900
+    let lying: u32 = 0
+    for i in 0..salon.PIECES {
+        assert s.piece[i].state != salon.FALLING
+        if s.piece[i].state == salon.LYING {
+            lying += 1
+            for k in 0..salon.PIECE_ROWS {
+                assert s.piece[i].y + s.piece[i].shape[k].y <= 690.0f32 + 50.5f32
+            }
+        }
+    }
+    assert lying > 5
+    assert s.pieces_alive == lying
+    assert salon.set_floor(mut s, 900.0f32) == salon.OK
+    for i in 0..salon.PIECES {
+        if s.piece[i].state == salon.LYING { assert s.piece[i].y > 800.0f32 }
+    }
+}
+
+test "undo takes the cut hair off the floor again" {
+    let s = start()
+    cut_right(mut s)
+    let _ = rest(mut s)
+    assert salon.undo(mut s) == salon.OK
+    let _ = rest(mut s)
+    assert s.pieces_alive == 0
+}
+
+test "a brush refuses a wrong amount" {
+    let s = start()
+    assert salon.begin(mut s) == salon.OK
+    assert salon.apply(mut s, salon.COLOUR, 0.0f32, 0.0f32, 1.0f32, 1.0f32, 10.0f32, -0.5f32, BLUE) == salon.BAD_ARGUMENT
+    assert salon.apply(mut s, salon.GROW, 0.0f32, 0.0f32, 1.0f32, 1.0f32, 10.0f32, -0.5f32, 0) == salon.BAD_ARGUMENT
 }

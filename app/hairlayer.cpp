@@ -52,7 +52,7 @@ QSGNode *HairLayer::ribbons(QSGNode *old, size_t count) {
     auto *g = place ? static_cast<QSGGeometryNode *>(place->firstChild()) : nullptr;
     if (!g || size_t(g->geometry()->vertexCount()) != count) {
         delete place;
-        const int rows = layer_ == 2 ? 4 : 31, strands = int(count) / (rows * 4);
+        const int rows = layer_ == 2 ? 8 : 31, strands = int(count) / (rows * 4);
         auto *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), int(count), strands * (rows - 1) * 18);
         geometry->setDrawingMode(QSGGeometry::DrawTriangles);
         geometry->setVertexDataPattern(QSGGeometry::DynamicPattern);
@@ -94,7 +94,7 @@ QSGNode *HairLayer::picture(QSGNode *old, size_t count) {
     p.setRenderHint(QPainter::Antialiasing);
     p.translate(-box.topLeft());
     p.setPen(Qt::NoPen);
-    const size_t rows = layer_ == 2 ? 4 : 31, skip = layer_ == 2 ? 3 : 5;
+    const size_t rows = layer_ == 2 ? 8 : 31, skip = layer_ == 2 ? 1 : 5;
     for (size_t s = 0; s < count / (rows * 4); s++)
         for (size_t r = 0; r + skip < rows; r += skip) {
             const salon_Vertex *a = &v[(s * rows + r) * 4], *b = a + skip * 4;

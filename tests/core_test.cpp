@@ -22,7 +22,7 @@ int main() {
     CHECK(c.step(0, 0, 0, 0, 0) == Core::BadState); // before setup
     const salon_Character who{0, -4, 112, 136, 410, 92, 9, 372, 0.25f, 0x4a3028, 130, 170, 7};
     CHECK(c.setup(who) == Core::Ok);
-    CHECK(c.vertices(0) == 130 * 124 && c.vertices(1) == 170 * 124 && c.vertices(2) == 192 * 16);
+    CHECK(c.vertices(0) == 130 * 124 && c.vertices(1) == 170 * 124 && c.vertices(2) == 192 * 32);
     CHECK(c.vertices(1) < 65536); // 16 bit indices in the window
 
     std::vector<salon_Vertex> v[3];
@@ -38,6 +38,13 @@ int main() {
             CHECK(c.apply(Core::Cut, 70, 120, 200, 120, 12, 1, 0) == Core::Ok);
             CHECK(c.end() == Core::Ok);
             CHECK(c.canUndo());
+        }
+        if (i == 300) { // the three brushes, in one stroke
+            CHECK(c.begin() == Core::Ok);
+            CHECK(c.apply(Core::Colour, -150, 60, 0, -120, 34, 0.5f, 0x4f9fd6) == Core::Ok);
+            CHECK(c.apply(Core::Curl, -150, 60, -100, 200, 34, 0.5f, 0) == Core::Ok);
+            CHECK(c.apply(Core::Grow, 70, 130, 200, 130, 34, 1, 0) == Core::Ok);
+            CHECK(c.end() == Core::Ok);
         }
         const double a = ms();
         CHECK(c.step(x, y, 50, 3, 1) == Core::Ok);
@@ -60,6 +67,8 @@ int main() {
     CHECK(c.crashes() == 1 && !c.lastCrash().empty());
     CHECK(c.state().look.length[0] == length);
     CHECK(c.step(0, 0, 0, 0, 0) == Core::Ok);
+    CHECK(c.floor(420) == Core::Ok);
+    CHECK(c.undo() == Core::Ok);
     CHECK(c.undo() == Core::Ok);
     CHECK(c.undo() == Core::Nothing);
 
@@ -68,7 +77,7 @@ int main() {
     std::printf("step p50 %.3f p95 %.3f ms, mesh p50 %.3f p95 %.3f ms, state %zu KB, checksum %016llx\n",
                 sim[300], sim[570], draw[300], draw[570], sizeof(salon_State) / 1024, (unsigned long long)h);
     // The same on x86_64 and aarch64. A change of the hair rules changes it: check both, then put the new one here.
-    const uint64_t want = 0x7826e912bebfa958ull;
+    const uint64_t want = 0x626067be5932c6b4ull;
     if (h != want) { std::printf("FAILED: checksum is not %016llx\n", (unsigned long long)want); failed++; }
     return failed != 0;
 }

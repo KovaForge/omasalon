@@ -1,9 +1,12 @@
 #include "chair.h"
 #include <QQuickWindow>
 #include <algorithm>
+#include <QColor>
 
 static constexpr double Step = 1.0 / 60;
 static constexpr float CutRadius = 9, BrushRadius = 34, PushRadius = 46;
+// How much a brush does in one step of 1/60 second, in its middle. Holding it still goes on working.
+static constexpr float ColourStep = 0.2f, CurlStep = 0.05f, GrowStep = 0.5f;
 
 Chair::Chair(QQuickItem *parent) : QQuickItem(parent) {
     setAcceptTouchEvents(true);
@@ -27,9 +30,12 @@ void Chair::setCharacter(const QVariantMap &c) {
         qWarning("the character file has hair that the core does not take");
         return;
     }
+    if (floor_ > 0)
+        check(core_.floor(float(floor_)));
     character_ = c;
     emit characterChanged();
     emit lookChanged();
+    emit crownChanged();
     wake();
 }
 
@@ -45,7 +51,44 @@ void Chair::undo() {
     release(true);
     check(core_.undo());
     emit lookChanged();
+    emit crownChanged();
     wake();
+}
+
+void Chair::setFloor(qreal y) {
+    if (floor_ == y)
+        return;
+    floor_ = y;
+    emit floorChanged();
+    if (character_.isEmpty())
+        return;
+    check(core_.floor(float(y)));
+    wake();
+}
+
+// Nine colours across the head, each the average of the roots there. The cap under the strands is painted with them,
+// so that a colour reaches the scalp.
+QVariantList Chair::crown() const {
+    static constexpr int Bins = 9;
+    const salon_State &s = core_.state();
+    const float half = character_.value("hair").toMap().value("head").toList().value(2).toFloat();
+    double sum[Bins][4] = {};
+    for (unsigned i = s.back; i < s.strands && half > 0; i++) {
+        const unsigned colour = s.look.style[i * 16].colour;
+        const int bin = std::clamp(int((s.point[i * 16].x / half + 1) * 0.5f * Bins), 0, Bins - 1);
+        sum[bin][0] += colour >> 16 & 0xff;
+        sum[bin][1] += colour >> 8 & 0xff;
+        sum[bin][2] += colour & 0xff;
+        sum[bin][3] += 1;
+    }
+    QVariantList out;
+    QColor last(0, 0, 0, 0);
+    for (auto &b : sum) {
+        if (b[3] > 0) // a little darker than the strands: it is the hair underneath
+            last = QColor(int(b[0] / b[3] * 0.8), int(b[1] / b[3] * 0.8), int(b[2] / b[3] * 0.8));
+        out.append(last);
+    }
+    return out;
 }
 
 void Chair::check(Core::Result r) {
@@ -57,28 +100,39 @@ void Chair::press(QPointF p) {
     if (stroke_ || core_.begin() != Core::Ok)
         return;
     stroke_ = true;
-    at_ = stepped_ = p;
+    at_ = stepped_ = used_ = p;
     emit busyChanged();
-    drag(p);
+    emit atChanged();
+    use(); // a tap does something at once
+    wake();
 }
 
 void Chair::drag(QPointF p) {
     if (!stroke_)
         return;
-    const QPointF was = at_;
     at_ = p;
+    if (tool_ == "cut") // the scissors follow every move; the brushes work once for each step
+        use();
+    emit atChanged();
+    wake();
+}
+
+void Chair::use() {
     Core::Tool t = Core::Cut;
     float radius = BrushRadius, amount = 1;
     if (tool_ == "cut") radius = CutRadius;
-    else if (tool_ == "colour") t = Core::Colour;
-    else if (tool_ == "curl") t = Core::Curl;
-    else if (tool_ == "straighten") { t = Core::Curl; amount = -1; }
-    else if (tool_ == "grow") t = Core::Grow;
-    const auto r = core_.apply(t, was.x(), was.y(), p.x(), p.y(), radius, amount, colour_.rgb() & 0xffffff);
+    else if (tool_ == "colour") { t = Core::Colour; amount = ColourStep; }
+    else if (tool_ == "curl") { t = Core::Curl; amount = CurlStep; }
+    else if (tool_ == "straighten") { t = Core::Curl; amount = -CurlStep; }
+    else if (tool_ == "grow") { t = Core::Grow; amount = GrowStep; }
+    const auto r = core_.apply(t, used_.x(), used_.y(), at_.x(), at_.y(), radius, amount, colour_.rgb() & 0xffffff);
+    used_ = at_;
     check(r);
-    if (r == Core::Ok)
-        emit applied(tool_);
-    emit atChanged();
+    if (r != Core::Ok)
+        return;
+    emit applied(tool_);
+    if (t == Core::Colour)
+        emit crownChanged();
     wake();
 }
 
@@ -86,10 +140,13 @@ void Chair::release(bool cancelled) {
     finger_ = -1;
     if (!stroke_)
         return;
+    if (!cancelled && at_ != used_)
+        use();
     stroke_ = false;
     check(cancelled ? core_.cancel() : core_.end());
     emit busyChanged();
     emit lookChanged();
+    emit crownChanged();
     wake();
 }
 
@@ -136,6 +193,7 @@ void Chair::wake() {
         clock_.start();
     for (QQuickItem *l : std::as_const(layers_))
         l->update();
+    window()->update(); // also with no hair layer to ask for it
 }
 
 // Runs before each picture, in the window's thread. Hidden windows get no pictures, so nothing runs for them.
@@ -153,6 +211,8 @@ void Chair::tick() {
         const QPointF d = stroke_ ? at_ - stepped_ : QPointF();
         check(core_.step(at_.x(), at_.y(), stroke_ ? PushRadius : 0, d.x(), d.y()));
         stepped_ = at_;
+        if (stroke_ && tool_ != "cut")
+            use();
         stats.steps++;
         stats.step.push_back(t.nsecsElapsed() / 1e6f);
     }
