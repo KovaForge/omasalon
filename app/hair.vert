@@ -13,7 +13,8 @@ void MAIN()
     side /= max(length(side), 0.001);
     place = vec2(sign(UV0.x), UV0.y);
     tint = COLOR;
-    // The tip runs to a point: narrower ribbons, so nothing has to be cut out or blended.
-    world += side * UV0.x * (1.0 - 0.92 * smoothstep(0.82, 1.0, UV0.y));
+    // Tip and root run to a point: narrower ribbons, so nothing has to be cut out or blended, and the square ends
+    // of the roots make no stair along the face.
+    world += side * UV0.x * (1.0 - 0.92 * smoothstep(0.82, 1.0, UV0.y)) * mix(0.2, 1.0, smoothstep(0.0, 0.14, UV0.y));
     POSITION = VIEWPROJECTION_MATRIX * vec4(world, 1.0);
 }

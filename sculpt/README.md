@@ -59,7 +59,7 @@ Little-endian, no padding.
 
 `head` (targets `smile`, `surprise`, `delight`, `blink`), `eye-left` and `eye-right` (each with `pivot`), `brows` and
 `mouth` (targets `smile`, `surprise`, `delight`), `body`, and one part for each accessory under the name in the visitor's
-file. Left and right are those of the picture.
+file. Left and right are those of the picture. `body` is the clothes, which have grain; `hands` is the bare skin below the neck.
 
 ### The salon: `data/models/salon/`
 

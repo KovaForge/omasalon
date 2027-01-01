@@ -28,5 +28,7 @@ grain(load("floor.webp").convert("L").transpose(Image.ROTATE_90), 0.045, "grain-
 r, g, _ = load("plaster-bump.webp").split()
 relief = Image.blend(r.point(lambda v: 255 - v), g, 0.5).filter(ImageFilter.GaussianBlur(1.2))
 grain(relief, 0.006, "grain-plaster.jpg", (512, 512))
+# Linen for the clothes, very light.
+grain(load("linen.webp").convert("L"), 0.03, "grain-linen.jpg", (512, 512))
 # Oak with its grain from side to side.
 grain(load("oak.webp").convert("L").transpose(Image.ROTATE_90), 0.05, "grain-oak.jpg", (512, 512))

@@ -38,6 +38,10 @@ pub fn cast(x: f32, y: f32, cx: f32, cy: f32, hx: f32, hy: f32, blur: f32) -> f3
     (1.0f32 - smooth(-blur, blur, std.f32.abs(x - cx) - hx)) * (1.0f32 - smooth(-blur, blur, std.f32.abs(y - cy) - hy))
 }
 
+/// What a grain picture takes from a colour: its level of 0.9 in linear light (tools/make_grain.py). A colour that
+/// lies under one is divided by it, so that the screen shows it as before.
+pub fn under_grain(c: V3) -> V3 { scale(c, 1.0f32 / linear(0.9f32)) }
+
 pub fn shade(c: V3, much: f32) -> V3 { mix(c, paper(0x6a4326u32), much) }
 pub fn lift(c: V3, much: f32) -> V3 { mix(c, paper(0xfffaf0u32), much) }
 

@@ -10,8 +10,6 @@ class Shape : public QQuick3DGeometry {
     QML_ELEMENT
     Q_PROPERTY(QUrl source READ source WRITE setSource NOTIFY changed)
     Q_PROPERTY(QStringList targets READ targets NOTIFY changed) // the names of its other forms, in their order
-    // Only the triangles in the colour of the first point: of room-shelf, the board without what stands on it.
-    Q_PROPERTY(bool plank READ plank WRITE setPlank NOTIFY changed)
     // Where a picture lies on the part: its width and height in the units of the model, and how far it is shifted
     // sideways, as a share of the width. It lies in x and y, or with `lying` in x and z. No width: no picture.
     Q_PROPERTY(QVector3D tile READ tile WRITE setTile NOTIFY changed)
@@ -21,18 +19,18 @@ public:
     QUrl source() const { return source_; }
     void setSource(const QUrl &source);
     QStringList targets() const { return targets_; }
-    bool plank() const { return plank_; }
-    void setPlank(bool plank);
     QVector3D tile() const { return tile_; }
     void setTile(const QVector3D &tile);
     bool lying() const { return lying_; }
     void setLying(bool lying);
+protected:
+    void componentComplete() override; // the file is read once, when every property is set
 signals:
     void changed();
 private:
     void load();
     QUrl source_;
-    bool plank_ = false, lying_ = false;
+    bool lying_ = false;
     QVector3D tile_;
     QStringList targets_;
 };

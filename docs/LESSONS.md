@@ -16,3 +16,8 @@ What the other games can use from this one. Each lesson says what to do, how we 
 
 - **How we know:** Adding up each strand's colours once and skipping hair the scissors cannot reach took the hair from 0.62 to 0.67 ms down to 0.31 to 0.35 for four of the six visitors on a PC, with the same picture byte for byte (pull request 8).
 - **Reuse:** Compare the vertices before and after, as in `tests/`.
+
+## Give a surface its grain without changing its colour
+
+- **How we know:** A photo texture on the painted room turned it beige and grey. A grey picture around one level, with the colour under it brightened by that level, adds grain and leaves every sampled colour as it was.
+- **Reuse:** `tools/make_grain.py` and `under_grain` in `sculpt/src/paint.blood`.

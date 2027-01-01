@@ -58,8 +58,11 @@ fn make(dir: str, w: Who) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.Io
     put(dir, "mouth", mouth(w, k, calm()), lips)?
     lines.push(entry("mouth", "mouth.mesh", "turn", 0.45f32, 0.0f32, 1.0f32, zero))
 
-    put(dir, "body", body(w), [])?
+    let (clothes, bare) = body(w)
+    put(dir, "body", clothes, [])?
     lines.push(entry("body", "body.mesh", "turn", 0.9f32, 0.0f32, 1.0f32, zero))
+    put(dir, "hands", bare, [])?
+    lines.push(entry("hands", "hands.mesh", "turn", 0.9f32, 0.0f32, 1.0f32, zero))
 
     let things = worn(w, k)
     for i in 0..things.len() {

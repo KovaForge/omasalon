@@ -152,11 +152,14 @@ priv fn room(mut out: Vec<Piece>) {
     block(mut pane, v(-370.0f32, 70.0f32, -448.0f32), v(110.0f32, 160.0f32, 3.0f32), hex(0xcfe6f2))
     pane.blob(v(-400.0f32, -40.0f32, -445.0f32), v(80.0f32, 42.0f32, 2.0f32), 2.0f32, 10, 28, hex(0x9dbb85))
     pane.blob(v(-320.0f32, -55.0f32, -443.0f32), v(60.0f32, 34.0f32, 2.0f32), 2.0f32, 10, 28, hex(0x87a874))
-    let wood = hex(0xa87650)
-    for x in [-484.0f32, -370.0f32, -256.0f32] { block(mut pane, v(x, 70.0f32, -436.0f32), v(7.0f32, 170.0f32, 8.0f32), wood) }
-    for y in [-96.0f32, 70.0f32, 236.0f32] { block(mut pane, v(-370.0f32, y, -436.0f32), v(121.0f32, 7.0f32, 8.0f32), wood) }
-    block(mut pane, v(-370.0f32, -108.0f32, -425.0f32), v(138.0f32, 8.0f32, 24.0f32), wood)
-    out.push(piece("room-window", "room", move pane, 0.8f32, 0.0f32, 1.0f32))
+    // The frame is a part of its own: it has wood grain, and the view behind it has none.
+    let sashes = Mesh.new()
+    let wood = under_grain(hex(0xa87650))
+    for x in [-484.0f32, -370.0f32, -256.0f32] { block(mut sashes, v(x, 70.0f32, -436.0f32), v(7.0f32, 170.0f32, 8.0f32), wood) }
+    for y in [-96.0f32, 70.0f32, 236.0f32] { block(mut sashes, v(-370.0f32, y, -436.0f32), v(121.0f32, 7.0f32, 8.0f32), wood) }
+    block(mut sashes, v(-370.0f32, -108.0f32, -425.0f32), v(138.0f32, 8.0f32, 24.0f32), wood)
+    out.push(piece("room-view", "room", move pane, 0.8f32, 0.0f32, 1.0f32))
+    out.push(piece("room-window", "room", move sashes, 0.8f32, 0.0f32, 1.0f32))
 
     let curtain = Mesh.new()
     for i in 0..4u64 {
@@ -182,13 +185,15 @@ priv fn room(mut out: Vec<Piece>) {
     // A shelf with towels and bottles, and a hanging lamp.
     let shelf = Mesh.new()
     block(mut shelf, v(430.0f32, 190.0f32, -415.0f32), v(140.0f32, 8.0f32, 36.0f32), wood)
+    let things = Mesh.new()
     for (x, tone) in [(325.0f32, 0x2f8f86u32), (385.0f32, 0xe5705fu32)] {
-        for i in 0..3u64 { shelf.blob(v(x, 209.0f32 + i.to_f32() * 19.0f32, -412.0f32), v(27.0f32, 10.0f32, 28.0f32), 5.0f32, 10, 20, hex(tone)) }
+        for i in 0..3u64 { things.blob(v(x, 209.0f32 + i.to_f32() * 19.0f32, -412.0f32), v(27.0f32, 10.0f32, 28.0f32), 5.0f32, 10, 20, hex(tone)) }
     }
     for (x, tone, tall) in [(460.0f32, 0x7d4f8cu32, 62.0f32), (500.0f32, 0x4f9fd6u32, 46.0f32), (540.0f32, 0xdc9a30u32, 54.0f32)] {
-        shelf.lathe(v(x, 198.0f32, -412.0f32), [v(0.0f32, 0.0f32, 0.0f32), v(15.0f32, 0.0f32, 0.0f32), v(15.0f32, tall * 0.7f32, 0.0f32), v(6.0f32, tall * 0.85f32, 0.0f32), v(6.0f32, tall, 0.0f32), v(0.0f32, tall, 0.0f32)], 20, hex(tone))
+        things.lathe(v(x, 198.0f32, -412.0f32), [v(0.0f32, 0.0f32, 0.0f32), v(15.0f32, 0.0f32, 0.0f32), v(15.0f32, tall * 0.7f32, 0.0f32), v(6.0f32, tall * 0.85f32, 0.0f32), v(6.0f32, tall, 0.0f32), v(0.0f32, tall, 0.0f32)], 20, hex(tone))
     }
     out.push(piece("room-shelf", "room", move shelf, 0.6f32, 0.0f32, 1.0f32))
+    out.push(piece("room-things", "room", move things, 0.6f32, 0.0f32, 1.0f32))
 
     let lamp = Mesh.new()
     rod(mut lamp, v(205.0f32, 700.0f32, -330.0f32), v(205.0f32, 285.0f32, -330.0f32), 2.5f32, hex(0x3f3a33))

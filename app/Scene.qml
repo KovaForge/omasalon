@@ -139,12 +139,14 @@ Item {
         id: model
         property var about
         property var forms: ({})
-        property bool plank: false
-        // Grain on the room's big surfaces. The floor picture holds eight boards, one to each plank of the floor.
+        // Grain on the big surfaces and the clothes. The floor picture holds eight boards, one to each plank of the floor.
         readonly property var grain: ({
             "room-floor": {"map": "grain-floor.jpg", "tile": Qt.vector3d(592, 592, 1010 / 592 + 33 / 512), "lying": true},
             "room-wall": {"map": "grain-plaster.jpg", "tile": Qt.vector3d(420, 420, 0), "lying": false},
-            "room-skirting": {"map": "grain-oak.jpg", "tile": Qt.vector3d(300, 300, 0), "lying": false}
+            "room-skirting": {"map": "grain-oak.jpg", "tile": Qt.vector3d(300, 300, 0), "lying": false},
+            "room-window": {"map": "grain-oak.jpg", "tile": Qt.vector3d(300, 300, 0), "lying": false},
+            "room-shelf": {"map": "grain-oak.jpg", "tile": Qt.vector3d(300, 300, 0), "lying": false},
+            "body": {"map": "grain-linen.jpg", "tile": Qt.vector3d(150, 150, 0), "lying": false}
         })[about.name]
         Texture {
             id: picture
@@ -155,7 +157,6 @@ Item {
         geometry: Shape {
             id: shape
             source: model.about.file
-            plank: model.plank
             tile: model.grain?.tile ?? Qt.vector3d(0, 0, 0)
             lying: model.grain?.lying ?? false
         }
@@ -179,8 +180,13 @@ Item {
         environment: Air {}
         camera: Lens {}
         Daylight {}
+        // The shapes of the soft shadows on the wall.
+        Blur { id: shelfShadow; wide: 280; high: 18; blur: 15; strength: 0.32 }
+        Blur { id: jarShadow; wide: 54; high: 66 }
+        Blur { id: towelShadow; wide: 118; high: 56 }
+        Blur { id: bottleShadow; wide: 28; high: 52 }
         Repeater3D {
-            model: view.salon.filter(p => p.group === "room" && p.name !== "room-shelf")
+            model: view.salon.filter(p => p.group === "room" && p.name !== "room-shelf" && p.name !== "room-things")
             Part { required property var modelData; about: modelData }
         }
         // The shelf with the towels and bottles hangs where no jar is in front of it.
@@ -189,6 +195,7 @@ Item {
             Shelf {
                 required property var modelData
                 shelf: modelData
+                stocked: true
                 at: view.tall ? Qt.point(688, 655) : Qt.point(828, 428)
                 size: view.tall ? 0.62 : 0.86
             }
@@ -228,7 +235,6 @@ Item {
                     Shelf {
                         required property var modelData
                         shelf: boards.modelData
-                        plank: true
                         at: Qt.point((modelData.left + modelData.right) / 2, modelData.top + modelData.size + 2)
                         size: (modelData.right - modelData.left + 22) / 280 / view.chair.zoom // 280: the board's width
                         thick: 0.6
@@ -246,6 +252,10 @@ Item {
                                             * view.depth(view.wall)
                 position: view.onPlane(modelData.x + modelData.size / 2, modelData.y + modelData.size + (chosen ? -6 : 2), view.wall)
                 scale: Qt.vector3d(far, far, far)
+                Soft { // its shadow on the wall, down and to the right
+                    picture: jarShadow
+                    position: Qt.vector3d(9, 26, -34 / jar.far)
+                }
                 Repeater3D {
                     model: view.salon.filter(p => p.group === "jar")
                     Part {
@@ -275,21 +285,77 @@ Item {
 
     // The sculpted shelf, with the middle of its top face under a point of the window.
     component Shelf: Node {
+        id: board
         property var shelf
         property point at
         property real size: 1
         property real thick: size
-        property bool plank: false
+        property bool stocked: false // with the towels and bottles on it
         readonly property real far: view.depth(view.wall)
+        readonly property real back: -34 / (size * far) // just in front of the wall
         position: view.onPlane(at.x, at.y, view.wall)
         scale: Qt.vector3d(size * far, thick * far, size * far)
+        // Soft shadows on the wall, down and to the right, away from the window.
+        Soft { picture: shelfShadow; position: Qt.vector3d(9, -24, board.back) }
+        Soft { visible: board.stocked; picture: towelShadow; position: Qt.vector3d(-65, 18, board.back) }
+        Repeater3D {
+            model: board.stocked ? [[30, 62], [70, 46], [110, 54]] : [] // the bottles: where and how tall
+            Soft {
+                required property var modelData
+                picture: bottleShadow
+                tall: modelData[1] / bottleShadow.high
+                position: Qt.vector3d(modelData[0] + 9, modelData[1] / 2 - 10, board.back)
+            }
+        }
         Part { // in its file the board's top is at this point
             position: Qt.vector3d(-430, -198, 415)
-            about: parent.shelf
-            plank: parent.plank
+            about: board.shelf
+        }
+        Repeater3D {
+            model: board.stocked ? view.salon.filter(p => p.name === "room-things") : []
+            Part {
+                required property var modelData
+                position: Qt.vector3d(-430, -198, 415)
+                about: modelData
+            }
         }
     }
 
+    // A blurred box, drawn once: the shape of a soft shadow.
+    component Blur: Texture {
+        id: blurred
+        property real wide
+        property real high
+        property real blur: 12
+        property real strength: 0.22
+        sourceItem: Canvas {
+            width: blurred.wide + 2 * blurred.blur
+            height: blurred.high + 2 * blurred.blur
+            onPaint: {
+                const c = getContext("2d"), steps = 8
+                c.clearRect(0, 0, width, height)
+                for (let i = 0; i < steps; i++) { // each step one share darker than the one around it
+                    const in_ = 2 * blurred.blur * i / steps
+                    c.fillStyle = Qt.rgba(0.19, 0.11, 0.06, 1 / (steps - i))
+                    c.beginPath()
+                    c.roundedRect(in_, in_, width - 2 * in_, height - 2 * in_, blurred.blur, blurred.blur)
+                    c.fill()
+                }
+            }
+        }
+    }
+    component Soft: Model {
+        property Blur picture
+        property real tall: 1
+        source: "#Rectangle"
+        scale: Qt.vector3d((picture.wide + 2 * picture.blur) / 100, (picture.high * tall + 2 * picture.blur) / 100, 1)
+        opacity: picture.strength
+        materials: PrincipledMaterial {
+            lighting: PrincipledMaterial.NoLighting
+            alphaMode: PrincipledMaterial.Blend
+            baseColorMap: picture
+        }
+    }
     // How much bigger a thing at the depth z has to be to look as big as on the plane through the head.
     function depth(z: real): real { return (chair.eye.z - z) / chair.eye.z }
 
