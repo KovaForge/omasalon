@@ -25,7 +25,7 @@ The head is 460 drawing units wide and about 530 high, with its middle at 0, 0. 
 |---|---|
 | Nell | two round puffs, a fringe and two combed caps |
 | Juno | a dome, a fringe and two sides |
-| Kofi | one lock for each round tuft |
+| Kofi | curly tufts that grow from the head |
 | Ada | a dome at the back, one long braid and two combed caps |
 | Sami | a short dome, two sides and six spikes. The beard is a drawing and is not cut |
 | Ruth | a dome, a round bun and two combed caps |

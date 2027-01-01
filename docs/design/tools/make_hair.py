@@ -36,6 +36,27 @@ def coil(front, strands, middle, radius, root):
     return lock(front, strands, round(width), rows, True)
 
 
+def curly(strands, middle, radius, head, front=0):
+    """A tuft of curly hair. Like a coil, but its strands grow from the head, so that a cut anywhere on the way out
+    takes what is beyond it and leaves the rest on the head. What is left shrinks (`round` 2)."""
+    cx, cy, rx, ry = head
+    u, v = (middle[0] - cx) / rx, (middle[1] - cy) / ry
+    at = 1.0 / math.hypot(u, v)  # on the edge of the head, straight below the tuft
+    root = (cx + u * rx * at, cy + v * ry * at)
+    if front:  # a tuft on the forehead grows from above it
+        u, v = (middle[0] * 0.75 - cx) / rx, (middle[1] - 70 - cy) / ry
+        at = min(1.0, 1.0 / math.hypot(u, v))
+        root = (cx + u * rx * at, cy + v * ry * at)
+    tuft = coil(front, strands, middle, radius, root)
+    far = math.hypot(middle[0] - root[0], middle[1] - root[1]) or 1.0
+    side = (-(middle[1] - root[1]) / far, (middle[0] - root[0]) / far)
+    for k, turn in enumerate((-1, 0, 1)):
+        tuft['p'][k] = [round(root[0] + side[0] * turn * radius * 0.25), round(root[1] + side[1] * turn * radius * 0.25)]
+        tuft['p'][3 + k] = [round(middle[0] + side[0] * turn * radius * 0.2), round(middle[1] + side[1] * turn * radius * 0.2)]
+    tuft['round'] = 2
+    return tuft
+
+
 def crop(head, width, out, strands, angles):
     """Very short hair just outside the head, behind it. A cut hardly changes it, so the stubs that the scissors
     leave above the head stay joined to it, and no wall shows between them. It takes colour like all hair."""
@@ -76,18 +97,19 @@ def blob(front, root, middle, radius, width, strands, spread=90):
 
 def kofi():
     # Bumps on the same ring as in the drawing, and on the same places along the forehead.
-    back = [(280 * math.cos(math.radians(a)), -80 + 275 * math.sin(math.radians(a))) for a in range(140, 401, 26)]
+    head = (0, 5, 250, 252)
+    def ring(a, part=1.0):
+        return (280 * part * math.cos(math.radians(a)), -80 + 275 * part * math.sin(math.radians(a)))
     front = [(-200, -150), (-125, -200), (-42, -222), (42, -222), (125, -200), (200, -150)]
-    # The middle of the cloud, behind the head and inside the ring of tufts.
-    locks = [lock(0, 20, 100, [[(-40, -312), (0, -322), (40, -312)], [(-230, -215), (0, -180), (230, -215)],
-                               [(-240, 60), (0, 20), (240, 60)]], True)]
-    locks += crop((0, 5, 250, 252), 64, 8, 14, (160, 380))
-    tufts = [coil(0, 9, at, 90, (at[0] * 0.5, -80 + (at[1] + 80) * 0.5)) for at in back]
-    tufts += [coil(1, 7, at, 70, (at[0] * 0.8, at[1] - 70)) for at in front]
+    # Smaller tufts inside the ring of the outline fill the cloud, behind the head.
+    tufts = [curly(3, (s * 228, 108), 42, head) for s in (-1, 1)]  # under all others, where the wall would show
+    tufts += [curly(8, ring(a, 0.72), 92, head) for a in range(140, 401, 26)]
+    tufts += [curly(9, ring(a), 90, head) for a in range(140, 401, 26)]
+    tufts += [curly(7, at, 70, head, 1) for at in front]
+    tufts.append(curly(5, (0, -236), 48, head, 1))  # between the two middle ones, where the head would show
     for n, tuft in enumerate(tufts):
         tuft['width'] += n % 2  # unlike neighbours: each tuft takes its own colour
-    locks += tufts
-    return {'head': [0, 5, 250, 252], 'width': 18, 'locks': locks}
+    return {'head': list(head), 'width': 18, 'locks': tufts}
 
 
 def juno():
