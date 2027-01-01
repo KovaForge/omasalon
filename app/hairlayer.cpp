@@ -41,8 +41,6 @@ QSGNode *HairLayer::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
     const bool software = window()->rendererInterface()->graphicsApi() == QSGRendererInterface::Software;
     QSGNode *n = software ? picture(old, count) : ribbons(old, count);
     chair_->stats.mesh.push_back(t.nsecsElapsed() / 1e6f);
-    if (layer_ == 1)
-        chair_->stats.pictures++;
     return n;
 }
 

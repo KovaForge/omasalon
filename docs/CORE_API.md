@@ -63,7 +63,7 @@ Up to 400 strands of 16 points. The strands behind the head come first. For each
 
 ## To add a tool
 
-1. Write its rule in `core/salon.blood`, next to `cut`, and call it in `apply` instead of `NOT_BUILT`. Return `NOTHING` if no hair changed.
+1. Write its rule in `core/salon.blood`, next to `cut`, and call it in `apply`. Return `NOTHING` if no hair changed.
 2. Write its tests in `core/rules.blood`: it is local, the other values survive, undo brings them back.
 3. If the hair of an untouched head changes too, the checksum in `tests/core_test.cpp` changes. Check that x86_64 and aarch64 still agree, then write the new one down.
 

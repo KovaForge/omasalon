@@ -36,7 +36,10 @@ Core::Result Core::apply(Tool t, float x0, float y0, float x1, float y1, float r
 Core::Result Core::end() { return keep(run([&] { return salon_end(now_.get()); })); }
 Core::Result Core::cancel() { return run([&] { return salon_cancel(now_.get()); }); }
 Core::Result Core::undo() { return keep(run([&] { return salon_undo(now_.get()); })); }
-Core::Result Core::floor(float y) { return keep(run([&] { return salon_floor(now_.get(), y); })); }
+Core::Result Core::floor(float y) { // in the middle of a stroke the state is not yet one to go back to
+    const Result r = run([&] { return salon_floor(now_.get(), y); });
+    return now_->stroke ? r : keep(r);
+}
 Core::Result Core::crashForTest() { return run([&] { return salon_crash_for_test(now_.get()); }); }
 
 size_t Core::vertices(int layer) const {

@@ -198,6 +198,7 @@ void Chair::wake() {
 
 // Runs before each picture, in the window's thread. Hidden windows get no pictures, so nothing runs for them.
 void Chair::tick() {
+    stats.pictures++; // every picture, a blink too
     if (!clock_.isValid())
         return;
     const double passed = clock_.nsecsElapsed() / 1e9;
