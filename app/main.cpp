@@ -8,6 +8,7 @@
 #include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QTimer>
 #include <algorithm>
 #include <cmath>
@@ -17,6 +18,7 @@
 #include "parts.h"
 #include "sounds.h"
 #include "steadyclock.h"
+#include "turns.h"
 
 static int warnings = 0;
 static QtMessageHandler before = nullptr;
@@ -94,7 +96,7 @@ int main(int argc, char **argv) {
     args.addOptions({{"data", "Folder with looks and characters.", "folder", DATA_DIR},
                      {"window", "Open in a window instead of full screen."},
                      {"shape", "Window shape for --window and --demo: landscape or portrait.", "shape", "landscape"},
-                     {"visitor", "Who sits in the chair: nell, juno, kofi, ada, sami or ruth.", "name", "kofi"},
+                     {"visitor", "Who sits in the chair: nell, juno, kofi, ada, sami or ruth. Without it, the next one in turn.", "name"},
                      {"stats", "Print figures every five seconds."},
                      {"demo", "Play by itself for some seconds, print figures, and quit.", "seconds"},
                      {"rest", "With --demo: then rest for some seconds and print figures again.", "seconds", "0"},
@@ -117,7 +119,11 @@ int main(int argc, char **argv) {
     before = qInstallMessageHandler(count);
 
     const QDir data(args.value("data"));
-    const QString look = data.absoluteFilePath("looks/workshop"), who = args.value("visitor"),
+    // Only a normal start moves the turn on: not one that names a visitor, and not self-play, which is always Kofi.
+    const QString who = args.isSet("visitor") ? args.value("visitor")
+                        : demo                ? visitorOrder().first()
+                                              : takeSeat(QStandardPaths::writableLocation(QStandardPaths::StateLocation) + "/last-visitor");
+    const QString look = data.absoluteFilePath("looks/workshop"),
                   visitor = data.absoluteFilePath("visitors/" + who);
     QVariantMap person = read(visitor + ".json");
     person["hair"] = read(visitor + "/hair.json");

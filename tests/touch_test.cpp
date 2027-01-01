@@ -3,8 +3,10 @@
 #include <QFile>
 #include <QQuickWindow>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include "chair.h"
+#include "turns.h"
 
 class TouchTest : public QObject {
     Q_OBJECT
@@ -139,6 +141,27 @@ private slots:
         QTest::touchEvent(&w, screen).release(1, QPoint(470, 120));
         chair->undo();
         QCOMPARE(blueness(), before);
+    }
+    void sevenStartsShowEverybodyAndThenTheFirst() {
+        QTemporaryDir dir;
+        const QString place = dir.filePath("state/last-visitor"); // neither the folder nor the file is there yet
+        QStringList seen;
+        for (int i = 0; i < 7; i++) seen << takeSeat(place);
+        QCOMPARE(seen.mid(0, 6), visitorOrder());
+        QCOMPARE(seen.at(6), seen.at(0));
+        for (const QString &name : visitorOrder())
+            QVERIFY(QFile::exists(QStringLiteral(VISITOR "/../") + name + ".json"));
+
+        QFile f(place);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("\xff\x00nobody", 8);
+        f.close();
+        QCOMPARE(takeSeat(place), visitorOrder().at(0)); // damaged
+        QCOMPARE(takeSeat(place), visitorOrder().at(1)); // and mended
+        QVERIFY(f.setPermissions(QFile::ReadOwner));
+        if (!f.open(QIODevice::ReadWrite)) // an administrator may write anyway
+            QCOMPARE(takeSeat(place), visitorOrder().at(0));
+        QCOMPARE(takeSeat("/dev/null/last-visitor"), visitorOrder().at(0)); // nowhere to keep it
     }
 };
 QTEST_MAIN(TouchTest)
