@@ -24,6 +24,12 @@ public:
     Result end();
     Result cancel();
     Result undo();
+    // The look of an earlier visit, right after setup(), and back to the first one.
+    Result restore(const salon_Look &look);
+    Result fresh();
+    // The look after the last finished stroke: the only one that may be saved. See docs/CORE_API.md, rule 3.
+    const salon_Look &kept() const { return good_->look; }
+    bool altered() const; // no longer the hair the character first arrived with
     Result floor(float y);
     Result crashForTest();
     // How near the hair is to a wish. Reads only.

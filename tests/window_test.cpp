@@ -11,6 +11,7 @@
 #include <QTest>
 #include "chair.h"
 #include "door.h"
+#include "looks.h"
 #include "pace.h"
 #include "scanner.h"
 #include "shape.h"
@@ -367,6 +368,91 @@ private slots:
         chair->undo();
         QCOMPARE(total(), first);
     }
+    // Lengths and colours of the seated visitor's hair.
+    QByteArray look() const {
+        const salon_State &s = chair->core().state();
+        QByteArray out(reinterpret_cast<const char *>(s.look.length), s.strands * sizeof s.look.length[0]);
+        return out.append(reinterpret_cast<const char *>(s.look.style), s.strands * 16 * sizeof s.look.style[0]);
+    }
+    // The game is closed and opened again, and Juno is in the chair.
+    void again(Looks &looks) {
+        cleanup();
+        init();
+        chair->keep(&looks);
+    }
+    void theyComeBackAsTheyLeft() {
+        QTemporaryDir kept;
+        Looks looks(kept.path());
+        const QString file = kept.filePath("juno");
+        chair->keep(&looks);
+        const QByteArray first = look();
+        QVERIFY(!chair->altered());
+        picture("returning-first");
+        work("cut");
+        work("colour", "#2f8f86");
+        const QByteArray made = look();
+        QVERIFY(made != first);
+        // A finger that is still down is not kept: only the last finished stroke.
+        chair->setProperty("tool", "cut");
+        chair->press(QPointF(-150, 40));
+        chair->drag(QPointF(150, 40));
+        QVERIFY(look() != made);
+        looks.wait();
+        QVERIFY(QFile::exists(file));
+        again(looks);
+        QCOMPARE(look(), made);
+        QVERIFY(chair->altered() && !chair->canUndo());
+        picture("returning-after-reopen");
+        w->resize(810, 1080);
+        picture("returning-upright");
+        w->resize(1080, 810);
+        QTRY_COMPARE(w->width(), 1080);
+        QTest::qWait(200);
+
+        // Round the whole salon and back.
+        w->setProperty("pace", 0.02);
+        for (int i = 0; i < 6; i++) {
+            QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+            tap("done");
+            QTRY_COMPARE(phase(), "goodbye");
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        QCOMPARE(name(), "juno");
+        QCOMPARE(look(), made);
+
+        // A fresh start by its tile: the first hairstyle, and no file. Undo takes it back.
+        tap("fresh");
+        QTRY_COMPARE(look(), first);
+        QVERIFY(!chair->altered());
+        looks.wait();
+        QVERIFY(!QFile::exists(file));
+        chair->undo();
+        QCOMPARE(look(), made);
+        looks.wait();
+        QVERIFY(QFile::exists(file));
+
+        // A damaged file is the first hairstyle, and the game goes on.
+        const QByteArray good = get(file);
+        for (const QByteArray &bad : {QByteArray("nonsense"), good.left(good.size() / 2), good.left(good.indexOf('\n', 13) + 1) + "\x7f\xff\xff\xffx"}) {
+            put(file, bad);
+            again(looks);
+            QCOMPARE(look(), first);
+            QCOMPARE(chair->core().crashes(), 0);
+        }
+    }
+    // Who comes back brushed is not asked to be brushed.
+    void aWishThatIsAlreadyTrueIsNotMade() {
+        QTemporaryDir kept;
+        Looks looks(kept.path());
+        chair->keep(&looks);
+        QVERIFY(wisher()->offers().contains("brush"));
+        QVERIFY(wisher()->ask("brush"));
+        QVERIFY(tapsBrushUntilDone());
+        again(looks);
+        QVERIFY(!wisher()->offers().contains("brush"));
+        QVERIFY(!wisher()->offers().isEmpty());
+    }
+
     void doneSeatsTheNextVisitorWithNothingLeftOver() {
         w->setProperty("pace", 1); // slow enough to see every part, also on a slow machine
         stroke("cut", QPoint(470, 320), QPoint(600, 320));

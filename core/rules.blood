@@ -357,3 +357,35 @@ test "the host's crash test crashes" {
     let s = start()
     assert s.strands == 340
 }
+
+test "a kept look comes back on the same character, and one that no tool can make is refused whole" {
+    let s = start()
+    cut_right(mut s)
+    assert stroke(mut s, salon.COLOUR, reach(-150.0f32, 20.0f32, 0.0f32, 60.0f32, 40.0f32), 1.0f32, 0x2f8f86) == salon.OK
+    let kept = s.look
+    let next = start()
+    assert salon.restore(mut next, kept) == salon.OK
+    assert same(next.look, kept)
+    assert !same(next.look, next.first)
+    assert salon.undo(mut next) == salon.NOTHING
+    let wrong = kept
+    wrong.length[0] = 99.0f32
+    let other = start()
+    assert salon.restore(mut other, wrong) == salon.BAD_ARGUMENT
+    assert same(other.look, other.first)
+    wrong = kept
+    wrong.style[5].curl = 2.0f32
+    assert salon.restore(mut other, wrong) == salon.BAD_ARGUMENT
+    assert same(other.look, other.first)
+}
+
+test "a fresh start brings back the first hairstyle, and undo takes it back" {
+    let s = start()
+    assert salon.fresh(mut s) == salon.NOTHING
+    cut_right(mut s)
+    let made = s.look
+    assert salon.fresh(mut s) == salon.OK
+    assert same(s.look, s.first)
+    assert salon.undo(mut s) == salon.OK
+    assert same(s.look, made)
+}

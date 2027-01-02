@@ -49,6 +49,12 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 ## Kind, but honest (2 January 2027)
 The owner saw a visitor with hair nearly gone on one side be thanked and praised. From version 0.2.2 the core measures evenness from the lengths it already has (no camera, and no picture is sent anywhere), and a wish is not "just right" while the hair is uneven. The Done button is a hand mirror instead of a tick, which read as "correct".
 
+## Returning looks (0.3.0), 2 January 2027
+- Each visitor comes back as they left, also after the game was closed. One small file for each, in the app's state folder; only the look after the last finished stroke is written, on a thread of its own.
+- A file holds lengths, colour, curl and tidiness. It is tied to the hair's strands and first colour: after a change of those, the visitor arrives as on the first day. Cut hair on the floor is not kept.
+- The new tile (a head with sparkles) is a fresh start for the visitor in the chair. Undo takes it back, so there is no question first. Self-play keeps nothing.
+- A wish that is already true of the hair is not made.
+
 ## Clean room log
 
 | Date | Source | Read by | Role |
@@ -56,3 +62,4 @@ The owner saw a visitor with hair nearly gone on one side be thanked and praised
 | 1 Jan 2027 | A functional summary of an existing children's salon game, made from public store pages only | Project lead | Wrote docs/SPEC.md from it. Did not open the game, its store pages, screenshots or website. Does not write code or make art here |
 | 1 Jan 2027 | Six screenshots of that game on a phone, supplied by the owner | Project lead | Wrote functional notes and our own improvements into docs/SPEC.md. The pictures are not in this repository and were not passed to anyone who designs or builds |
 | 1 Jan 2027 | The team's written art brief and an earlier face drawing made for this project | Builder | Six visitors in data/visitors and their sheet docs/design/visitors.svg, from tools/make_visitors.py. Did not open the game, its store pages, screenshots or website |
+| 2 Jan 2027 | docs/SPEC.md, docs/CORE_API.md and our own code | Builder | Returning looks and the fresh start tile (0.3.0), with its icon. Did not open the game, its store pages, screenshots or website |

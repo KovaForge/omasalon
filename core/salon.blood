@@ -2,7 +2,7 @@
 /// The C interface is in api.blood; space, units and layouts are in docs/CORE_API.md. y is up.
 namespace salon
 
-pub const API: u32 = 9
+pub const API: u32 = 10
 
 pub const MAX_STRANDS: u64 = 900
 pub const POINTS: u64 = 16
@@ -499,6 +499,15 @@ pub fn begin(mut s: State) -> i32 {
     OK
 }
 
+/// Adds `before` to the steps that undo can take back.
+fn remember(mut s: State) {
+    let at: u64 = s.undo_next.to_u64() % UNDO_STEPS
+    s.undo[at] = s.before
+    s.undo_serial[at] = s.serial
+    s.undo_next = ((at + 1) % UNDO_STEPS).to_u32()
+    s.undo_count = std.num.min(s.undo_count + 1u32, UNDO_STEPS.to_u32())
+}
+
 /// The tool moved. `value` is the colour for COLOUR and is ignored otherwise.
 /// `amount` goes from -1 to 1: how strongly, and for CURL whether it curls (above 0) or straightens.
 pub fn apply(mut s: State, tool: u32, r: Reach, amount: f32, value: u32) -> i32 {
@@ -517,11 +526,7 @@ pub fn end(mut s: State) -> i32 {
     if !ready(s) || s.stroke != 1 { return BAD_STATE }
     s.stroke = 0
     if s.changed == 0 { return NOTHING }
-    let at: u64 = s.undo_next.to_u64() % UNDO_STEPS
-    s.undo[at] = s.before
-    s.undo_serial[at] = s.serial
-    s.undo_next = ((at + 1) % UNDO_STEPS).to_u32()
-    s.undo_count = std.num.min(s.undo_count + 1u32, UNDO_STEPS.to_u32())
+    remember(mut s)
     OK
 }
 
@@ -544,6 +549,51 @@ pub fn undo(mut s: State) -> i32 {
     take_back(mut s, s.undo_serial[at])
     s.undo_next = at.to_u32()
     s.undo_count -= 1
+    wake(mut s)
+    OK
+}
+
+/// Gives the character the look of an earlier visit, right after `setup`. A look with a value that no tool can
+/// make is refused whole.
+pub fn restore(mut s: State, look: Look) -> i32 {
+    if !ready(s) || s.stroke != 0 { return BAD_STATE }
+    for i in 0..s.strands.to_u64() {
+        if !(look.length[i] >= 0.0f32 && look.length[i] <= LONGEST) { return BAD_ARGUMENT }
+        for k in 0..POINTS {
+            let a: Style = look.style[i * POINTS + k]
+            if !(a.curl >= 0.0f32 && a.curl <= 1.0f32) || a.tidy > TIDY.to_u32() || a.colour > 0xffffffu32 { return BAD_ARGUMENT }
+        }
+    }
+    for i in 0..s.strands.to_u64() {
+        s.look.length[i] = look.length[i]
+        for k in 0..POINTS { s.look.style[i * POINTS + k] = look.style[i * POINTS + k] }
+    }
+    s.undo_count = 0
+    wake(mut s)
+    OK
+}
+
+/// Whether the hair is no longer as the character arrived with it.
+fn altered(s: State) -> bool {
+    for i in 0..s.strands.to_u64() {
+        if s.look.length[i] != s.first.length[i] { return true }
+        for k in 0..POINTS {
+            let a: Style = s.look.style[i * POINTS + k]
+            let b: Style = s.first.style[i * POINTS + k]
+            if a.curl != b.curl || a.tidy != b.tidy || a.colour != b.colour { return true }
+        }
+    }
+    false
+}
+
+/// A fresh start: the hair as the character first arrived with it. One undo step, like a stroke.
+pub fn fresh(mut s: State) -> i32 {
+    if !ready(s) || s.stroke != 0 { return BAD_STATE }
+    if !altered(s) { return NOTHING }
+    s.before = s.look
+    s.serial += 1
+    remember(mut s)
+    s.look = s.first
     wake(mut s)
     OK
 }

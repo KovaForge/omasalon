@@ -1,8 +1,9 @@
 #include "core.h"
+#include <cstring>
 
 Core::Core() : now_(std::make_unique<salon_State>()), good_(std::make_unique<salon_State>()) {
     salon_Limits l{};
-    usable_ = salon_limits(&l) == Ok && l.api == 9
+    usable_ = salon_limits(&l) == Ok && l.api == 10
         && l.strands * sizeof(float) == sizeof now_->look.length
         && l.strands * l.points * sizeof(salon_Point) == sizeof now_->point
         && l.pieces * sizeof(salon_Piece) == sizeof now_->piece
@@ -38,6 +39,14 @@ Core::Result Core::apply(Tool t, const salon_Reach &r, float amount, unsigned va
 Core::Result Core::end() { return keep(run([&] { return salon_end(now_.get()); })); }
 Core::Result Core::cancel() { return run([&] { return salon_cancel(now_.get()); }); }
 Core::Result Core::undo() { return keep(run([&] { return salon_undo(now_.get()); })); }
+Core::Result Core::restore(const salon_Look &look) { return keep(run([&] { return salon_restore(now_.get(), &look); })); }
+Core::Result Core::fresh() { return keep(run([&] { return salon_fresh(now_.get()); })); }
+
+bool Core::altered() const {
+    const salon_State &s = *now_;
+    return std::memcmp(s.look.length, s.first.length, s.strands * sizeof s.look.length[0]) != 0
+        || std::memcmp(s.look.style, s.first.style, s.strands * 16 * sizeof s.look.style[0]) != 0;
+}
 Core::Result Core::floor(float y) { // in the middle of a stroke the state is not yet one to go back to
     const Result r = run([&] { return salon_floor(now_.get(), y); });
     return now_->stroke ? r : keep(r);

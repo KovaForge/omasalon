@@ -119,7 +119,14 @@ void Wisher::progress(int &brushed, int &shorter, int &curlier, int &colour) con
 QStringList Wisher::offersFor(const Chair &chair) const {
     auto fits = [&chair](const QString &wish) {
         salon_Verdict v{};
-        return chair.core().judge(wants(wish), v) == Core::Ok && v.possible;
+        const auto parts = wants(wish);
+        if (chair.core().judge(parts, v) != Core::Ok || !v.possible)
+            return false;
+        // Who comes back may have some of it already: not asked again.
+        for (size_t i = 0; i < parts.size(); i++)
+            if (v.done[i] >= 1)
+                return false;
+        return true;
     };
     QStringList out;
     for (const char *one : {"brush", "shorter", "curly", "straight"})
@@ -129,7 +136,10 @@ QStringList Wisher::offersFor(const Chair &chair) const {
         const QString colour = c.toLower();
         if (!fits(colour))
             continue;
-        out << colour << "brush+" + colour << "shorter+" + colour;
+        out << colour;
+        for (const QString &both : {"brush+" + colour, "shorter+" + colour})
+            if (fits(both))
+                out << both;
     }
     return out;
 }

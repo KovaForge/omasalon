@@ -1,4 +1,4 @@
-# The core and the window (3D, API 9)
+# The core and the window (3D, API 10)
 
 The game is two programs in one. They can be built and tested apart, as long as this page stays true.
 
@@ -30,7 +30,7 @@ One space for the core, the models, the data files and Qt Quick 3D, so that noth
 
 1. **The window owns the memory.** It gives the core one block, `salon_State`. Its size is `sizeof(salon_State)`, a few MB. The core allocates nothing and keeps no pointer. The window may read the block, and never writes to it.
 2. **0 means that the core crashed.** Every call returns one of the results below. After each call, on the same thread, the window also asks `salon_last_trap_code()`. `Core::run` does both.
-3. **After a crash the block may be half changed.** The window then goes back to its copy from the last finished stroke. When saving comes, it must save only that copy.
+3. **After a crash the block may be half changed.** The window then goes back to its copy from the last finished stroke. Only that copy is saved.
 4. **One thread changes the game:** the window's own. `salon_mesh` and `salon_mesh_pieces` only read.
 5. **One step is 1/60 second.** The core has no clock and no random numbers, and uses no sine from a maths library. The same calls give the same hair, bit for bit, on x86_64 and aarch64.
 6. Colours are `0xRRGGBB`.
@@ -69,6 +69,8 @@ A point of hair is **under the finger** when, seen from `eye`, it lies within `r
 | `salon_end(s)` | The finger went up. `NOTHING` if no hair changed, and then there is no undo step |
 | `salon_cancel(s)` | The system took the touch away. The stroke never happened |
 | `salon_undo(s)` | Takes back one stroke, up to 24 |
+| `salon_restore(s, look)` | Right after setup: the look of an earlier visit. Clears undo. A value that no tool can make refuses the whole look |
+| `salon_fresh(s)` | A fresh start: the hair as it first arrived, as one undo step. `NOTHING` if it is that already |
 | `salon_judge(s, wants, n, out)` | How near the hair is to a wish. Reads only |
 | `salon_mesh(s, vertices, count)` | All strands. `count` = strands x `ROWS` x 2 |
 | `salon_mesh_pieces(s, vertices, count)` | Cut hair. `count` = `PIECES` x `PIECE_ROWS` x 2 |

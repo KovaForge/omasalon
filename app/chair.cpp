@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <QColor>
+#include <QCryptographicHash>
 #include <QtMath>
 
 static constexpr double Step = 1.0 / 60;
@@ -53,8 +54,60 @@ void Chair::setCharacter(const QVariantMap &c) {
         return;
     }
     character_ = c;
+    // Strands, their kind and their first colour: a lock that is only drawn a little elsewhere keeps its look.
+    QByteArray kind = QByteArray::number(who.colour);
+    for (const salon_Lock &l : locks)
+        kind += ' ' + QByteArray::number(l.strands) + '/' + QByteArray::number(l.round);
+    hair_ = QCryptographicHash::hash(kind, QCryptographicHash::Sha256).left(8);
+    recall();
     setYaw(0);
     emit characterChanged();
+    changed();
+}
+
+void Chair::keep(Looks *looks) {
+    looks_ = looks;
+    if (character_.isEmpty())
+        return;
+    recall();
+    changed();
+}
+
+// The file is named after the visitor, and only letters of the name count.
+static QString fileOf(const QVariantMap &character) {
+    QString out;
+    for (const QChar c : character.value("name").toString().toLower())
+        if (c.isLetterOrNumber())
+            out += c;
+    return out;
+}
+
+void Chair::recall() {
+    const QString who = fileOf(character_);
+    if (!looks_ || who.isEmpty())
+        return;
+    const auto look = std::make_unique<salon_Look>(core_.state().look);
+    if (!looks_->load(who, hair_, core_.state().strands, *look))
+        return;
+    const auto r = core_.restore(*look);
+    check(r);
+    if (r != Core::Ok)
+        qInfo("the kept look of %s is damaged: they arrive as on the first day", qPrintable(who));
+    wake();
+}
+
+void Chair::store() {
+    const QString who = fileOf(character_);
+    if (!looks_ || who.isEmpty())
+        return;
+    if (core_.altered())
+        looks_->save(who, hair_, core_.state().strands, core_.kept());
+    else
+        looks_->forget(who);
+}
+
+void Chair::changed() {
+    altered_ = core_.altered();
     emit lookChanged();
     wake();
 }
@@ -139,10 +192,22 @@ void Chair::undo() {
     release(true);
     const auto r = core_.undo();
     check(r);
-    if (r == Core::Ok)
+    if (r == Core::Ok) {
+        store();
         emit undone();
-    emit lookChanged();
-    wake();
+    }
+    changed();
+}
+
+void Chair::fresh() {
+    release(true);
+    const auto r = core_.fresh();
+    check(r);
+    if (r == Core::Ok) {
+        store();
+        emit undone(); // to the wish and the sounds it is a step taken back
+    }
+    changed();
 }
 
 void Chair::setFloor(qreal y) {
@@ -241,11 +306,13 @@ void Chair::release(bool cancelled) {
     if (!cancelled && at_ != used_)
         use();
     stroke_ = false;
-    check(cancelled ? core_.cancel() : core_.end());
+    const auto r = cancelled ? core_.cancel() : core_.end();
+    check(r);
+    if (!cancelled && r == Core::Ok)
+        store();
     emit stopped(tool_, cancelled);
     emit busyChanged();
-    emit lookChanged();
-    wake();
+    changed();
 }
 
 // One finger works. Others, and a resting palm, change nothing.

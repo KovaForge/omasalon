@@ -2,7 +2,7 @@
 
 The skeleton is built and has not run on an iPad. Empty rows are not looked at yet. This checklist follows version 0.1 of the [Omarchy Apple app spec](https://github.com/KovaForge/omarchy-apple-app-spec).
 
-- **App and version:** OmaSalon 0.2.2, in 3D: a warm room, the hair tools with sound, visits one after another, wishes in pictures, and optional AI voices
+- **App and version:** OmaSalon 0.3.0, in 3D: a warm room, the hair tools with sound, visits one after another, visitors who come back as they left, wishes in pictures, and optional AI voices
 - **Devices it was used on:** none. An x86_64 computer, and aarch64 under emulation
 - **Omarchy A version:**
 - **Not tested:** anything on an iPad: speed, memory, touch, rotation, sleep
@@ -106,12 +106,12 @@ Write `yes`, `no`, `not yet` or `n/a`, and then the proof: a test, a commit, a f
 
 | No. | Rule | Met | Proof |
 |---|---|---|---|
-| SL1 | **Must** save continuously, in small steps | no | nothing is saved yet |
-| SL2 | **Must** write to a new file, flush it, then rename it over the old one | no | nothing is saved yet |
+| SL1 | **Must** save continuously, in small steps | yes | each finished stroke, undo and fresh start, app/looks.h |
+| SL2 | **Must** write to a new file, flush it, then rename it over the old one | yes | QSaveFile, app/looks.h |
 | SL3 | **Must** come back from sleep to the same state, and check again what may have changed: theme, network, sound, size, time | | |
 | SL4 | An app that holds a device, such as the camera, **must** let it go before sleep with a logind delay lock, and take it back afterwards | not yet | the camera is on only during a scan: it stops when the window is left and after a minute. No logind lock |
 | SL5 | **Must** use the Wayland idle inhibitor only while something really plays or runs, and end it at once afterwards | | |
-| SL6 | **Must** quit cleanly on `SIGTERM`, with everything saved | not yet | nothing to save yet |
+| SL6 | **Must** quit cleanly on `SIGTERM`, with everything saved | yes | app/quit.h; tried by hand on the PC |
 | SL7 | **Must** never restart, shut down, or reload the desktop | yes |  |
 
 ## Privacy and safety

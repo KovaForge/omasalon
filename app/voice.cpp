@@ -300,6 +300,7 @@ void Voice::seated() {
         fetch(who_, "greet", offers);
     }
     Chair other; // only to see what can be asked of that hair
+    other.keep(chair_->looks()); // as they will arrive, not as on the first day
     other.setCharacter(next);
     QStringList later = wisher_->offersFor(other);
     later.removeAll(wisher_->wish());

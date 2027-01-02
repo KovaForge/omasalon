@@ -157,7 +157,8 @@ Window {
                     folder: window.lookFolder
                     // Gone from the tap until the next one sits: faded, it would float over whoever walks in.
                     visible: modelData.do !== "done" || window.phase === "here"
-                    usable: modelData.do !== "undo" || chair.canUndo || window.phase === "goodbye"
+                    usable: modelData.do === "undo" ? chair.canUndo || window.phase === "goodbye"
+                        : modelData.do !== "fresh" || chair.altered
                     aside: window.phase !== "here" && modelData.do !== "sound" && !(modelData.do === "undo" && window.phase === "goodbye")
                     icon: (modelData.do === "sound" && window.sounds && window.sounds.muted ? modelData.off : modelData.icon) ?? ""
                     chosen: window.phase === "goodbye" ? modelData.do === "undo" // the way back, if Done was a mistake
@@ -175,6 +176,9 @@ Window {
                                 chair.undo()
                         } else if (window.phase !== "here") {
                             return
+                        } else if (modelData.do === "fresh") {
+                            if (!window.listening)
+                                chair.fresh()
                         } else if (modelData.do === "done") {
                             window.done()
                         } else {

@@ -7,6 +7,7 @@
 #include <QVariantMap>
 #include <vector>
 #include "core.h"
+#include "looks.h"
 
 // The chair: takes the finger, pen or mouse, runs the game clock and owns the core.
 // Its coordinates are stage points with (0, 0) in the middle of the face, moved by `origin` and enlarged by `zoom`.
@@ -25,6 +26,7 @@ class Chair : public QQuickItem {
     Q_PROPERTY(bool seated READ seated WRITE setSeated NOTIFY seatedChanged) // false while nobody may be touched
     Q_PROPERTY(QPointF at READ at NOTIFY atChanged)             // where the tool is, for the eyes
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY lookChanged)
+    Q_PROPERTY(bool altered READ altered NOTIFY lookChanged) // there is something for a fresh start to take back
     Q_PROPERTY(qreal floor READ floor WRITE setFloor NOTIFY floorChanged) // from the face down, where cut hair lands
 public:
     static constexpr qreal Fov = 22; // of the camera, up and down
@@ -47,7 +49,14 @@ public:
     qreal floor() const { return floor_; }
     void setFloor(qreal y);
 
+    bool altered() const { return altered_; }
+    // Where the looks are kept from visit to visit. Without it, everybody arrives as on the first day.
+    void keep(Looks *looks);
+    Looks *looks() const { return looks_; }
+
     Q_INVOKABLE void undo();
+    // The visitor's first hairstyle again. Undo takes it back.
+    Q_INVOKABLE void fresh();
     // Whether hair is still there, in the space of the head, for what is clipped to it.
     Q_INVOKABLE bool hairAt(qreal x, qreal y, qreal z) const;
     // The same three steps for a finger, a mouse and the demo. Points are stage points from the face.
@@ -89,6 +98,9 @@ protected:
 
 private:
     void tick();
+    void recall(); // puts on the look of the last visit
+    void store();  // keeps the look of the last finished stroke
+    void changed(); // the hair is another: says so
     void wake();
     void check(Core::Result r);
     void use(bool first = false); // the tool does its work from where it last did it to where it is now
@@ -98,6 +110,9 @@ private:
     bool turning_ = false;
 
     Core core_;
+    Looks *looks_ = nullptr;
+    QByteArray hair_; // tells this hair from another, so that an old file is not put on new strands
+    bool altered_ = false;
     QVariantMap character_;
     QPointF point(const QPointF &item) const { return (item - origin_) / zoom_; }
     QPointF origin_, at_, stepped_, used_;

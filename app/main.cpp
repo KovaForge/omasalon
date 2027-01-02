@@ -15,6 +15,8 @@
 #include <sys/resource.h>
 #include "chair.h"
 #include "door.h"
+#include "looks.h"
+#include "quit.h"
 #include "pace.h"
 #include <QInputDevice>
 #include <QQuick3D>
@@ -140,6 +142,8 @@ int main(int argc, char **argv) {
                                                        : QStandardPaths::writableLocation(QStandardPaths::StateLocation) + "/last-visitor";
     const QString who = args.isSet("visitor") ? args.value("visitor") : demo ? visitorOrder().first() : takeSeat(seat);
     const QString look = data.absoluteFilePath("looks/workshop");
+    // Self-play starts from the first hairstyle every time, and keeps nothing.
+    Looks looks(QStandardPaths::writableLocation(QStandardPaths::StateLocation) + "/looks");
     Door entrance(data.absolutePath(), who, seat);
     const QVariantMap first = entrance.visitor();
     Sounds sounds(data.absoluteFilePath("sounds"));
@@ -155,6 +159,9 @@ int main(int argc, char **argv) {
     if (light)
         new Pace(w); // thirty pictures a second, see pace.h
     auto *chair = w->property("chair").value<Chair *>();
+    if (!demo)
+        chair->keep(&looks);
+    quitOnSignal(&app); // so that what is being saved is saved
     w->setTitle("OmaSalon");
     if (args.isSet("wish") && !w->property("wisher").value<Wisher *>()->ask(args.value("wish")))
         qWarning("that is no wish: %s", qPrintable(args.value("wish")));

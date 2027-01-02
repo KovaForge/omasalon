@@ -35,6 +35,14 @@ pub fn cancel(mut s: salon.State) -> i32 { salon.cancel(mut s) }
 @export("salon_undo")
 pub fn undo(mut s: salon.State) -> i32 { salon.undo(mut s) }
 
+/// Gives the character the look of an earlier visit, right after salon_setup. Clears undo.
+@export("salon_restore")
+pub fn restore(mut s: salon.State, look: salon.Look) -> i32 { salon.restore(mut s, look) }
+
+/// Back to the hair the character first arrived with, as one undo step. NOTHING if it is that already.
+@export("salon_fresh")
+pub fn fresh(mut s: salon.State) -> i32 { salon.fresh(mut s) }
+
 /// Fills `v` with the ribbons of all strands: strands * rows * row_verts vertices.
 @export("salon_mesh")
 pub fn mesh(s: salon.State, mut v: [salon.Vertex]) -> i32 { salon.mesh(s, mut v) }
