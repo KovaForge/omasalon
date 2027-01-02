@@ -123,7 +123,7 @@ Item {
             anchors.centerIn: parent
             width: Math.min(parent.width - 64, 760)
             readonly property int gap: talkRow.visible ? 8 : 14
-            height: Math.min(parent.height - 32, title.height + parts.height + close.height + 2 * gap)
+            height: Math.min(parent.height - 16, title.height + parts.height + close.height + 2 * gap)
             onVisibleChanged: scroll.contentY = 0
 
             Line { id: title; text: "For grown-ups: the visitors' voices"; font.pixelSize: 30; font.bold: true }
@@ -152,8 +152,8 @@ Item {
                         id: talkRow
                         spacing: 14
                         visible: !camera.scanning && !!area.voice && area.voice.earHere && area.voice.key
-                        Line { width: implicitWidth; anchors.verticalCenter: parent.verticalCenter; text: "Talking with visitors: " + (area.voice && area.voice.talking ? "on" : "off") }
-                        Button { objectName: "talk-switch"; text: area.voice && area.voice.talking ? "Turn off" : "Turn on"; onTapped: area.voice.setTalking(!area.voice.talking) }
+                        Line { width: Math.min(implicitWidth, parts.width - talkSwitch.width - parent.spacing); anchors.verticalCenter: parent.verticalCenter; text: "Talking with visitors: " + (area.voice && area.voice.talking ? "on" : "off") }
+                        Button { id: talkSwitch; objectName: "talk-switch"; text: area.voice && area.voice.talking ? "Turn off" : "Turn on"; onTapped: area.voice.setTalking(!area.voice.talking) }
                     }
                     Line {
                         font.bold: true
@@ -169,16 +169,17 @@ Item {
                         onFound: key => area.voice.saveKey(key)
                     }
                     Line { visible: camera.scanning; text: camera.trouble || "Show the camera a QR code that holds your key." }
-                    Row {
+                    Flow { // wide text puts the second one underneath
+                        width: parent.width
                         spacing: 14
                         Button { text: camera.scanning ? "Stop the camera" : "Scan the key"; onTapped: camera.scanning = !camera.scanning }
                         Button { visible: area.voice !== null && area.voice.key; text: "Remove the key"; onTapped: area.voice.removeKey() }
                     }
                     Row {
                         spacing: 14
-                        Line { width: implicitWidth; anchors.verticalCenter: parent.verticalCenter; text: "Sentences a day: " + (area.voice ? area.voice.limit : 0) }
-                        Button { text: "\u2212"; onTapped: area.voice.setLimit(area.voice.limit - 10) }
-                        Button { text: "+"; onTapped: area.voice.setLimit(area.voice.limit + 10) }
+                        Line { width: Math.min(implicitWidth, parts.width - less.width - more.width - 2 * parent.spacing); anchors.verticalCenter: parent.verticalCenter; text: "Sentences a day: " + (area.voice ? area.voice.limit : 0) }
+                        Button { id: less; text: "\u2212"; onTapped: area.voice.setLimit(area.voice.limit - 10) }
+                        Button { id: more; text: "+"; onTapped: area.voice.setLimit(area.voice.limit + 10) }
                     }
                 }
             }

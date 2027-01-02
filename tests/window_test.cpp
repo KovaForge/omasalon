@@ -811,7 +811,8 @@ private slots:
                 const auto inView = [&] { return view->boundingRect().adjusted(0, -1, 0, 1).contains(last->mapRectToItem(view, last->boundingRect())); };
                 if (scroll && !inView()) {
                     const QPoint from = scroll->mapToScene({scroll->width() / 2, scroll->height() - 10}).toPoint();
-                    for (int i = 0; i < 6 && !inView(); i++) {
+                    for (double was = -1; !inView() && scroll->property("contentY").toDouble() > was;) { // to its end
+                        was = scroll->property("contentY").toDouble();
                         QTest::touchEvent(w, screen).press(1, from).commit();
                         for (int step = 1; step <= 10; step++) {
                             QTest::qWait(16);
@@ -822,6 +823,12 @@ private slots:
                     }
                 }
                 QVERIFY2(inView(), qPrintable("the last button stays out of sight at " + what));
+                for (const auto &[item, pixels] : std::as_const(texts)) { // nothing is cut off at the sides
+                    const QRectF r = item->mapRectToItem(view, item->boundingRect());
+                    if (item->isVisible() && r.width() > 0)
+                        QVERIFY2(r.left() >= -1 && r.right() <= view->width() + 1,
+                                 qPrintable(item->property("text").toString().left(30) + " is cut off at the side at " + what));
+                }
                 if (scroll)
                     scroll->setProperty("contentY", 0);
             }
