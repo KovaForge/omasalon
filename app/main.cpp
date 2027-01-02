@@ -23,6 +23,7 @@
 #include "sounds.h"
 #include "voice.h"
 #include "steadyclock.h"
+#include "writer.h"
 #include "wisher.h"
 
 // The light setting is for a small touch computer: no edge smoothing, thirty pictures a second, half the corners
@@ -80,7 +81,7 @@ static QByteArray memory() {
 }
 
 // One line of figures, then it counts again from zero. docs/MEASURING.md explains them.
-static void report(const char *what, Chair *s, QElapsedTimer &clock, double &cpu) {
+static void report(const char *what, Chair *s, QElapsedTimer &clock, double &cpu, Writer &out) {
     auto p = [](std::vector<float> &v, double q) {
         if (v.empty()) return 0.f;
         std::sort(v.begin(), v.end());
@@ -88,9 +89,10 @@ static void report(const char *what, Chair *s, QElapsedTimer &clock, double &cpu
     };
     auto &t = s->stats;
     const double ms = std::max<qint64>(clock.restart(), 1), now = cpuMs();
-    std::printf("%s: %d pictures in %.1f s, %d steps, step %.2f/%.2f ms, mesh %.2f/%.2f ms, between pictures %.1f/%.1f ms, cpu %.1f %%, memory %s MB\n",
-                what, t.pictures, ms / 1e3, t.steps, p(t.step, .5), p(t.step, .95), p(t.mesh, .5), p(t.mesh, .95), p(t.gap, .5), p(t.gap, .95), (now - cpu) / ms * 100, memory().constData());
-    std::fflush(stdout);
+    out.write(QString::asprintf("%s: %d pictures in %.1f s, %d steps, step %.2f/%.2f ms, mesh %.2f/%.2f ms, between pictures %.1f/%.1f ms, cpu %.1f %%, memory %s MB\n",
+                what, t.pictures, ms / 1e3, t.steps, p(t.step, .5), p(t.step, .95), p(t.mesh, .5), p(t.mesh, .95), p(t.gap, .5), p(t.gap, .95), (now - cpu) / ms * 100, memory().constData()).toUtf8());
+    if (TouchLog *log = s->timed())
+        out.write(log->line().toUtf8());
     cpu = now;
     t = {};
 }
@@ -206,9 +208,16 @@ int main(int argc, char **argv) {
     QElapsedTimer clock;
     clock.start();
     double cpu = cpuMs();
+    std::unique_ptr<Writer> out; // only where lines are written: --stats and --demo
+    if (args.isSet("stats") || demo)
+        out = std::make_unique<Writer>();
     QTimer every, play;
     if (args.isSet("stats")) {
-        QObject::connect(&every, &QTimer::timeout, w, [&] { report("play", chair, clock, cpu); });
+        chair->timeTouches(w);
+        TouchLog *log = chair->timed();
+        QObject::connect(&sounds, &Sounds::mutedChanged, log, &TouchLog::reacted); // the tile's icon changes
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, w, [&, log] { out->write(log->line().toUtf8()); });
+        QObject::connect(&every, &QTimer::timeout, w, [&] { report("play", chair, clock, cpu, *out); });
         every.start(5000);
     }
     if (demo) {
@@ -235,7 +244,7 @@ int main(int argc, char **argv) {
         QTimer::singleShot(700 + seconds * 1000, w, [&, rest] {
             play.stop();
             chair->release(false);
-            report("demo", chair, clock, cpu);
+            report("demo", chair, clock, cpu, *out);
             if (args.isSet("shot") && !w->grabWindow().save(args.value("shot")))
                 qWarning("no picture was saved");
             auto done = [&] {
@@ -246,8 +255,8 @@ int main(int argc, char **argv) {
             if (!rest)
                 return done();
             QTimer::singleShot(8000, w, [&, rest, done] { // the last hair lands and everything stops first
-                report("settle", chair, clock, cpu);
-                QTimer::singleShot(rest * 1000, w, [&, done] { report("rest", chair, clock, cpu); done(); });
+                report("settle", chair, clock, cpu, *out);
+                QTimer::singleShot(rest * 1000, w, [&, done] { report("rest", chair, clock, cpu, *out); done(); });
             });
         });
     }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(omasalon VERSION 0.3.0 LANGUAGES CXX)
+project(omasalon VERSION 0.3.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -50,7 +50,7 @@ qt_add_qml_module(omasalon
   URI OmaSalon
   QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml app/TalkButton.qml
   RESOURCES app/hair.vert app/hair.frag
-  SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/shape.cpp app/shape.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
+  SOURCES app/chair.cpp app/chair.h app/touchlog.h app/writer.h app/hair.cpp app/hair.h app/shape.cpp app/shape.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
       app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h app/ear.cpp app/ear.h app/heard.cpp app/heard.h)
 target_include_directories(omasalon PRIVATE app)
 target_compile_definitions(omasalon PRIVATE
@@ -81,7 +81,7 @@ if(BUILD_TESTING)
   target_link_libraries(core_test PRIVATE engine)
   add_test(NAME core COMMAND core_test)
   find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
-  qt_add_executable(touch_test tests/touch_test.cpp app/chair.cpp app/chair.h)
+  qt_add_executable(touch_test tests/touch_test.cpp app/chair.cpp app/chair.h app/touchlog.h)
   target_compile_definitions(touch_test PRIVATE VISITOR="${CMAKE_SOURCE_DIR}/data/visitors/juno")
   target_link_libraries(touch_test PRIVATE engine Qt6::Quick Qt6::Quick3D Qt6::Test)
   add_test(NAME touch COMMAND touch_test)
@@ -93,7 +93,7 @@ if(BUILD_TESTING)
     URI OmaSalon
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_test_qml/OmaSalon
     QML_FILES app/Main.qml app/Scene.qml app/Station.qml app/Bubble.qml app/Grownups.qml app/TalkButton.qml
-    SOURCES app/chair.cpp app/chair.h app/hair.cpp app/hair.h app/shape.cpp app/shape.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
+    SOURCES app/chair.cpp app/chair.h app/touchlog.h app/writer.h app/hair.cpp app/hair.h app/shape.cpp app/shape.h app/sounds.cpp app/sounds.h app/door.h app/wisher.cpp app/wisher.h app/voice.cpp app/voice.h app/speaker.cpp app/speaker.h
       app/talk.cpp app/talk.h app/scanner.cpp app/scanner.h app/qr.cpp app/qr.h app/ear.cpp app/ear.h app/heard.cpp app/heard.h
     RESOURCES app/hair.vert app/hair.frag)
   target_include_directories(window_test PRIVATE app)

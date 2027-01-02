@@ -315,23 +315,44 @@ void Chair::release(bool cancelled) {
     changed();
 }
 
+// The finger on the visitor is told from touchEvent. What a tap on a tile can change is heard from here.
+void Chair::timeTouches(QQuickWindow *window) {
+    log_ = new TouchLog(window);
+    connect(this, &Chair::toolChanged, log_, &TouchLog::reacted);
+    connect(this, &Chair::lookChanged, log_, &TouchLog::reacted);
+    if (window->metaObject()->indexOfSignal("phaseChanged()") >= 0) // Done, and the way back
+        connect(window, SIGNAL(phaseChanged()), log_, SLOT(reacted()));
+}
+
 // One finger works. Others, and a resting palm, change nothing.
 void Chair::touchEvent(QTouchEvent *e) {
     e->accept();
     if (e->type() == QEvent::TouchCancel)
         return release(true);
+    if (log_)
+        log_->ownFinger(true); // lifting this finger changes the look; that is not another finger's doing
     for (const QEventPoint &p : e->points()) {
-        const QPointF at = point(p.position());
+        const QPointF at = point(p.position()), was = at_;
+        const qreal turned = yaw_;
+        const bool working = stroke_;
+        bool seen = false; // the picture changes
         if (p.state() == QEventPoint::Pressed && finger_ < 0 && !stroke_ && !turning_) {
             press(at);
             finger_ = p.id();
+            seen = stroke_;
         } else if (p.id() == finger_ && p.state() == QEventPoint::Updated) {
             drag(at);
+            seen = at_ != was || yaw_ != turned;
         } else if (p.id() == finger_ && p.state() == QEventPoint::Released) {
             drag(at);
             release(false);
+            seen = working || yaw_ != turned;
         }
+        if (log_ && seen)
+            log_->changed(p.id(), p.state());
     }
+    if (log_)
+        log_->ownFinger(false);
 }
 // Qt also reports this after an ordinary release, when the stroke is already over.
 void Chair::touchUngrabEvent() { release(true); }

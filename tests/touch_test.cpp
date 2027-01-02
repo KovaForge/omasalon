@@ -8,6 +8,7 @@
 #include <QTest>
 #include "chair.h"
 #include "turns.h"
+#include "writer.h"
 
 class TouchTest : public QObject {
     Q_OBJECT
@@ -339,6 +340,59 @@ private slots:
         QTest::touchEvent(&w, screen).release(1, QPoint(470, 120));
         chair->undo();
         QCOMPARE(blueness(), before);
+    }
+    void theTouchLineReadsAsTheSpecShowsIt() {
+        QCOMPARE(TouchLog::line({}), QString());
+        std::vector<float> t;
+        for (int i = 20; i > 0; i--) t.push_back(float(i));
+        QCOMPARE(TouchLog::line(t), "touch: 20 reactions, 10.0/19.0 ms, worst 20.0 ms\n");
+    }
+    // By hand, without a window on the screen: when a picture is prepared and handed over is then up to the test.
+    void anEventTooLateForAPictureWaitsForTheNext() {
+        QQuickWindow unseen;
+        TouchLog log(&unseen);
+        auto arrive = [&](int finger) {
+            QTouchEvent e(QEvent::TouchUpdate, screen, Qt::NoModifier, {QEventPoint(finger, QEventPoint::Updated, {}, {})});
+            log.eventFilter(&unseen, &e);
+        };
+        arrive(1);
+        log.changed(1, QEventPoint::Updated);
+        arrive(1);
+        log.changed(1, QEventPoint::Updated);
+        log.prepared(); // both moves are in this picture, and each is counted
+        arrive(1);
+        log.changed(1, QEventPoint::Updated); // too late for it
+        log.shown();
+        QVERIFY(log.line().startsWith("touch: 2 reactions,"));
+        QCOMPARE(log.line(), QString()); // told once
+        log.prepared();
+        log.shown();
+        QVERIFY(log.line().startsWith("touch: 1 reactions,"));
+        arrive(1);
+        log.prepared(); // nobody said that it changed anything
+        log.changed(1, QEventPoint::Updated);
+        log.prepared();
+        log.shown();
+        QCOMPARE(log.line(), QString());
+    }
+    void everyLineIsWrittenInOrderBeforeTheGameEnds() {
+        QTemporaryDir dir;
+        const QByteArray path = QFile::encodeName(dir.filePath("log"));
+        std::FILE *to = std::fopen(path.constData(), "w");
+        QVERIFY(to);
+        QByteArray all;
+        {
+            Writer out(to);
+            for (int i = 0; i < 5000; i++) {
+                const QByteArray line = "line " + QByteArray::number(i) + "\n";
+                out.write(line);
+                all += line;
+            }
+        }
+        std::fclose(to);
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), all);
     }
     void sevenStartsShowEverybodyAndThenTheFirst() {
         QTemporaryDir dir;

@@ -261,6 +261,57 @@ private slots:
     }
     void cleanup() { engine.reset(); }
 
+    void nothingIsTimedUnlessAsked() {
+        QVERIFY(!chair->timed());
+        QVERIFY(!w->findChild<TouchLog *>());
+    }
+    // Waits until the picture after what has just been done is on the screen.
+    bool pictured() {
+        QSignalSpy swapped(w, &QQuickWindow::frameSwapped);
+        w->update();
+        return swapped.wait(5000) && (w->update(), swapped.wait(5000));
+    }
+    void aTouchIsTimedToThePictureThatShowsIt() {
+        chair->timeTouches(w);
+        TouchLog *log = chair->timed();
+        chair->setProperty("tool", "cut");
+        const QPoint from(470, 320), to(600, 320);
+        QTest::touchEvent(w, screen).press(1, from);
+        QVERIFY(pictured());
+        QTest::touchEvent(w, screen).move(1, to);
+        QVERIFY(pictured());
+        QTest::touchEvent(w, screen).release(1, to);
+        QVERIFY(pictured());
+        const QString line = log->line();
+        QVERIFY2(line.startsWith("touch: 3 reactions, "), qPrintable(line));
+        tap("colour"); // a tile
+        QVERIFY(pictured());
+        QCOMPARE(chair->tool(), "colour");
+        const QString tile = log->line();
+        QVERIFY2(tile.startsWith("touch: 1 reactions, "), qPrintable(tile));
+    }
+    void touchesThatChangeNothingAreNotCounted() {
+        chair->timeTouches(w);
+        TouchLog *log = chair->timed();
+        chair->setProperty("tool", "cut");
+        QVERIFY(pictured());
+        tap("cut"); // the tool already in hand
+        QVERIFY(pictured());
+        QTest::touchEvent(w, screen).press(1, QPoint(900, 40)); // beside the head: nothing turns without a drag
+        QTest::touchEvent(w, screen).release(1, QPoint(900, 40));
+        QVERIFY(pictured());
+        QCOMPARE(log->line(), QString());
+        // A second finger while one works, and a palm that lifts together with it.
+        QTest::touchEvent(w, screen).press(1, QPoint(470, 320));
+        QVERIFY(pictured());
+        QTest::touchEvent(w, screen).stationary(1).press(2, QPoint(390, 300));
+        QTest::touchEvent(w, screen).stationary(1).move(2, QPoint(600, 320));
+        QVERIFY(pictured());
+        QTest::touchEvent(w, screen).release(1, QPoint(470, 320)).release(2, QPoint(600, 320));
+        QVERIFY(pictured());
+        const QString line = log->line();
+        QVERIFY2(line.startsWith("touch: 2 reactions, "), qPrintable(line)); // the first finger, down and up
+    }
     void aTileTappedWhenNothingHappensWorks() {
         QTest::touchEvent(w, screen).press(1, tile("colour"));
         QTest::touchEvent(w, screen).release(1, tile("colour"));

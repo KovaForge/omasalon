@@ -8,6 +8,7 @@
 #include <vector>
 #include "core.h"
 #include "looks.h"
+#include "touchlog.h"
 
 // The chair: takes the finger, pen or mouse, runs the game clock and owns the core.
 // Its coordinates are stage points with (0, 0) in the middle of the face, moved by `origin` and enlarged by `zoom`.
@@ -53,6 +54,9 @@ public:
     // Where the looks are kept from visit to visit. Without it, everybody arrives as on the first day.
     void keep(Looks *looks);
     Looks *looks() const { return looks_; }
+    // Only with --stats: told about the finger events that change the picture.
+    void timeTouches(QQuickWindow *window);
+    TouchLog *timed() const { return log_; }
 
     Q_INVOKABLE void undo();
     // The visitor's first hairstyle again. Undo takes it back.
@@ -111,6 +115,7 @@ private:
 
     Core core_;
     Looks *looks_ = nullptr;
+    TouchLog *log_ = nullptr;
     QByteArray hair_; // tells this hair from another, so that an old file is not put on new strands
     bool altered_ = false;
     QVariantMap character_;
