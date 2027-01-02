@@ -2,7 +2,7 @@
 /// The C interface is in api.blood; space, units and layouts are in docs/CORE_API.md. y is up.
 namespace salon
 
-pub const API: u32 = 8
+pub const API: u32 = 9
 
 pub const MAX_STRANDS: u64 = 900
 pub const POINTS: u64 = 16
@@ -45,6 +45,29 @@ pub const NOT_YET: u32 = 0
 pub const NEARLY: u32 = 1
 pub const JUST_RIGHT: u32 = 2
 pub const WANTS: u64 = 2 // in one wish, at most
+// Where the hair is uneven, as the player sees it from the front. LONG: hair left longer there than elsewhere.
+// BARE: places that the wished colour missed.
+pub const EVEN: u32 = 0
+pub const LONG_LEFT: u32 = 1
+pub const LONG_RIGHT: u32 = 2
+pub const LONG_LOCK: u32 = 3
+pub const BARE_LEFT: u32 = 4
+pub const BARE_RIGHT: u32 = 5
+pub const BARE_PATCH: u32 = 6
+// How uneven is too uneven. A small difference that a child of four cannot avoid stays below these.
+const BACK: f32 = -40.0f32        // hair further back than this is not seen from the front, and does not count
+const MIDDLE: f32 = 30.0f32       // hair this near the middle belongs to neither side
+const SIDE_KEPT: f32 = 0.2f32     // one side keeps this much more of its own length than the other
+const SIDE_LONG: f32 = 18.0f32    // and is this much longer
+const SIDE_HANGS: f32 = 25.0f32   // and does not end this much higher (not asked of curls)
+const LOCK_KEPT: f32 = 0.45f32    // a patch keeps this much more than the hair as a whole
+const LOCK_LONG: f32 = 25.0f32    // and is this much longer
+const SIDE_BARE: f32 = 0.3f32     // of one side, this much more is without the colour
+const PATCH_BARE: f32 = 0.6f32    // of one patch, this much more, in hair that mostly has it
+const CELL: f32 = 55.0f32         // a patch is the strands whose middle is in one square of this size
+const CELLS_X: u64 = 8
+const CELLS: u64 = 128
+const CELL_LEAST: f32 = 4.0f32    // strands: fewer are not a patch
 // How much makes a wish come true. A child's work is never exact, so these are generous.
 const BRUSH_ENOUGH: f32 = 0.45f32 // of full tidiness, over all the hair
 const CUT_ENOUGH: f32 = 0.15f32 // of the hair's first length
@@ -141,9 +164,10 @@ pub struct Vertex { x: f32, y: f32, z: f32, tx: f32, ty: f32, tz: f32, side: f32
 pub struct Want { what: u32, colour: u32 }
 
 /// What was done to the hair, as far as a wish asks. `done` is how far each part has come, 1 or more when it is
-/// there. `possible` is 0 for a wish that makes no sense for this hair as it arrived.
+/// there. `possible` is 0 for a wish that makes no sense for this hair as it arrived. `place` says where the hair is
+/// uneven, or EVEN: a wish is never just right while it is uneven, only nearly.
 @repr(C) @derive(Copy)
-pub struct Verdict { state: u32, possible: u32, done: [f32; 2] }
+pub struct Verdict { state: u32, possible: u32, done: [f32; 2], place: u32 }
 
 fn hash(seed: u32, i: u64) -> f32 {
     let h: u64 = (seed.to_u64() * 7349u64 + i * 7919u64 + 13u64) % 10007u64
@@ -893,7 +917,7 @@ fn coiled(s: State) -> bool {
 pub fn judge(s: State, wants: [Want], mut out: Verdict) -> i32 {
     if !ready(s) { return BAD_STATE }
     if wants.len() == 0 || wants.len() > WANTS { return BAD_ARGUMENT }
-    let v = Verdict { state: JUST_RIGHT, possible: 1, done: [0.0f32; 2] }
+    let v = Verdict { state: JUST_RIGHT, possible: 1, done: [0.0f32; 2], place: EVEN }
     for j in 0..wants.len() {
         let w: Want = wants[j]
         if w.what < BRUSHED || w.what > DYED || w.colour > 0xffffffu32 { return BAD_ARGUMENT }
@@ -917,9 +941,117 @@ pub fn judge(s: State, wants: [Want], mut out: Verdict) -> i32 {
         v.done[j] = std.num.max(done, 0.0f32)
         let state: u32 = if done >= 1.0f32 { JUST_RIGHT } else if done >= HALF { NEARLY } else { NOT_YET }
         v.state = std.num.min(v.state, state)
+        // A colour that has hardly begun is not yet missed anywhere.
+        if w.what == DYED && done >= HALF && v.place == EVEN { v.place = uneven(s, w.colour, true) }
     }
+    let long: u32 = uneven(s, 0u32, false) // what was cut unevenly stays so, whatever is wished
+    if long != EVEN { v.place = long }
+    if v.place != EVEN { v.state = std.num.min(v.state, NEARLY) }
     out = v
     OK
+}
+
+/// The length of a strand, `long` points of it, and the height where it then ends, as it hangs when nothing
+/// moves it.
+struct Hang { length: f32, end: f32 }
+
+fn hang(s: State, i: u64, long: f32) -> Hang {
+    let o: u64 = i * POINTS
+    let h = Hang { length: 0.0f32, end: s.point[o].y }
+    for k in 1u64..POINTS {
+        let part: f32 = std.num.min(long - (k - 1).to_f32(), 1.0f32)
+        if part <= 0.0f32 { break }
+        let v: Vec3 = s.rest[o + k]
+        h.length += dot(v, v).sqrt() * part
+        h.end += v.y * part
+    }
+    h
+}
+
+/// The middle of a strand as the character arrived with it: where it is on the head.
+fn middle(s: State, i: u64) -> Vec3 {
+    let o: u64 = i * POINTS
+    let m: Vec3 = place(s.point[o])
+    for k in 1u64..POINTS / 2 { m = add(m, s.rest[o + k]) }
+    m
+}
+
+/// The part of a strand that does not have the colour, from 0 to 1.
+fn bare(s: State, i: u64, colour: u32) -> f32 {
+    let o: u64 = i * POINTS
+    let all: f32 = 0.0f32
+    let none: f32 = 0.0f32
+    for k in 0..POINTS {
+        if k.to_f32() >= s.look.length[i] + 1.0f32 { break }
+        all += 1.0f32
+        if apart(s.look.style[o + k].colour, colour) > NEAR { none += 1.0f32 }
+    }
+    none / std.num.max(all, 1.0f32)
+}
+
+/// What one side or one patch adds up to: `left` is what is left to do, of a cut or of a colour.
+@derive(Copy)
+struct Part { left: f32, length: f32, end: f32, n: f32 }
+
+fn with(p: Part, left: f32, h: Hang) -> Part { Part { left: p.left + left, length: p.length + h.length, end: p.end + h.end, n: p.n + 1.0f32 } }
+
+fn mean(p: Part) -> Part {
+    let n: f32 = std.num.max(p.n, 1.0f32)
+    Part { left: p.left / n, length: p.length / n, end: p.end / n, n: p.n }
+}
+
+fn cell_of(m: Vec3) -> u64 {
+    let x: u64 = clamp((m.x + 220.0f32) / CELL, 0.0f32, 7.0f32).to_u32().to_u64()
+    let y: u64 = clamp((m.y + 600.0f32) / CELL, 0.0f32, 15.0f32).to_u32().to_u64()
+    y * CELLS_X + x
+}
+
+/// Whether one side `a` is visibly longer than the other, `b`.
+fn longer(a: Part, b: Part, curls: bool) -> bool {
+    a.left - b.left > SIDE_KEPT && a.length - b.length > SIDE_LONG && (curls || a.end - b.end < SIDE_HANGS)
+}
+
+/// Where the hair that is seen from the front is uneven, against how the character arrived with it: a style that
+/// starts uneven is not blamed, because only what was done to each strand is compared. With `colour`, where the
+/// colour was missed; without, where the hair was left long.
+fn uneven(s: State, colour: u32, dye: bool) -> u32 {
+    let none = Part { left: 0.0f32, length: 0.0f32, end: 0.0f32, n: 0.0f32 }
+    let all = none
+    let left = none
+    let right = none
+    let cells = [none; 128]
+    for i in 0..s.strands.to_u64() {
+        let m: Vec3 = middle(s, i)
+        if m.z < BACK { continue }
+        let v: f32 = if dye { bare(s, i, colour) } else { left_of(s, i) }
+        let h: Hang = hang(s, i, s.look.length[i])
+        all = with(all, v, h)
+        if m.x < -MIDDLE { left = with(left, v, h) }
+        if m.x > MIDDLE { right = with(right, v, h) }
+        let c: u64 = cell_of(m)
+        cells[c] = with(cells[c], v, h)
+    }
+    let whole: Part = mean(all)
+    let l: Part = mean(left)
+    let r: Part = mean(right)
+    if dye {
+        if l.left - r.left > SIDE_BARE { return BARE_LEFT }
+        if r.left - l.left > SIDE_BARE { return BARE_RIGHT }
+    } else {
+        let curls: bool = coiled(s)
+        if longer(l, r, curls) { return LONG_LEFT }
+        if longer(r, l, curls) { return LONG_RIGHT }
+    }
+    for c in 0..CELLS {
+        if cells[c].n < CELL_LEAST { continue }
+        let p: Part = mean(cells[c])
+        if dye {
+            if whole.left < 0.5f32 && p.left - whole.left > PATCH_BARE { return BARE_PATCH }
+        } else if p.left - whole.left > LOCK_KEPT && p.length - whole.length > LOCK_LONG {
+            return LONG_LOCK
+        }
+    }
+    EVEN
 }
 
 /// For the host's own test only: changes half of something and then crashes.

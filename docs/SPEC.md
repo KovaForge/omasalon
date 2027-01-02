@@ -24,6 +24,7 @@ A calm makeover game for young children. Visitors come to the salon one at a tim
 A visitor can say what they would like, for example "Could you brush my hair and make it yellow?", and react while the child works: "A little shorter, please", "Ooh, more yellow!"
 - **A wish is an idea, not an order** (see "No way to lose"). Anything the child does instead is fine, the visitor likes it too, and Done always works.
 - **The game knows what was done, not the AI.** The core measures, for each visitor: how much was cut, the share of hair in each colour, how curly it is, and how much was brushed. It decides "not yet", "nearly" and "just right" with these numbers.
+- **Kind, but honest.** "Just right" needs the wish to be met and the hair to be even enough: left against right, no lock left long, no patch missed by the colour, each measured against the visitor's first hairstyle. Otherwise it is "nearly", with a picture of the place and a true, cheerful sentence ("Ooh, this side is still longer!"). Nobody praises a haircut that is uneven. Done still works, there is no score and no way to lose, and a visitor who leaves like that is amused and says so ("Ha, one side is wild! I like it!").
 - A wish is made only from tools and colours that the game has.
 - **Shown as pictures too**, in a bubble (a brush and a yellow jar), so that a child who cannot read, or a game without sound or network, can follow it.
 - **The voice fits the person.** A male visitor always has a male voice, and a female visitor always has a female voice, with the right age: child, adult or grandparent. This is true for recorded sounds (giggle, hum, sigh) and for AI voices. Each visitor's data file says it: `"voice": {"sex": "male", "age": "child"}`. The game refuses a voice that does not match, and a test checks all visitors. Kofi and Sami are male. Juno, Nell, Ada and Ruth are female.
@@ -59,7 +60,7 @@ These are the reasons to play this game and not another one. A feature that weak
 | 1. Hair is the star | The head and hair get at least two thirds of the screen. Tools take little room and step aside while one is in use |
 | 2. Every strand counts | Hair is cut, coloured and curled exactly where the tool touches. It is not a picture that is swapped for another |
 | 3. Reach all of it | The head turns to both sides, so that the sides and the back can be styled too. Later than step 1 |
-| 4. The character is alive | Blinks, looks at the tool, closes the eyes under water, giggles at the brush, and is happy with every result. Never sad, hurt or disappointed |
+| 4. The character is alive | Blinks, looks at the tool, closes the eyes under water, giggles at the brush, and is cheerful with every result and honest about it. Never sad, hurt or disappointed, and never telling off |
 | 5. Things behave as they should | Foam grows and rinses off, water drips, cut hair lands on the floor and can be swept up, the dryer blows hair in its direction |
 | 6. Everybody is welcome | Every character is there from the first minute, in full colour. Nothing is locked, greyed out or priced |
 | 7. Nothing interrupts | No advertising, no other games, no shop, no number to collect, no reward to fetch |

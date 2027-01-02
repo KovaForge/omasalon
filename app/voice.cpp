@@ -142,6 +142,7 @@ talk::Facts Voice::facts(const QVariantMap &visitor, const QString &moment, cons
     // What was done and how far it has come belong to the one in the chair, not to who comes next.
     if (wisher_ && f.name == who_.value("name").toString()) {
         wisher_->progress(f.brushed, f.shorter, f.curlier, f.colour);
+        f.uneven = wisher_->uneven();
         f.happened = happened_;
     }
     return f;
@@ -175,8 +176,9 @@ void Voice::want(const QString &moment, const QString &news) {
     if (waiting_ && ofTheVisit(waiting_->moment) && !ofTheVisit(moment))
         return;
     const qint64 now = clock_.elapsed();
-    waiting_ = Waiting{who_.value("name").toString(), moment, news, chair_ ? chair_->tool() : QString(), now, now + lasts(moment), false};
-    const QString at = waiting_->visitor + '/' + (moment == "react" ? "react-" + news : moment);
+    waiting_ = Waiting{who_.value("name").toString(), moment, news, chair_ ? chair_->tool() : QString(), now, now + lasts(moment), false,
+                       wisher_->uneven()};
+    const QString at = waiting_->visitor + '/' + talk::shelfOf(moment, news, waiting_->uneven);
     const auto it = ready_.constFind(at);
     const bool tied = moment == "greet" || moment == "nearly" || moment == "done";
     if (it == ready_.constEnd() || (tied && it->wish != wisher_->wish()))
@@ -197,8 +199,19 @@ void Voice::tick() {
         waiting_->until = std::max(waiting_->until, now + lasts(waiting_->moment));
         return;
     }
+    // The hair of the one in the chair may have been evened out, or the other way, since this was wanted.
+    if (wisher_ && waiting_->visitor == who_.value("name").toString() && waiting_->uneven != wisher_->uneven()) {
+        const bool other = talk::shelfOf(waiting_->moment, waiting_->news, waiting_->uneven)
+            != talk::shelfOf(waiting_->moment, waiting_->news, wisher_->uneven());
+        waiting_->uneven = wisher_->uneven();
+        if (other) {
+            waiting_->since = now;
+            waiting_->recalled = false;
+            fetch(who_, waiting_->moment, {wisher_->wish()}, waiting_->news);
+        }
+    }
     const Waiting w = *waiting_;
-    const QString shelf = w.moment == "react" ? "react-" + w.news : w.moment;
+    const QString shelf = talk::shelfOf(w.moment, w.news, w.uneven);
     auto it = ready_.find(w.visitor + '/' + shelf);
     // The wish of the one who is leaving is gone with them.
     const bool tied = w.moment == "greet" || w.moment == "nearly" || w.moment == "done";
@@ -274,7 +287,7 @@ void Voice::seated() {
         waiting_.reset();
     const QVariantMap next = door_->visitor(door_->peek()).value("visitor").toMap();
     // Of earlier words only the hello and the goodbye that is still to come are kept.
-    const QString leaving = waiting_ ? waiting_->visitor + '/' + waiting_->moment : QString();
+    const QString leaving = waiting_ ? waiting_->visitor + '/' + talk::shelfOf(waiting_->moment, waiting_->news, waiting_->uneven) : QString();
     for (auto i = ready_.begin(); i != ready_.end();)
         i = i.key() == name + "/greet" || i.key() == leaving ? std::next(i) : ready_.erase(i);
     const auto greet = ready_.constFind(name + "/greet");
@@ -662,8 +675,9 @@ void Voice::newWish(const QString &wish) {
     for (const char *moment : {"nearly", "done"}) { // they come again, for the new wish
         once_.remove(moment);
         once_.remove(QStringLiteral("ahead ") + moment);
-        ready_.remove(name + moment);
-        asked_.remove(name + moment);
+        const QString shelf = talk::shelfOf(moment, {}, wisher_->uneven());
+        ready_.remove(name + shelf);
+        asked_.remove(name + shelf);
         if (waiting_ && waiting_->moment == moment)
             waiting_.reset();
     }

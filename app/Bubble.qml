@@ -1,6 +1,7 @@
 import QtQuick
 
 // A wish in pictures: the tool, the jar of colour, or both. A half heart says "nearly", a whole one "just right".
+// Where hair was left long, "nearly" is a picture of that place instead.
 // It takes no touches: the hair behind it can still be reached.
 Item {
     id: bubble
@@ -13,9 +14,16 @@ Item {
     property string drawn: "dots" // stays while the bubble fades
     onPictureChanged: if (picture) drawn = picture
     readonly property bool talking: picture !== ""
-    onShowingChanged: if (showing) kind = showing
+    property string uneven       // as the wisher names it
+    property string hint         // the picture of the place, "bubble-left"; stays while the bubble fades
+    function note() {
+        if (showing)
+            hint = showing === "nearly" && uneven.startsWith("long-") ? uneven.replace("long", "bubble") : ""
+    }
+    onShowingChanged: { if (showing) kind = showing; note() }
+    onUnevenChanged: note()
 
-    width: (talking ? 128 : row.width) + 40
+    width: (talking || hint ? 128 : row.width) + 40
     height: 116
     opacity: showing || talking ? 1 : 0
     visible: opacity > 0
@@ -58,9 +66,19 @@ Item {
         sourceSize: Qt.size(160, 160)
     }
 
+    Image {
+        objectName: "bubble-hint"
+        anchors.centerIn: parent
+        visible: !bubble.talking && bubble.hint !== ""
+        width: 100
+        height: 100
+        source: bubble.hint ? bubble.folder + "/" + bubble.hint + ".svg" : ""
+        sourceSize: Qt.size(200, 200)
+    }
+
     Row {
         id: row
-        visible: !bubble.talking
+        visible: !bubble.talking && !bubble.hint
         anchors.centerIn: parent
         spacing: 10
         Repeater {

@@ -26,6 +26,28 @@ static QVariantMap read(const QString &path) {
 class VoiceTest : public QObject {
     Q_OBJECT
 private slots:
+    void unevenHairIsSaidHonestlyAndNeverPraised() {
+        talk::Facts f = juno("mirror", {"shorter"});
+        f.uneven = "long-right";
+        const QString sent = QJsonDocument::fromJson(talk::chatRequest(f)).object().value("messages").toArray()[1]
+                                 .toObject().value("content").toString();
+        QVERIFY(sent.startsWith("{\"evenness\":\"longer on the right\","));
+        for (const char *praise : {"Wow, I love my new hair!", "It looks great!", "That is just right!", "So lovely!"})
+            QVERIFY2(!talk::fits(praise, f, "shorter"), praise);
+        for (const char *uneven : {"long-left", "long-right", "long-lock", "bare-left", "bare-right", "bare-patch"})
+            for (const char *moment : {"nearly", "done", "compliment", "mirror", "bye"}) {
+                f.moment = moment;
+                f.uneven = uneven;
+                const QString own = talk::ownSentence(moment, "shorter", uneven);
+                QVERIFY2(talk::fits(own, f, "shorter"), qPrintable(own));
+                QCOMPARE(f.shelf(), QString(moment) + "-" + uneven); // never said of hair that is even
+            }
+        QCOMPARE(talk::ownSentence("mirror", "shorter", "long-left"), "Ha, one side is wild! I like it!");
+        f.uneven.clear();
+        f.moment = "mirror";
+        QCOMPARE(f.shelf(), "mirror");
+        QVERIFY(talk::fits("Wow, I love my new hair!", f, "shorter"));
+    }
     void theRequestHoldsTheGamesFactsAndNothingElse() {
         talk::Facts f = juno("nearly", {"brush+#efcf6a"});
         f.brushed = 100;
@@ -42,7 +64,7 @@ private slots:
         QCOMPARE(messages.size(), 2);
         QCOMPARE(messages[0].toObject().value("role").toString(), "system");
         QCOMPARE(messages[1].toObject().value("content").toString(),
-                 "{\"hair\":{\"brushed\":100,\"colour\":60,\"curlier\":0,\"shorter\":0},"
+                 "{\"evenness\":\"even\",\"hair\":{\"brushed\":100,\"colour\":60,\"curlier\":0,\"shorter\":0},"
                  "\"happened\":[{\"amount\":\"some\",\"colour\":\"pink\",\"did\":\"coloured\",\"side\":\"left\"}],\"moment\":\"nearly\","
                  "\"said\":[\"Hello!\"],\"visitor\":{\"age\":\"child\",\"character\":\"curious\",\"name\":\"Juno\",\"sex\":\"female\"},"
                  "\"wishes\":[\"brush+yellow\"]}");
@@ -383,7 +405,7 @@ private slots:
             return m.at(i).toObject().value("content").toString();
         };
         QCOMPARE(content(f, 1),
-                 "{\"hair\":{\"brushed\":0,\"colour\":0,\"curlier\":0,\"shorter\":0},\"happened\":[],"
+                 "{\"evenness\":\"even\",\"hair\":{\"brushed\":0,\"colour\":0,\"curlier\":0,\"shorter\":0},\"happened\":[],"
                  "\"heard\":\"do you want pink\",\"moment\":\"answer\",\"said\":[],"
                  "\"talk\":[{\"hairdresser\":\"hello\",\"visitor\":\"Hello!\"}],"
                  "\"visitor\":{\"age\":\"child\",\"character\":\"curious\",\"name\":\"Juno\",\"sex\":\"female\"},"

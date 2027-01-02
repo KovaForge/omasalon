@@ -55,6 +55,7 @@ Only to `https://api.minimax.io`, and no redirect is followed. `OMASALON_VOICE_S
    - `visitor`: name, sex, age group and `character`, from the visitor's data file;
    - `moment`, and for a remark on something new, `news`;
    - `wishes`, and `hair`: how far each part of the wish has come, in per cent;
+   - `evenness`: "even", or where not: "longer on the left", "longer on the right", "one lock longer", "colour missing on the left", "colour missing on the right", "colour missing in a patch". While it is not even, a sentence that praises the hair is not said, and "nearly", "done", the compliment, the mirror and the goodbye are kept apart from those for even hair;
    - `happened`: up to five of the last things done in this visit, each with the tool, the side (the visitor's left, right, middle or top), a rough amount and the colour used, or `undo`. It is empty in the request for who comes next;
    - `said`: this visitor's last four sentences, so that none is repeated;
    - `jars`: for a question, the names of the salon's twelve colours.

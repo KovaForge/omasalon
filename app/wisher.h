@@ -18,6 +18,9 @@ class Wisher : public QObject {
     Q_PROPERTY(qreal pace MEMBER pace_ NOTIFY paceChanged)                // the tests are in a hurry
     Q_PROPERTY(QString showing READ showing NOTIFY showingChanged)        // "", "wish", "nearly" or "done"
     Q_PROPERTY(QString wish READ wish NOTIFY wishChanged)                 // "brush+#efcf6a"
+    // Where the hair is uneven, as the core sees it: "", "long-left", "long-right", "long-lock", "bare-left",
+    // "bare-right" or "bare-patch". Left and right are the player's.
+    Q_PROPERTY(QString uneven READ uneven NOTIFY unevenChanged)
     Q_PROPERTY(QVariantList parts READ parts NOTIFY wishChanged)          // the pictures of it
 public:
     explicit Wisher(QObject *parent = nullptr);
@@ -28,6 +31,7 @@ public:
     void setAwake(bool awake);
     QString showing() const { return showing_; }
     QString wish() const { return wish_; }
+    QString uneven() const { return uneven_; }
     QVariantList parts() const;
 
     // A wish by name, for the tests and for a picture of one: "brush", "shorter", "curly", "straight" and
@@ -50,11 +54,13 @@ signals:
     void paceChanged();
     void showingChanged();
     void wishChanged();
+    void unevenChanged();
     void fulfilled(); // once for each visit
 
 private:
     static std::vector<salon_Want> wants(const QString &wish);
-    int judge(); // 0 not yet, 1 nearly, 2 just right
+    int judge(); // 0 not yet, 1 nearly, 2 just right; also looks where the hair is uneven
+    void found(const QString &uneven);
     void forget();
     void greet();
     void worked();
@@ -65,7 +71,7 @@ private:
 
     QPointer<Chair> chair_;
     QStringList colours_;
-    QString wish_, showing_, before_; // before_: what the last visitor asked for
+    QString wish_, showing_, before_, uneven_; // before_: what the last visitor asked for
     bool awake_ = false, greeted_ = false, told_ = false;
     qreal pace_ = 1;
     QTimer greeting_, pause_, gone_, quiet_; // quiet_: no bubble again before this has run out

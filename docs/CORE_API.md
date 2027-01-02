@@ -1,4 +1,4 @@
-# The core and the window (3D, API 8)
+# The core and the window (3D, API 9)
 
 The game is two programs in one. They can be built and tested apart, as long as this page stays true.
 
@@ -100,6 +100,19 @@ The core measures the hair that is seen, each strand by the room it takes, and c
 | Colour | 5 | 40% more of the hair is within 60 (red, green and blue added up) of the colour | Over 10% is that colour already |
 
 Half of the way is "nearly". A wish of two parts is as far as its slower part. None of the six visitors arrives with curl as the core counts it, so "straighter" is not asked yet.
+
+### Even or not
+The same call says in `place` where the hair is uneven, and then a wish is at most "nearly". Only the strands that are seen from the front count (the middle of the strand no further back than z = -40), and each is compared with itself as it arrived, so a style that starts uneven is not blamed.
+
+| `place` | Meaning | When |
+|---|---|---|
+| 0 | even | |
+| 1, 2 | left longer on the player's left or right | That side keeps over 0.2 more of its length than the other, is over 18 units longer, and does not end more than 25 units higher (the last is not asked of curls) |
+| 3 | one lock left long | The strands in one square of 55 units keep over 0.45 more than the hair as a whole and are over 25 units longer |
+| 4, 5 | colour missed on the left or right | One side has over 30 % more of its length without the colour |
+| 6 | a patch missed | One square has over 60 % more without it, in hair that mostly has it |
+
+Left and right are as the player sees the visitor from the front; with the head turned they are not turned with it. Colour is looked at from half of the wish on. The limits come from cutting all six visitors in the core: a stroke that is tilted, or two halves 20 units apart in height, stays even.
 
 ## The character
 

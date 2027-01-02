@@ -46,6 +46,9 @@ Touch in Blood's Linux window would be a useful improvement in Blood itself. It 
 - The desktop is labwc on Wayland with Qt 6.12. OpenGL runs through Zink on the chip's Vulkan driver.
 - 3 GB of memory is shared with the whole desktop.
 
+## Kind, but honest (2 January 2027)
+The owner saw a visitor with hair nearly gone on one side be thanked and praised. From version 0.2.2 the core measures evenness from the lengths it already has (no camera, and no picture is sent anywhere), and a wish is not "just right" while the hair is uneven. The Done button is a hand mirror instead of a tick, which read as "correct".
+
 ## Clean room log
 
 | Date | Source | Read by | Role |

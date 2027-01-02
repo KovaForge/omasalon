@@ -95,6 +95,7 @@ private:
         QString visitor, moment, news, tool; // `tool`: what was in hand when it was wanted
         qint64 since = 0, until = 0;
         bool recalled = false;
+        QString uneven; // the hair as it was when this was wanted
     };
     talk::Facts facts(const QVariantMap &visitor, const QString &moment, const QString &news, const QStringList &wishes) const;
     void fetch(const QVariantMap &visitor, const QString &moment, const QStringList &wishes, const QString &news = {});

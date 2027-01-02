@@ -195,6 +195,7 @@ Window {
             folder: window.lookFolder
             parts: wisher.parts
             showing: wisher.showing
+            uneven: wisher.uneven
             picture: window.voice ? window.voice.picture : ""
         }
 

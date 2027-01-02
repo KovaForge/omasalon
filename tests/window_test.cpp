@@ -489,6 +489,112 @@ private slots:
         chair->setSeated(true);
         QTest::touchEvent(w, screen).release(4, QPoint(470, 320));
     }
+    // An even cut passes, the same on one side only does not, nor does a lock that was left, and what a child of
+    // four cannot avoid does: for all six visitors.
+    void onlyAnEvenCutIsJustRight() {
+        const auto cut = [](Chair &c, float x0, float y0, float x1, float y1) {
+            Core &core = const_cast<Core &>(c.core()); // the scissors in front of the face, without a window
+            const auto at = [](float x, float y) { return salon_Reach{{0, 0, 2000}, {x, y, 0}, {x, y, 0}, 9}; };
+            QCOMPARE(core.begin(), Core::Ok);
+            const int n = std::max(1, int(std::abs(x1 - x0) / 12));
+            for (int i = 0; i < n; i++) {
+                salon_Reach r = at(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n);
+                r.to = at(x0 + (x1 - x0) * (i + 1) / n, y0 + (y1 - y0) * (i + 1) / n).to;
+                core.apply(Core::Cut, r, 1, 0);
+            }
+            core.end();
+        };
+        const auto verdict = [](const Chair &c) {
+            salon_Verdict v{};
+            c.core().judge({{2, 0}}, v);
+            return v;
+        };
+        for (const QString &who : {"juno", "nell", "sami", "ada", "ruth", "kofi"}) {
+            const QVariantMap visitor = door->visitor(who).value("visitor").toMap();
+            Chair c;
+            const auto sit = [&] {
+                c.setCharacter({});
+                c.setCharacter(visitor);
+            };
+            const QByteArray name = who.toUtf8();
+            sit();
+            QVERIFY2(verdict(c).place == 0, name); // a style that starts uneven is not blamed
+            if (who == "ada") { // her hair is long: one stroke this high is not yet 15 percent of it
+                for (float y : {90.f, 60.f, 30.f, 0.f, -40.f})
+                    cut(c, -220, y, 220, y);
+            } else {
+                cut(c, -220, 60, 220, 60);
+            }
+            QVERIFY2(verdict(c).place == 0 && verdict(c).state == 2, name);
+            sit();
+            cut(c, -220, 70, 220, 50); // a hand that tilts
+            QVERIFY2(verdict(c).place == 0, name);
+            sit();
+            // The side that hangs longest: Ada's style is shorter on one side already.
+            const bool left = who == "ada";
+            cut(c, left ? -220 : 10, 60, left ? -10 : 220, 60);
+            QVERIFY2(verdict(c).place == (left ? 2u : 1u) && verdict(c).state < 2, name);
+        }
+        // Kofi's short curls are cut by rubbing over them.
+        const QVariantMap kofi = door->visitor("kofi").value("visitor").toMap();
+        Chair c;
+        const auto rub = [&](float x0, float x1) {
+            for (float y = 160; y >= -60; y -= 22)
+                cut(c, x0, y, x1, y);
+        };
+        c.setCharacter(kofi);
+        rub(-150, 150);
+        QCOMPARE(verdict(c).place, 0u);
+        QCOMPARE(verdict(c).state, 2u);
+        // As on the owner's picture: nearly all gone on one side, thick on the other.
+        c.setCharacter({});
+        c.setCharacter(kofi);
+        rub(10, 150);
+        QCOMPARE(verdict(c).place, 1u);
+        QCOMPARE(verdict(c).state, 1u);
+        // A lock that was left in the middle of the cut hair.
+        const QVariantMap nell = door->visitor("nell").value("visitor").toMap();
+        c.setCharacter(nell);
+        for (float y : {90.f, 60.f, 30.f, 0.f, -40.f}) {
+            cut(c, -220, y, 30, y);
+            cut(c, 130, y, 220, y);
+        }
+        QVERIFY(verdict(c).place != 0);
+        QVERIFY(verdict(c).state < 2);
+    }
+    // The bubble shows the place, and Done works all the same.
+    void anUnevenCutIsShownAsThatAndDoneStillWorks() {
+        w->setProperty("pace", 0.5);
+        QVERIFY(wisher()->ask("shorter"));
+        QSignalSpy met(wisher(), &Wisher::fulfilled);
+        chair->setProperty("tool", "cut");
+        for (int x = 20; x <= 260; x += 30) { // one side only, as the player sees it
+            chair->press(QPointF(x, -20));
+            QTest::qWait(20);
+            chair->release(false);
+        }
+        for (int y = -120; y <= 100 && wisher()->uneven().isEmpty(); y += 20) {
+            chair->press(QPointF(20, y));
+            for (int x = 40; x <= 260; x += 20) {
+                chair->drag(QPointF(x, y));
+                QTest::qWait(20);
+            }
+            chair->release(false);
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!wisher()->uneven().isEmpty(), 5000);
+        QCOMPARE(met.count(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(wisher()->showing(), "nearly", 30000);
+        QObject *hint = w->findChild<QObject *>("bubble-hint");
+        QVERIFY(hint);
+        QTRY_VERIFY_WITH_TIMEOUT(hint->property("visible").toBool(), 5000);
+        QTest::qWait(300);
+        picture("3-uneven");
+        tap("done"); // uneven hair never holds the visitor back
+        QCOMPARE(phase(), "goodbye");
+        w->setProperty("pace", 0.02);
+        QTRY_COMPARE_WITH_TIMEOUT(phase(), "here", 30000);
+        w->setProperty("pace", 0.05);
+    }
     void aWishIsShownAndMetInPictures() {
         w->setProperty("pace", 0.5);
         QSignalSpy met(wisher(), &Wisher::fulfilled);

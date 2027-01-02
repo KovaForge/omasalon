@@ -102,7 +102,7 @@ void Speaker::fetch(const talk::Facts &facts, const QString &voice, const QStrin
         }
         auto line = talk::chatAnswer(body, facts);
         if (!line) { // no answer, or one that is not said: a kept one, else our own
-            const QString own = talk::ownSentence(facts.moment, fallback);
+            const QString own = talk::ownSentence(facts.moment, fallback, facts.uneven);
             if (giveKept(facts) || own.isEmpty() || facts.said.contains(own))
                 return emit done(facts);
             line = talk::Line{fallback, own};

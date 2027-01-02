@@ -61,6 +61,7 @@ void Wisher::forget() {
     if (!wish_.isEmpty())
         before_ = wish_;
     wish_.clear();
+    found({});
     greeted_ = told_ = false;
     if (awake_)
         greeting_.start(paced(Greet));
@@ -94,6 +95,7 @@ bool Wisher::ask(const QString &wish) {
 void Wisher::change(const QString &wish) {
     if (wish == wish_ || !ask(wish))
         return;
+    judge(); // another wish may find a colour missing
     greeted_ = true;
     greeting_.stop();
     pause_.stop();
@@ -157,7 +159,16 @@ int Wisher::judge() {
     salon_Verdict v{};
     if (!chair_ || wish_.isEmpty() || chair_->core().judge(wants(wish_), v) != Core::Ok)
         return 0;
+    static const char *const places[] = {"", "long-left", "long-right", "long-lock", "bare-left", "bare-right", "bare-patch"};
+    found(v.place < std::size(places) ? places[v.place] : "");
     return int(v.state);
+}
+
+void Wisher::found(const QString &uneven) {
+    if (uneven_ == uneven)
+        return;
+    uneven_ = uneven;
+    emit unevenChanged();
 }
 
 // A stroke has ended, or one was taken back.

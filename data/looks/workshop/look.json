@@ -32,7 +32,7 @@
         {"do": "grow", "icon": "grow.svg", "x": 714, "y": 564, "size": 88},
         {"do": "undo", "icon": "undo.svg", "x": 813, "y": 564, "size": 88},
         {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 912, "y": 564, "size": 88},
-        {"do": "done", "icon": "done.svg", "x": 48, "y": 48, "size": 96}
+        {"do": "done", "icon": "done-finished.svg", "x": 48, "y": 48, "size": 96}
       ],
       "floorAt": 650,
       "bubble": [690, 318],
@@ -69,7 +69,7 @@
         {"do": "grow", "icon": "grow.svg", "x": 465, "y": 830, "size": 100},
         {"do": "undo", "icon": "undo.svg", "x": 575, "y": 830, "size": 100},
         {"do": "sound", "icon": "sound.svg", "off": "sound-off.svg", "x": 685, "y": 830, "size": 100},
-        {"do": "done", "icon": "done.svg", "x": 357, "y": 32, "size": 96}
+        {"do": "done", "icon": "done-finished.svg", "x": 357, "y": 32, "size": 96}
       ],
       "floorAt": 950,
       "bubble": [500, 640],

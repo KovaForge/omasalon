@@ -309,7 +309,7 @@ test "a coil is drawn in one colour, however it was dyed, and a cut curl is smal
 }
 
 priv fn ask(s: salon.State, what: u32, colour: u32) -> salon.Verdict {
-    let out = salon.Verdict { state: 0, possible: 0, done: [0.0f32; 2] }
+    let out = salon.Verdict { state: 0, possible: 0, done: [0.0f32; 2], place: 0u32 }
     let wants = [salon.Want { what: what, colour: colour }]
     assert salon.judge(s, wants, mut out) == salon.OK
     out
@@ -346,7 +346,7 @@ test "a wish of two parts is just right when both are" {
     assert ask(s, salon.STRAIGHTER, 0).possible == 1
     assert ask(s, salon.CURLIER, 0).possible == 1
     assert ask(styled(2, 0.0f32), salon.CURLIER, 0).possible == 0
-    let out = salon.Verdict { state: 0, possible: 0, done: [0.0f32; 2] }
+    let out = salon.Verdict { state: 0, possible: 0, done: [0.0f32; 2], place: 0u32 }
     let wants = [salon.Want { what: salon.SHORTER, colour: 0 }, salon.Want { what: salon.BRUSHED, colour: 0 }]
     stroke(mut s, salon.CUT, reach(-220.0f32, 40.0f32, 220.0f32, 40.0f32, 14.0f32), 1.0f32, 0)
     assert salon.judge(s, wants, mut out) == salon.OK

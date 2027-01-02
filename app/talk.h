@@ -29,6 +29,8 @@ struct Facts {
     QString character;      // the visitor's, from their data file
     // What the child did in the game, oldest first. Each entry is an object, so that another kind can be added.
     QJsonArray happened;
+    // Where the hair is uneven, as the window names it ("long-left"), or empty when it is even.
+    QString uneven;
     QString news;           // for "react": "colour green", "cut", "curls" or "undo"
     QStringList said;       // the last sentences of this visitor, not to be said again
     // Only for the moment "answer", to what the hairdresser said: the checked text, and the last two exchanges,
@@ -36,8 +38,14 @@ struct Facts {
     QString heard;
     QJsonArray talk;
     // Where sentences of this moment are kept.
-    QString shelf() const { return moment == "react" ? "react-" + news : moment; }
+    QString shelf() const;
 };
+
+// Where sentences of a moment are kept. Words about uneven hair are kept apart from the others, so that one is
+// never said for the other.
+QString shelfOf(const QString &moment, const QString &news, const QString &uneven);
+// The same place as it is told to the service: "even", "longer on the left", "colour missing in a patch".
+QString unevenness(const QString &uneven);
 
 struct Line {
     QString wish; // as the window names it: "brush+#efcf6a"
@@ -62,7 +70,7 @@ bool fits(const QString &text, const Facts &facts, const QString &wish);
 // Hello, done and goodbye come first when the day's sentences run low.
 bool comesFirst(const QString &moment);
 // Our own sentence, for when the service has none. Empty for a moment that can pass in silence.
-QString ownSentence(const QString &moment, const QString &wish);
+QString ownSentence(const QString &moment, const QString &wish, const QString &uneven = {});
 
 // The sentences that are the same for everybody, spoken once for a visitor and then kept.
 enum class Fixed { Think, Pardon, TellGrownUp, LoveTalking, LikeItHere };
