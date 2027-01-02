@@ -35,7 +35,9 @@ if [ "$arch" = x86_64 ]; then
   (cd "$work" && PKGDEST="$work" PKGEXT=.pkg.tar.zst makepkg --nodeps --noconfirm)
 else
   # makepkg refuses to run as root, so the container has a user of its own for it.
-  podman run --rm --arch arm64 -v "$work:/work:rw" "$builder" bash -euc '
+  slow=1
+  [ "$(uname -m)" = aarch64 ] || slow=8 # emulated: the tests get eight times as long
+  podman run --rm --arch arm64 -e SALON_TEST_SLOW="$slow" -v "$work:/work:rw" "$builder" bash -euc '
     useradd -m builder; cp -r /work /home/builder/w; chown -R builder /home/builder/w
     runuser -u builder -- bash -euc "cd ~/w && PKGDEST=~/w makepkg --nodeps --noconfirm"
     cp /home/builder/w/*.pkg.tar.* /work/'
