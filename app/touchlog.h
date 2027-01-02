@@ -28,6 +28,10 @@ public:
     bool eventFilter(QObject *, QEvent *e) override {
         if (e->type() == QEvent::TouchBegin || e->type() == QEvent::TouchUpdate || e->type() == QEvent::TouchEnd) {
             const qint64 now = clock_.nsecsElapsed();
+            dropDelivered();
+            // A press or lift is delivered at once. One that nobody has claimed by the next turn of the event loop
+            // changed nothing, and must not be timed with a later change, of this finger or of the game's own.
+            QMetaObject::invokeMethod(this, [this] { dropDelivered(); }, Qt::QueuedConnection);
             for (const QEventPoint &p : static_cast<QTouchEvent *>(e)->points())
                 if (p.state() != QEventPoint::Stationary)
                     arrived_.push_back({now, p.id(), p.state()});
@@ -90,6 +94,10 @@ public slots:
 
 private:
     struct Event { qint64 at; int finger; QEventPoint::State state; };
+    // Only moves are held back by Qt Quick: they stay until the next picture is prepared.
+    void dropDelivered() {
+        std::erase_if(arrived_, [](const Event &e) { return e.state != QEventPoint::Updated; });
+    }
     QElapsedTimer clock_;
     std::vector<Event> arrived_;
     std::vector<qint64> changed_, inPicture_;

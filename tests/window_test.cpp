@@ -312,6 +312,32 @@ private slots:
         const QString line = log->line();
         QVERIFY2(line.startsWith("touch: 2 reactions, "), qPrintable(line)); // the first finger, down and up
     }
+    // A tap that does nothing on a screen at rest must not be timed with what comes later. No picture is drawn
+    // between the tap and what follows it here, as on a screen at rest.
+    void anOldTapIsNotTimedWithALaterChange() {
+        chair->timeTouches(w);
+        TouchLog *log = chair->timed();
+        chair->setProperty("tool", "cut");
+        QVERIFY(pictured());
+        const QPoint beside(900, 40), head(470, 320);
+        auto tapBeside = [&] {
+            QTest::touchEvent(w, screen).press(1, beside);
+            QTest::touchEvent(w, screen).release(1, beside);
+        };
+        tapBeside();
+        QCoreApplication::sendPostedEvents(log); // the event loop's next turn
+        chair->setProperty("tool", "colour"); // a change of the game's own, no finger
+        QVERIFY(pictured());
+        QCOMPARE(log->line(), QString());
+        tapBeside();
+        QTest::qSleep(700);
+        QTest::touchEvent(w, screen).press(1, head); // the same finger number again
+        QVERIFY(pictured());
+        const QString line = log->line();
+        QVERIFY2(line.startsWith("touch: 1 reactions, "), qPrintable(line));
+        QVERIFY2(line.section("worst ", 1).section(' ', 0, 0).toDouble() < 600, qPrintable(line));
+        QTest::touchEvent(w, screen).release(1, head);
+    }
     void aTileTappedWhenNothingHappensWorks() {
         QTest::touchEvent(w, screen).press(1, tile("colour"));
         QTest::touchEvent(w, screen).release(1, tile("colour"));
