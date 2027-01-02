@@ -184,22 +184,30 @@ priv fn sleeve(mut m: Mesh, w: Who, a: V3, through: V3, b: V3, from: f32, to: f3
         m.tube(points, radii, sides, colour)
         return
     }
-    // One tube for each band along the arm, so that the edges are straight.
-    let from_at = 0u64
-    for band in 0..ends.len() + 1 {
-        let to_at = if band < ends.len() { ends[band] } else { points.len() - 1 }
-        let some: Vec<V3> = []
-        let thick: Vec<f32> = []
-        for i in from_at..to_at + 1 {
-            some.push(points[i])
+    // One tube, so that no gap opens between two bands. The ring where a band ends is there twice, once in each
+    // colour, so that the edges are straight.
+    let all: Vec<V3> = []
+    let thick: Vec<f32> = []
+    let paint: Vec<V3> = []
+    let band = 0u64
+    for i in 0..points.len() {
+        all.push(points[i])
+        thick.push(radii[i])
+        paint.push(if band % 2 == 1 && band < 6 { hex(w.trim) } else { colour })
+        if band < ends.len() && ends[band] == i {
+            band += 1
+            all.push(points[i])
             thick.push(radii[i])
+            paint.push(if band % 2 == 1 && band < 6 { hex(w.trim) } else { colour })
         }
-        m.tube(some, thick, sides, if band % 2 == 1 && band < 6 { hex(w.trim) } else { colour })
-        from_at = to_at
     }
+    let first = m.col.len()
+    m.tube(all, thick, sides, colour)
+    let ring = sides + 1
+    for i in 0..paint.len() { for j in 0..ring { m.col[first + i * ring + j] = paint[i] } }
 }
 
-priv fn limbs(mut m: Mesh, w: Who) {
+priv fn limbs(mut m: Mesh, mut bare: Mesh, w: Who) {
     let s = w.s
     let c = w.chest_at
     let top = hex(w.top)
@@ -214,11 +222,11 @@ priv fn limbs(mut m: Mesh, w: Who) {
         sleeve(mut m, w, shoulder, elbow, wrist, 34.0f32 * s, 18.0f32 * s, 18, 2, top, w.name == "kofi")
         // The hand lies in the lap, above the knees and apart from them.
         let palm = v(side * 33.0f32 * s, seat + 66.0f32, 92.0f32)
-        m.blob(palm, v(17.0f32 * s, 11.0f32 * s, 15.0f32 * s), 2.4f32, 12, 20, skin_colour)
+        bare.blob(palm, v(17.0f32 * s, 11.0f32 * s, 15.0f32 * s), 2.4f32, 12, 20, skin_colour)
         for i in 0..4u64 {
             let x = palm.x + (i.to_f32() - 1.5f32) * 7.4f32 * s
             let root = v(x, palm.y - 3.0f32, palm.z + 8.0f32)
-            sleeve(mut m, w, root, v(x - side * 2.0f32, root.y - 7.0f32, root.z + 9.0f32), v(x - side * 5.0f32, root.y - 17.0f32 * s, root.z + 9.0f32), 4.2f32 * s, 3.6f32 * s, 14, 4, skin_colour, false)
+            sleeve(mut bare, w, root, v(x - side * 2.0f32, root.y - 7.0f32, root.z + 9.0f32), v(x - side * 5.0f32, root.y - 17.0f32 * s, root.z + 9.0f32), 4.2f32 * s, 3.6f32 * s, 14, 4, skin_colour, false)
         }
         let hip = v(side * 48.0f32 * s, seat + 12.0f32, -18.0f32)
         let knee = v(side * 70.0f32 * s, seat + 22.0f32, 80.0f32)
@@ -229,11 +237,13 @@ priv fn limbs(mut m: Mesh, w: Who) {
     }
 }
 
-pub fn body(w: Who) -> Mesh {
+/// The clothes, and what of the body is bare: the clothes have the grain of linen, and skin has none.
+pub fn body(w: Who) -> (Mesh, Mesh) {
     let s = w.s
     let m = Mesh.new()
+    let bare = Mesh.new()
     torso(mut m, w)
-    limbs(mut m, w)
+    limbs(mut m, mut bare, w)
     let trim = hex(w.trim)
     let top = torso_top(w)
     let skin_colour = hex(w.skin)
@@ -282,7 +292,7 @@ pub fn body(w: Who) -> Mesh {
     if w.name == "ada" {
         // A wrap top: the open neck, two gold edges crossing, and a zigzag border below.
         let low = v(0.0f32, y - 78.0f32, 0.0f32)
-        patch(mut m, w, v(-34.0f32, y, 0.0f32), low, v(1.0f32, y - 77.0f32, 0.0f32), v(34.0f32, y, 0.0f32), 1.6f32, skin_colour)
+        patch(mut bare, w, v(-34.0f32, y, 0.0f32), low, v(1.0f32, y - 77.0f32, 0.0f32), v(34.0f32, y, 0.0f32), 1.6f32, skin_colour)
         band(mut m, w, v(38.0f32, y + 2.0f32, 0.0f32), low, 6.0f32, 3.0f32, trim)
         band(mut m, w, v(-38.0f32, y + 2.0f32, 0.0f32), v(4.0f32, y - 84.0f32, 0.0f32), 6.0f32, 3.4f32, trim)
         band(mut m, w, v(4.0f32, y - 82.0f32, 0.0f32), v(-52.0f32, y - 128.0f32, 0.0f32), 6.0f32, 3.4f32, trim)
@@ -321,5 +331,6 @@ pub fn body(w: Who) -> Mesh {
             m.blob(v(12.0f32, h, chest_z(w, 12.0f32, h) + 2.0f32), v(6.0f32, 6.0f32, 3.0f32), 2.0f32, 6, 12, cream)
         }
     }
-    m
+    for i in 0..m.col.len() { m.col[i] = under_grain(m.col[i]) }
+    (m, bare)
 }

@@ -5,6 +5,7 @@
   {"name": "brows", "mesh": "brows.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.85, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
   {"name": "mouth", "mesh": "mouth.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.45, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
   {"name": "body", "mesh": "body.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.9, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
+  {"name": "hands", "mesh": "hands.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.9, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
   {"name": "glasses", "mesh": "glasses.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.3, "metalness": 0.2, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]},
   {"name": "bun-swirl", "mesh": "bun-swirl.mesh", "group": "turn", "colour": "#ffffff", "roughness": 0.6, "metalness": 0.0, "opacity": 1.0, "pivot": [0.0, 0.0, 0.0]}
 ]}
