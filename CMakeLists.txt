@@ -70,6 +70,13 @@ install(FILES packaging/${APP_ID}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons
 
 include(CTest)
 if(BUILD_TESTING)
+  # An emulated build (aarch64 on a PC) runs the same tests many times slower. Only the time they may take grows;
+  # what they check stays the same.
+  set(SALON_TEST_SLOW 1 CACHE STRING "How many times longer the tests may take")
+  math(EXPR touch_time "400 * ${SALON_TEST_SLOW}")
+  math(EXPR tiles_time "600 * ${SALON_TEST_SLOW}")
+  math(EXPR voice_time "120 * ${SALON_TEST_SLOW}")
+  math(EXPR function_time "300000 * ${SALON_TEST_SLOW}") # Qt Test's own limit for one test
   add_executable(core_test tests/core_test.cpp)
   target_link_libraries(core_test PRIVATE engine)
   add_test(NAME core COMMAND core_test)
@@ -78,7 +85,8 @@ if(BUILD_TESTING)
   target_compile_definitions(touch_test PRIVATE VISITOR="${CMAKE_SOURCE_DIR}/data/visitors/juno")
   target_link_libraries(touch_test PRIVATE engine Qt6::Quick Qt6::Quick3D Qt6::Test)
   add_test(NAME touch COMMAND touch_test)
-  set_tests_properties(touch PROPERTIES TIMEOUT 400 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+  set_tests_properties(touch PROPERTIES TIMEOUT ${touch_time}
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QTEST_FUNCTION_TIMEOUT=${function_time}")
   # The same window as the program's, with its tiles.
   qt_add_executable(window_test tests/window_test.cpp)
   qt_add_qml_module(window_test
@@ -92,13 +100,15 @@ if(BUILD_TESTING)
   target_compile_definitions(window_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
   target_link_libraries(window_test PRIVATE engine sound PkgConfig::PIPEWIRE ZXing::ZXing Qt6::Quick Qt6::Quick3D Qt6::Svg Qt6::Network Qt6::Test)
   add_test(NAME tiles COMMAND window_test)
-  set_tests_properties(tiles PROPERTIES TIMEOUT 600 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+  set_tests_properties(tiles PROPERTIES TIMEOUT ${tiles_time}
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QTEST_FUNCTION_TIMEOUT=${function_time}")
   qt_add_executable(voice_test tests/voice_test.cpp app/speaker.cpp app/speaker.h app/talk.cpp app/talk.h app/qr.cpp app/qr.h app/heard.cpp app/heard.h)
   target_include_directories(voice_test PRIVATE app)
   target_compile_definitions(voice_test PRIVATE DATA="${CMAKE_SOURCE_DIR}/data")
   target_link_libraries(voice_test PRIVATE ZXing::ZXing Qt6::Gui Qt6::Network Qt6::Test)
   add_test(NAME voice COMMAND voice_test)
-  set_tests_properties(voice PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+  set_tests_properties(voice PROPERTIES TIMEOUT ${voice_time}
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTEST_FUNCTION_TIMEOUT=${function_time}")
   add_executable(sound_test tests/sound_test.cpp)
   target_link_libraries(sound_test PRIVATE sound)
   add_test(NAME sound COMMAND sound_test ${CMAKE_SOURCE_DIR}/data/sounds)
