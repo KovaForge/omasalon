@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+<!-- Picture note: "stray lock". One long lock in the hair colour sticks out of short hair on the right side as the player sees it, with small open scissors at its end. No ball. -->
 <path d="M56 20 H184 Q220 20 220 56 V144 Q220 180 184 180 H136 L120 222 L106 180 H56 Q20 180 20 144 V56 Q20 20 56 20 Z" fill="#fffaf0" stroke="#8f7353" stroke-width="6" stroke-linejoin="round"/>
-<ellipse cx="120" cy="108" rx="48" ry="54" fill="#f8e6cb" stroke="#8f7353" stroke-width="4"/>
-<path d="M72 96 Q76 56 120 54 Q164 56 168 96 Q150 78 120 76 Q92 78 72 96 Z" fill="#8f7353"/>
-<path d="M74 104 Q50 116 58 132 Q64 144 48 150" fill="none" stroke="#8f7353" stroke-width="8" stroke-linecap="round"/>
-<circle cx="46" cy="150" r="10" fill="#b8643a"/>
+<ellipse cx="120" cy="112" rx="44" ry="50" fill="#f8e6cb" stroke="#8f7353" stroke-width="4"/><path d="M76 102 Q74 64 120 62 Q166 64 164 102 Q150 82 120 82 Q92 82 76 102 Z" fill="#8f7353"/><path d="M158 88 Q198 90 192 122 Q188 136 202 146" fill="none" stroke="#8f7353" stroke-width="13" stroke-linecap="round"/><g transform="translate(188 150) rotate(20) scale(0.85)"><path d="M0 0 L-18 -34 M0 0 L18 -34" stroke="#aeb6c2" stroke-width="9" stroke-linecap="round"/><path d="M0 0 L-18 -34 M0 0 L18 -34" stroke="#6f7785" stroke-width="3" stroke-linecap="round"/><path d="M0 0 L-10 20 M0 0 L10 20" stroke="#2f8f86" stroke-width="10" stroke-linecap="round"/><circle cx="-10" cy="30" r="11" fill="none" stroke="#2f8f86" stroke-width="8"/><circle cx="10" cy="30" r="11" fill="none" stroke="#2f8f86" stroke-width="8"/></g>
 </svg>
