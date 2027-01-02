@@ -115,50 +115,83 @@ Item {
             Button { anchors.horizontalCenter: parent.horizontalCenter; text: "Back"; onTapped: area.close() }
         }
 
-        Column {
+        // The title and Close stay where they are. What lies between them scrolls when the window is too low for it.
+        Item {
+            id: panel
             objectName: "grownups-panel"
             visible: area.page === "panel"
             anchors.centerIn: parent
             width: Math.min(parent.width - 64, 760)
-            spacing: talkRow.visible ? 8 : 14
-            Line { text: "For grown-ups: the visitors' voices"; font.pixelSize: 30; font.bold: true }
-            // While the camera is on, its picture needs the room: Close has to stay in the window.
-            Line { visible: !camera.scanning; text: "With a MiniMax key, visitors speak with voices made by AI. The game then sends to MiniMax (api.minimax.io): the game's visitor (name, sex, age group, character), the moment of the visit, the wish and how far it has come, what was done to the hair, the salon's colours, the visitor's last sentences, and the sentence to be spoken. It also says that the player is a child." }
-            Line { visible: !camera.scanning && !(area.voice && area.voice.talking); text: "Nothing else about your child is sent: no name, no microphone and no picture." }
-            Line { visible: !camera.scanning; text: "The camera is on only while you scan the key, and no picture is kept. Each new sentence costs a little on your MiniMax account, up to the daily number below. Without a key the game works as before." }
-            Line { visible: talkRow.visible; text: "Talking is for a grown-up: only somebody aged 16 or over should use the microphone button, as MiniMax does not let anybody younger give it personal information. The device turns your speech into text; no sound is stored or sent. Names, places, ages and phone numbers are taken out, but this can miss some. The text goes to MiniMax, which stores it in the United States and may use it to improve its service. Each answer counts as one sentence." }
-            Row {
-                id: talkRow
-                spacing: 14
-                visible: !camera.scanning && !!area.voice && area.voice.earHere && area.voice.key
-                Line { width: implicitWidth; anchors.verticalCenter: parent.verticalCenter; text: "Talking with visitors: " + (area.voice && area.voice.talking ? "on" : "off") }
-                Button { objectName: "talk-switch"; text: area.voice && area.voice.talking ? "Turn off" : "Turn on"; onTapped: area.voice.setTalking(!area.voice.talking) }
-            }
-            Line {
-                font.bold: true
-                text: !area.voice ? "" : area.voice.key ? "Voices are on. Sentences paid for today: " + area.voice.used + " of " + area.voice.limit + "."
-                    : "Voices are off: there is no key."
-            }
-            Scanner {
-                id: camera
-                visible: scanning
+            readonly property int gap: talkRow.visible ? 8 : 14
+            height: Math.min(parent.height - 32, title.height + parts.height + close.height + 2 * gap)
+            onVisibleChanged: scroll.contentY = 0
+
+            Line { id: title; text: "For grown-ups: the visitors' voices"; font.pixelSize: 30; font.bold: true }
+            Flickable {
+                id: scroll
+                objectName: "grownups-scroll"
+                y: title.height + panel.gap
                 width: parent.width
-                height: visible ? Math.min(parent.width * 0.45, 300) : 0
-                onFound: key => area.voice.saveKey(key)
+                height: parent.height - y - close.height - panel.gap
+                contentWidth: width
+                contentHeight: parts.height
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height
+                clip: true
+
+                Column {
+                    id: parts
+                    width: scroll.width
+                    spacing: panel.gap
+                    // While the camera is on, its picture needs the room: Close has to stay in the window.
+                    Line { visible: !camera.scanning; text: "With a MiniMax key, visitors speak with voices made by AI. The game then sends to MiniMax (api.minimax.io): the game's visitor (name, sex, age group, character), the moment of the visit, the wish and how far it has come, what was done to the hair, the salon's colours, the visitor's last sentences, and the sentence to be spoken. It also says that the player is a child." }
+                    Line { visible: !camera.scanning && !(area.voice && area.voice.talking); text: "Nothing else about your child is sent: no name, no microphone and no picture." }
+                    Line { visible: !camera.scanning; text: "The camera is on only while you scan the key, and no picture is kept. Each new sentence costs a little on your MiniMax account, up to the daily number below. Without a key the game works as before." }
+                    Line { visible: talkRow.visible; text: "Talking is for a grown-up: only somebody aged 16 or over should use the microphone button, as MiniMax does not let anybody younger give it personal information. The device turns your speech into text; no sound is stored or sent. Names, places, ages and phone numbers are taken out, but this can miss some. The text goes to MiniMax, which stores it in the United States and may use it to improve its service. Each answer counts as one sentence." }
+                    Row {
+                        id: talkRow
+                        spacing: 14
+                        visible: !camera.scanning && !!area.voice && area.voice.earHere && area.voice.key
+                        Line { width: implicitWidth; anchors.verticalCenter: parent.verticalCenter; text: "Talking with visitors: " + (area.voice && area.voice.talking ? "on" : "off") }
+                        Button { objectName: "talk-switch"; text: area.voice && area.voice.talking ? "Turn off" : "Turn on"; onTapped: area.voice.setTalking(!area.voice.talking) }
+                    }
+                    Line {
+                        font.bold: true
+                        text: !area.voice ? "" : area.voice.key ? "Voices are on. Sentences paid for today: " + area.voice.used + " of " + area.voice.limit + "."
+                            : "Voices are off: there is no key."
+                    }
+                    Scanner {
+                        id: camera
+                    onScanningChanged: scroll.contentY = 0 // its picture is at the top then
+                        visible: scanning
+                        width: parent.width
+                        height: visible ? Math.min(parent.width * 0.45, 300) : 0
+                        onFound: key => area.voice.saveKey(key)
+                    }
+                    Line { visible: camera.scanning; text: camera.trouble || "Show the camera a QR code that holds your key." }
+                    Row {
+                        spacing: 14
+                        Button { text: camera.scanning ? "Stop the camera" : "Scan the key"; onTapped: camera.scanning = !camera.scanning }
+                        Button { visible: area.voice !== null && area.voice.key; text: "Remove the key"; onTapped: area.voice.removeKey() }
+                    }
+                    Row {
+                        spacing: 14
+                        Line { width: implicitWidth; anchors.verticalCenter: parent.verticalCenter; text: "Sentences a day: " + (area.voice ? area.voice.limit : 0) }
+                        Button { text: "\u2212"; onTapped: area.voice.setLimit(area.voice.limit - 10) }
+                        Button { text: "+"; onTapped: area.voice.setLimit(area.voice.limit + 10) }
+                    }
+                }
             }
-            Line { visible: camera.scanning; text: camera.trouble || "Show the camera a QR code that holds your key." }
-            Row {
-                spacing: 14
-                Button { text: camera.scanning ? "Stop the camera" : "Scan the key"; onTapped: camera.scanning = !camera.scanning }
-                Button { visible: area.voice !== null && area.voice.key; text: "Remove the key"; onTapped: area.voice.removeKey() }
+            Rectangle { // shows that there is more, and where one is
+                visible: scroll.interactive
+                x: parent.width + 8
+                y: scroll.y + scroll.visibleArea.yPosition * scroll.height
+                width: 6
+                height: scroll.visibleArea.heightRatio * scroll.height
+                radius: 3
+                color: area.look.lid
             }
-            Row {
-                spacing: 14
-                Line { width: implicitWidth; anchors.verticalCenter: parent.verticalCenter; text: "Sentences a day: " + (area.voice ? area.voice.limit : 0) }
-                Button { text: "\u2212"; onTapped: area.voice.setLimit(area.voice.limit - 10) }
-                Button { text: "+"; onTapped: area.voice.setLimit(area.voice.limit + 10) }
-            }
-            Button { text: "Close"; onTapped: area.close() }
+            Button { id: close; y: parent.height - height; text: "Close"; onTapped: area.close() }
         }
     }
 }

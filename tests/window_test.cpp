@@ -756,6 +756,79 @@ private slots:
         QTRY_COMPARE(v.voice->mic(), "");
         w->setProperty("voice", QVariant());
     }
+    // The panel with everything that talking adds, on the iPad's window both ways, with the text as it is and larger.
+    void theGrownUpsPanelFitsBothWays() {
+        Visit v;
+        talkingVisit(v, false);
+        QTRY_VERIFY_WITH_TIMEOUT(v.moments.contains("greet"), 30000);
+        v.voice->setTalking(true);
+        QTRY_COMPARE_WITH_TIMEOUT(v.voice->mic(), "ready", 10000);
+        QQuickItem *area = nullptr;
+        for (QQuickItem *item : w->contentItem()->childItems())
+            if (item->objectName() == "grownups")
+                area = item;
+        QVERIFY(area);
+        // Every text, shown or not, and its size as built.
+        QList<std::pair<QQuickItem *, int>> texts;
+        std::function<void(QQuickItem *)> collect = [&](QQuickItem *item) {
+            if (item->property("text").isValid() && item->property("font").isValid())
+                texts << std::pair{item, item->property("font").value<QFont>().pixelSize()};
+            for (QQuickItem *child : item->childItems())
+                collect(child);
+        };
+        area->setProperty("page", "panel");
+        collect(area);
+        const auto found = [&](const QString &start) -> QQuickItem * {
+            for (const auto &[item, size] : std::as_const(texts))
+                if (item->property("text").toString().startsWith(start))
+                    return item;
+            return nullptr;
+        };
+        QQuickItem *title = found("For grown-ups"), *close = found("Close");
+        QVERIFY(title && close);
+        close = close->parentItem(); // the button
+        const auto inside = [&](QQuickItem *item) {
+            const QRectF r = item->mapRectToItem(area, item->boundingRect());
+            return item->isVisible() && r.height() > 0 && area->boundingRect().contains(r);
+        };
+        for (const double larger : {1.0, 1.5})
+            for (const QSize size : {QSize(1080, 810), QSize(810, 1080)}) {
+                for (const auto &[item, pixels] : std::as_const(texts)) {
+                    QFont font = item->property("font").value<QFont>();
+                    font.setPixelSize(qRound(pixels * larger));
+                    item->setProperty("font", font);
+                }
+                w->resize(size);
+                QTRY_COMPARE(area->size(), QSizeF(size));
+                QTest::qWait(300); // the layout settles
+                const QString what = QStringLiteral("%1 x %2, text x %3").arg(size.width()).arg(size.height()).arg(larger);
+                picture(qPrintable(QStringLiteral("panel-%1x%2-text%3").arg(size.width()).arg(size.height()).arg(qRound(larger * 100))));
+                QVERIFY2(inside(title), qPrintable("the title is cut off at " + what));
+                QVERIFY2(inside(close), qPrintable("Close is cut off at " + what));
+                // What does not fit between them is reached by dragging: the last button comes into sight.
+                QQuickItem *scroll = area->findChild<QQuickItem *>("grownups-scroll");
+                QQuickItem *last = found("+")->parentItem(), *view = scroll ? scroll : area;
+                const auto inView = [&] { return view->boundingRect().adjusted(0, -1, 0, 1).contains(last->mapRectToItem(view, last->boundingRect())); };
+                if (scroll && !inView()) {
+                    const QPoint from = scroll->mapToScene({scroll->width() / 2, scroll->height() - 10}).toPoint();
+                    for (int i = 0; i < 6 && !inView(); i++) {
+                        QTest::touchEvent(w, screen).press(1, from).commit();
+                        for (int step = 1; step <= 10; step++) {
+                            QTest::qWait(16);
+                            QTest::touchEvent(w, screen).move(1, from - QPoint(0, step * 30)).commit();
+                        }
+                        QTest::touchEvent(w, screen).release(1, from - QPoint(0, 300)).commit();
+                        QTest::qWait(600);
+                    }
+                }
+                QVERIFY2(inView(), qPrintable("the last button stays out of sight at " + what));
+                if (scroll)
+                    scroll->setProperty("contentY", 0);
+            }
+        QCOMPARE(area->property("page").toString(), "panel"); // dragging pressed nothing
+        v.voice->setTalking(false);
+        w->setProperty("voice", QVariant());
+    }
     void anAnswerIsHeardAndChangesTheWishAndIsNotKept() {
         logged.clear();
         qInstallMessageHandler(keepLog);
